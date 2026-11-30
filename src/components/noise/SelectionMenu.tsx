@@ -1,8 +1,9 @@
-import {Box} from '@chakra-ui/react';
+import {Box, HStack, Text} from '@chakra-ui/react';
 import {
   MenuContent,
   MenuItem,
   MenuRoot,
+  MenuSeparator,
   MenuTrigger,
 } from '../chakra-snippets/menu';
 
@@ -20,6 +21,7 @@ import {
 // an `open` prop as well would be two places to keep the one state.
 export function SelectionMenu({
   at,
+  readings = [],
   onZoom,
   onTag,
   onClose,
@@ -27,6 +29,10 @@ export function SelectionMenu({
   // Where the sweep ended, in the pixels of the box the chart is absolute in — the same
   // coordinates the tooltip is placed with (see cursorAnchor).
   at: {left: number; top: number};
+  // What the range came to — its `LAeq,T` in each weighting read — at the top of the menu, so
+  // the answer to "how loud was this stretch" is where the question was asked. Disabled rows:
+  // a reading and not something to do.
+  readings?: readonly {label: string; value: string}[];
   onZoom: () => void;
   // Opens the dialog that tags the range — with a comment, or as one to leave out (see
   // RangeTagDialog). Optional, because only a chart that knows which place it is drawing
@@ -61,6 +67,15 @@ export function SelectionMenu({
         />
       </MenuTrigger>
       <MenuContent>
+        {readings.map(({label, value}) => (
+          <MenuItem key={label} value={`reading:${label}`} disabled>
+            <HStack justify="space-between" gap="4" w="full">
+              <Text>{label}</Text>
+              <Text fontVariantNumeric="tabular-nums">{value}</Text>
+            </HStack>
+          </MenuItem>
+        ))}
+        {readings.length > 0 && <MenuSeparator />}
         <MenuItem value="zoom" onClick={onZoom}>
           Zoom in
         </MenuItem>

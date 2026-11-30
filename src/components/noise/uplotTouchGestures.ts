@@ -335,41 +335,54 @@ export function attachTouchGestures(
 // with a mouse wheel, mostly). Roughly a line of text, which is what the OS meant by one.
 const WHEEL_LINE_PX = 16;
 
+// How much one pixel of a pinch's ctrl-wheel delta scales the window: e^(deltaY × this).
+// Chrome reports a trackpad pinch in small deltas (a few per event, ~100 over a deliberate
+// pinch), so this makes one such pinch roughly halve or double the window — about what the
+// same hand does to a photo.
+const PINCH_PER_PX = 0.01;
+
 /**
  * How far a wheel event scrolls sideways, in pixels — or null when it is not a sideways
  * scroll at all, and so not ours.
  *
  * Mostly sideways only: a trackpad never scrolls perfectly straight, so it is the larger of
  * the two axes that decides, per event. And never a ctrl-wheel, which is how a trackpad
- * pinch arrives — the browser's page zoom on a chart, the map's own zoom on the map.
+ * pinch arrives — a chart's zoom (see attachTrackpadGestures), the map's own on the map.
  *
- * Shared by the two things a sideways swipe moves: a chart's window (attachWheelPan) and,
+ * Shared by the two things a sideways swipe moves: a chart's window (attachTrackpadGestures) and,
  * on the map, the playhead (useWheelScrub).
  */
 export function sidewaysWheelPx(e: WheelEvent): number | null {
   if (e.ctrlKey) return null;
   if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return null;
-  return e.deltaMode === WheelEvent.DOM_DELTA_LINE
-    ? e.deltaX * WHEEL_LINE_PX
-    : e.deltaX;
+  return wheelPx(e, e.deltaX);
 }
 
+// One of a wheel event's deltas in pixels, whatever unit the event counted it in.
+const wheelPx = (e: WheelEvent, delta: number): number =>
+  e.deltaMode === WheelEvent.DOM_DELTA_LINE ? delta * WHEEL_LINE_PX : delta;
+
 /**
- * A sideways scroll on the plot slides the window — a trackpad's two-finger swipe, or
- * shift and a mouse wheel, which the browser reports the same way. The desktop half of the
- * two-finger drag above: same window, same clamp (a pan is a pinch that didn't pinch, see
- * pinchWindow), same `onRange`.
+ * The trackpad's two gestures on the plot, the desktop half of the two-finger ones above:
+ * same window, same clamp (see pinchWindow), same `onRange`.
  *
- * Only a scroll that is mostly sideways (see sidewaysWheelPx). A vertical one is the page's,
- * so the list of cards still scrolls with the pointer over a chart. Taken even at the end
- * of the project, where the window can't move any further: handed back, a sideways swipe
- * there is the browser's back gesture, and the page would navigate away from under a hand
- * that was reading the evening.
+ *   a sideways swipe — slides the window. Also shift and a mouse wheel, which the browser
+ *                      reports the same way. Only a scroll that is mostly sideways (see
+ *                      sidewaysWheelPx): a vertical one is the page's, so the list of cards
+ *                      still scrolls with the pointer over a chart. Taken even at the end of
+ *                      the project, where the window can't move any further: handed back, a
+ *                      sideways swipe there is the browser's back gesture, and the page would
+ *                      navigate away from under a hand that was reading the evening.
+ *   a pinch          — zooms the window about the pointer, which stays over the instant it
+ *                      was over. Arrives two ways: as a ctrl-wheel in Chrome, Firefox and
+ *                      Edge (also ctrl and a mouse wheel, deliberately the same thing), and
+ *                      as Safari's own `gesturechange`. Either way the page's zoom is
+ *                      refused on the plot — everywhere else it is untouched.
  *
  * Kept apart from attachTouchGestures, since a wheel event is no touch and a live chart
- * — which has no window to slide — gets neither.
+ * — which has no window to move — gets neither.
  */
-export function attachWheelPan(
+export function attachTrackpadGestures(
   plot: uPlot,
   {
     bounds,
@@ -381,46 +394,105 @@ export function attachWheelPan(
   },
 ): () => void {
   const over = plot.over;
-  // Pixels of scroll not yet applied: a trackpad reports far more often than a display
-  // draws, so the events add up here and each frame commits once.
+  // What the events since the last frame asked for: a trackpad reports far more often than
+  // a display draws, so they add up here and each frame commits once. Pixels of sideways
+  // scroll, and a factor on the window's width with the pointer it is anchored at (client
+  // pixels, measured against the plot once per frame rather than once per event).
   let pendingPx = 0;
+  let pendingScale = 1;
+  let pointerClientX = 0;
   let rafPending = false;
 
-  const applyPan = () => {
+  const apply = () => {
     rafPending = false;
-    const width = over.clientWidth;
+    const rect = over.getBoundingClientRect();
+    const width = rect.width;
     const {min, max} = plot.scales.x;
-    if (width <= 0 || min == null || max == null) {
-      pendingPx = 0;
-      return;
-    }
+    const px = pendingPx;
+    const scale = pendingScale;
+    pendingPx = 0;
+    pendingScale = 1;
+    if (width <= 0 || min == null || max == null) return;
     const span = max - min;
-    // Content follows the fingers the way a scrolled page does: a swipe to the left
-    // (positive deltaX) moves on to later in the evening.
+    const midPct = Math.min(
+      Math.max((pointerClientX - rect.left) / width, 0),
+      1,
+    );
+    // A pan is a pinch that didn't pinch. Content follows the fingers the way a scrolled
+    // page does: a swipe to the left (positive deltaX) moves on to later in the evening.
+    // The zoom's fixed point is the instant under the pointer, carried along by the pan.
     const next = pinchWindow({
       anchorSpan: span,
-      anchorVal: min + (pendingPx / width) * span,
-      midPct: 0,
-      spreadRatio: 1,
+      anchorVal: min + (px / width + midPct) * span,
+      midPct,
+      spreadRatio: scale,
       bounds: bounds(),
     });
-    pendingPx = 0;
     if (next.min !== min || next.max !== max) onRange(next.min, next.max);
   };
 
+  const schedule = (clientX: number) => {
+    pointerClientX = clientX;
+    if (!rafPending) {
+      rafPending = true;
+      requestAnimationFrame(apply);
+    }
+  };
+
   const onWheel = (e: WheelEvent) => {
+    if (e.ctrlKey) {
+      // A pinch: fingers apart is a negative deltaY, which narrows the window.
+      e.preventDefault();
+      pendingScale *= Math.exp(wheelPx(e, e.deltaY) * PINCH_PER_PX);
+      schedule(e.clientX);
+      return;
+    }
     const px = sidewaysWheelPx(e);
     if (px == null) return;
     e.preventDefault();
     pendingPx += px;
-    if (!rafPending) {
-      rafPending = true;
-      requestAnimationFrame(applyPan);
-    }
+    schedule(e.clientX);
   };
 
-  // Not passive: cancelling the event is the whole point, both to keep the page from
-  // scrolling sideways and to keep the back gesture from firing.
-  over.addEventListener('wheel', onWheel, {passive: false});
-  return () => over.removeEventListener('wheel', onWheel);
+  // Safari's pinch, which never becomes a ctrl-wheel: a `scale` relative to where the
+  // gesture began, so each event is read against the one before it. Not a standard event
+  // (hence the casts); other browsers never fire it.
+  //
+  // Not for a finger: iOS fires these alongside the touches attachTouchGestures already
+  // reads as a pinch, and taking both would zoom twice. The page zoom on `gesturestart` is
+  // refused there too (see blockPageZoom), so all the start does here is re-anchor.
+  let touching = false;
+  let lastScale = 1;
+  type GestureEvent = Event & {scale: number; clientX: number};
+  const onGestureStart = () => {
+    lastScale = 1;
+  };
+  const onGestureChange = (e: Event) => {
+    if (touching) return;
+    e.preventDefault();
+    const {scale, clientX} = e as GestureEvent;
+    if (scale <= 0) return;
+    pendingScale *= lastScale / scale;
+    lastScale = scale;
+    schedule(clientX);
+  };
+  const onTouchStart = () => {
+    touching = true;
+  };
+  const onTouchEnd = (e: TouchEvent) => {
+    if (e.touches.length === 0) touching = false;
+  };
+
+  // One signal for every listener, so the teardown can't miss one. The wheel is not passive:
+  // cancelling it is the whole point — to keep the page from scrolling sideways, the back
+  // gesture from firing, and the page from zooming under a pinch.
+  const listeners = new AbortController();
+  const {signal} = listeners;
+  over.addEventListener('wheel', onWheel, {passive: false, signal});
+  over.addEventListener('gesturestart', onGestureStart, {signal});
+  over.addEventListener('gesturechange', onGestureChange, {signal});
+  over.addEventListener('touchstart', onTouchStart, {passive: true, signal});
+  over.addEventListener('touchend', onTouchEnd, {signal});
+  over.addEventListener('touchcancel', onTouchEnd, {signal});
+  return () => listeners.abort();
 }

@@ -10,7 +10,7 @@ import {locationTags, type NoiseRangeTag} from './rangeTags';
 import {RangeTagDialog} from './RangeTagDialog';
 import {RemoveTagDialog} from './RemoveTagDialog';
 import {CommentDialog} from './CommentDialog';
-import {isRangeKey} from './level';
+import {formatDb, isRangeKey} from './level';
 import {exceedsLimit} from './limitLines';
 import {rangeLeqs} from './projectLogs';
 
@@ -38,6 +38,7 @@ export const LocationChart = memo(function LocationChart({
   location,
   lines,
   onSweep,
+  onOpenLimits,
 }: {
   // The place itself: its limits are drawn over the trace, and it is what a range swept
   // here is tagged against by default (see RangeTagDialog).
@@ -46,6 +47,9 @@ export const LocationChart = memo(function LocationChart({
   // The range being swept across this chart — while it is dragged and while its menu is
   // open — or null, which the card's tile reads the Leq of (see LocationCard).
   onSweep: (range: {start: number; end: number} | null) => void;
+  // Opens the card's limits dialog — what pressing the chart's over-limit pill does. Stable,
+  // like `onSweep`, so the memo above holds.
+  onOpenLimits: () => void;
 }) {
   const {
     project,
@@ -98,7 +102,7 @@ export const LocationChart = memo(function LocationChart({
         rangeLeqs(rangeIndex, location.id, limit, limit).some((leq) =>
           exceedsLimit(leq.db, leq.limit),
         )
-          ? [{start: limit.start, end: limit.end}]
+          ? [limit]
           : [],
       ),
     [location.limits, location.id, rangeIndex],
@@ -129,6 +133,13 @@ export const LocationChart = memo(function LocationChart({
           range: {start: number; end: number},
           type: 'IGNORE' | 'COMMENT',
         ) => setTagging({range, type}),
+        // The swept range's `LAeq,T` (and `LCeq,T`, where C is read), as the card's range
+        // tile prints it while the sweep is drawn — the same reading, off the same index.
+        measureSelection: (range: {start: number; end: number}) =>
+          rangeLeqs(rangeIndex, location.id, range).map((leq) => ({
+            label: leq.label,
+            value: formatDb(leq.db, 'dB'),
+          })),
         traces,
         onSweepChange: onSweep,
         overRanges,
@@ -174,6 +185,7 @@ export const LocationChart = memo(function LocationChart({
         onUntag={(tag) =>
           setUntagging(tags.find((t) => t.id === tag.id) ?? null)
         }
+        onOpenLimits={onOpenLimits}
         {...mode}
       />
       {tagging && (

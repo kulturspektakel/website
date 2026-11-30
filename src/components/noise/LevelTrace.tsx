@@ -6,8 +6,7 @@ import {
   useState,
   type PointerEvent,
 } from 'react';
-import {Box, HStack, IconButton, Text} from '@chakra-ui/react';
-import {LuX} from 'react-icons/lu';
+import {Box, HStack, Text} from '@chakra-ui/react';
 import uPlot from 'uplot';
 import {
   subscribeToClock,
@@ -38,8 +37,9 @@ import {themeHex} from '../../theme-noise';
 import {
   exceedsLimit,
   limitAt,
+  formatLimitDb,
+  limitLabel,
   limitSegments,
-  overLimitAt,
   type LimitLine,
   type LimitSeries,
 } from './limitLines';
@@ -70,6 +70,7 @@ import {
   ChartTooltip,
   ChartTooltipReadings,
 } from './ChartTooltip';
+import {ChartPill} from './ChartPill';
 import {ignoredAt, IGNORED_OPACITY} from './rangeTags';
 import {SelectionMenu} from './SelectionMenu';
 import {
@@ -77,7 +78,10 @@ import {
   PINNED_PLAYHEAD_CSS,
   setPlayheadPinned,
 } from './playheadPin';
-import {attachTouchGestures, attachWheelPan} from './uplotTouchGestures';
+import {
+  attachTouchGestures,
+  attachTrackpadGestures,
+} from './uplotTouchGestures';
 import {usePlayheadEffect, type DeviceWindows} from './projectView';
 
 // A level trace: a line per monitor per picked window, a sparse label up each side, and a
@@ -506,7 +510,17 @@ function drawCommentRules(u: uPlot, comments: readonly ChartComment[]): void {
 // monitor's own columns skip the stretches tagged for it or for everyone. One path for
 // every span, so overlapping breaches from several lines are one wash rather than stacking
 // into a darker one.
-function drawBreaches(
+//
+// Returned as epoch-ms spans, sorted and merged, as well as painted: the hover reads them back
+// to put the over-limit pill on the stretch under the pointer (see hoverPill), off exactly
+// what was washed rather than a second opinion of it. Beside them, the breaches unmerged, each
+// as the limit it broke over the stretch it broke it — which is what the pill names, and which
+// the merge would lose. A `Leq,T` limit's breach is the limit itself: its bounds are its hours,
+// which is what its name is spelled with (see limitLabel).
+//
+// A sample run is also closed where the limit in force changes under it, so a run is broken
+// against one figure and the pill never names a limit that wasn't standing at the pointer.
+function breachSpans(
   u: uPlot,
   limits: readonly LimitLine[],
   picked: readonly SeriesKey[],
@@ -516,23 +530,86 @@ function drawBreaches(
     sIdx: number,
   ) => {series: SeriesKey; deviceId: string | null} | null,
   tags: readonly ChartTag[],
-  // The hours of `Leq,T` limits whose whole stretch came to more than they allow (see
-  // overRanges), washed end to end: such a limit judges the stretch, not any one sample.
-  overRanges: readonly {start: number; end: number}[],
-): void {
+  // The `Leq,T` limits whose whole stretch came to more than they allow (see overRanges),
+  // washed end to end: such a limit judges the stretch, not any one sample.
+  overRanges: readonly LimitLine[],
+): {spans: [number, number][]; breaches: LimitLine[]} {
+  const none = {spans: [], breaches: []};
   const seriesLimited = limits.some((l) =>
     (picked as readonly string[]).includes(l.series),
   );
-  if (!seriesLimited && overRanges.length === 0) return;
+  if (!seriesLimited && overRanges.length === 0) return none;
   const {min, max} = u.scales.x;
-  if (min == null || max == null) return;
+  if (min == null || max == null) return none;
 
   const xs = u.data[0];
+  const breaches: LimitLine[] = [...overRanges];
+  for (let sIdx = 1; seriesLimited && sIdx < u.data.length; sIdx++) {
+    const column = columnOf(sIdx);
+    if (!column) continue;
+    const {series, deviceId} = column;
+    const ys = u.data[sIdx]!;
+    // The open run, in plot seconds, and the limit it is over.
+    let run: {start: number; decibels: number} | null = null;
+    const close = (end: number) => {
+      if (run == null) return;
+      breaches.push({
+        start: run.start * 1000,
+        end: end * 1000,
+        series,
+        decibels: run.decibels,
+      });
+      run = null;
+    };
+    for (let i = 0; i < xs.length; i++) {
+      const x = xs[i]!;
+      const y = ys[i];
+      const limit =
+        y != null && x >= min && x < max
+          ? limitAt(limits, series, x * 1000)
+          : null;
+      const over =
+        y != null &&
+        limit != null &&
+        exceedsLimit(y, limit) &&
+        !ignoredAt(tags, deviceId, x * 1000);
+      if (run && (!over || run.decibels !== limit)) close(x);
+      if (over) run ??= {start: x, decibels: limit};
+    }
+    // A run still open at the last sample stands for that sample only.
+    close(xs[xs.length - 1] ?? min);
+  }
+  const kept = breaches.filter((b) => b.end > b.start);
+  // Merged before painting, so overlapping breaches from several lines — and the samples'
+  // runs where they meet the `Leq,T` hours — are one wash rather than a darker overlap.
+  return {
+    spans: mergeSpans(kept.map((b) => [b.start, b.end])),
+    breaches: kept,
+  };
+}
+
+// What the over-limit pill says at one instant (epoch ms): each limit broken then, as
+// "Limit: 55 dB (LAeq,9h)" — the figure first, since that is what the pill is read for, and the
+// series it is written against after it, named the way the limits dialog names it. Every breach
+// standing at the instant rather than the strictest, since two series over two limits are two
+// findings — but each limit once, however many monitors broke it.
+function overLimitText(breaches: readonly LimitLine[], at: number): string {
+  const limits = new Set(
+    breaches
+      .filter((b) => b.start <= at && at < b.end)
+      .map(
+        (b) =>
+          `Limit: ${formatLimitDb(b.decibels)} dB (${limitLabel(b.series, b)})`,
+      ),
+  );
+  return [...limits].join(' · ');
+}
+
+// The over-limit spans (see breachSpans) as the red wash, full height.
+function drawBreaches(u: uPlot, spans: readonly [number, number][]): void {
+  if (spans.length === 0) return;
   const area = new Path2D();
-  let any = false;
-  // In the same path as the samples' runs, so where the two meet they are one wash rather
-  // than a darker overlap.
-  for (const {start, end} of overRanges) {
+  for (const [start, end] of spans) {
     const x0 = u.valToPos(start / 1000, 'x', true);
     area.rect(
       x0,
@@ -540,38 +617,7 @@ function drawBreaches(
       u.valToPos(end / 1000, 'x', true) - x0,
       u.bbox.height,
     );
-    any = true;
   }
-  for (let sIdx = 1; seriesLimited && sIdx < u.data.length; sIdx++) {
-    const column = columnOf(sIdx);
-    if (!column) continue;
-    const {series, deviceId} = column;
-    const ys = u.data[sIdx]!;
-    let runStart: number | null = null;
-    const close = (end: number) => {
-      if (runStart == null) return;
-      const x0 = u.valToPos(runStart, 'x', true);
-      area.rect(x0, u.bbox.top, u.valToPos(end, 'x', true) - x0, u.bbox.height);
-      any = true;
-      runStart = null;
-    };
-    for (let i = 0; i < xs.length; i++) {
-      const x = xs[i]!;
-      const y = ys[i];
-      const over =
-        y != null &&
-        x >= min &&
-        x < max &&
-        overLimitAt(limits, series, x * 1000, y) &&
-        !ignoredAt(tags, deviceId, x * 1000);
-      if (over) runStart ??= x;
-      else close(x);
-    }
-    // A run still open at the last sample stands for that sample only.
-    close(xs[xs.length - 1] ?? min);
-  }
-  if (!any) return;
-
   const ctx = clipToPlot(u);
   ctx.fillStyle = wash(themeHex('chart.limit'));
   ctx.fill(area);
@@ -829,8 +875,11 @@ type LevelTraceProps = {
   // chart has any.
   tags?: readonly ChartTag[];
   // Takes one of `tags` back — what the ✕ on the "Ignored" pill over a hovered range does.
-  // Optional: without it there is no pill.
+  // Optional: without it an ignored range gets no pill.
   onUntag?: (tag: ChartTag) => void;
+  // Opens where this chart's limits are edited — what pressing the over-limit pill does.
+  // Without it the pill only says which limit was broken.
+  onOpenLimits?: () => void;
   // Notes crew left on the chart, in epoch ms. A null end is a marker at `start`.
   comments?: readonly ChartComment[];
   // Opens one of `comments` to reword or delete — what pressing its label does. Optional:
@@ -867,6 +916,7 @@ type LevelTraceProps = {
       onScrub?: (at: number | null) => void;
       onCrop?: never;
       onTag?: never;
+      measureSelection?: never;
       traces?: never;
       onSweepChange?: never;
       overRanges?: never;
@@ -915,6 +965,12 @@ type LevelTraceProps = {
         range: {start: number; end: number},
         type: 'IGNORE' | 'COMMENT',
       ) => void;
+      // What a swept range came to, in epoch ms — the readings the selection menu shows above
+      // its actions (see SelectionMenu). Optional: without it the menu has only actions.
+      measureSelection?: (range: {
+        start: number;
+        end: number;
+      }) => readonly {label: string; value: string}[];
       // Every device's whole stored trace, at one point per minute, per picked series — the
       // page's own record, passed through rather than picked apart here. Absent while it
       // loads, and missing an entry for a device that measured nothing in the project.
@@ -930,7 +986,8 @@ type LevelTraceProps = {
       // The hours of the `Leq,T` limits this place broke — what those hours came to was over
       // the limit (see rangeLeqs) — washed red like a breached sample, so the chart says what
       // the card's tile does. A `Leq,T` has no line to wash under, so the whole stretch is.
-      overRanges?: readonly {start: number; end: number}[];
+      // The limits themselves, so the hover can name the one that was broken.
+      overRanges?: readonly LimitLine[];
     }
 );
 
@@ -941,6 +998,7 @@ export function LevelTrace({
   limits,
   tags,
   onUntag,
+  onOpenLimits,
   comments,
   onOpenComment,
   range,
@@ -948,6 +1006,7 @@ export function LevelTrace({
   onScrub,
   onCrop,
   onTag,
+  measureSelection,
   traces,
   onSweepChange,
   overRanges,
@@ -980,6 +1039,12 @@ export function LevelTrace({
   const limitsRef = useLatest(limits);
   const tagsRef = useLatest(tags);
   const overRangesRef = useLatest(overRanges);
+  // What the last draw washed red, in epoch ms, and the limits broken in it — written by the
+  // draw hook, read by the hover for its over-limit pill (see hoverPill).
+  const breachesRef = useRef<ReturnType<typeof breachSpans>>({
+    spans: [],
+    breaches: [],
+  });
   const commentsRef = useLatest(comments);
   // The pick, through a ref for the same reason — the breach wash reads which series a
   // column is off it, so the draw hook needs the current pick and not the one the plot was
@@ -1138,24 +1203,30 @@ export function LevelTrace({
   // rather than here.
   const formatRef = useLatest(instantLabel(live));
 
-  // The ignored range the pointer is in, and where its "Ignored" pill stands: along the
-  // plot's bottom edge, centred on the range's visible part, so the pill stays put while
-  // the pointer moves through the range rather than following it — and overhangs a range
-  // narrower than itself rather than moving off it. Null whenever there is no pill.
-  const [untag, setUntag] = useState<{
-    tag: ChartTag;
-    left: number;
-    top: number;
-  } | null>(null);
-  const untagPillRef = useRef<HTMLDivElement | null>(null);
+  // The stretch the pointer is in, and where its pill stands: along the plot's bottom edge,
+  // centred on the stretch's visible part, so the pill stays put while the pointer moves
+  // through it rather than following it — and overhangs a stretch narrower than itself
+  // rather than moving off it. Null whenever there is no pill.
+  //
+  // Two kinds: an ignored range (`tag` — "Ignored", with the way to take it back on its end),
+  // and a red one (`text` — the limit broken at the pointer, see overLimitText). Ignored wins
+  // where both are, since that is the one with something to do — and a set-aside stretch
+  // counts as over no limit anyway.
+  const [pill, setPill] = useState<
+    | {tag: ChartTag; left: number; top: number}
+    | {text: string; left: number; top: number}
+    | null
+  >(null);
+  const pillRef = useRef<HTMLDivElement | null>(null);
 
   // Off the wrapper's own pointer events rather than uPlot's cursor hook: the pill is a
   // sibling of the plot, so moving onto it is the plot's pointer *leaving*, and a pill
   // cleared by that would vanish under the hand reaching for it.
-  const hoverUntag = (e: PointerEvent) => {
-    if (!onUntag) return;
+  const hoverPill = (e: PointerEvent) => {
+    // Nothing a pill could stand on: no work per move, as before there was an over-limit one.
+    if (!onUntag && breachesRef.current.spans.length === 0) return;
     // Over the pill itself: it stays where it stands.
-    if (untagPillRef.current?.contains(e.target as Node)) return;
+    if (pillRef.current?.contains(e.target as Node)) return;
     const plot = plotRef.current;
     const container = containerRef.current;
     // Not mid-sweep or with a menu open, and not for a finger, which has no hover — a tap
@@ -1167,33 +1238,45 @@ export function LevelTrace({
       e.buttons !== 0 ||
       pendingRef.current
     ) {
-      setUntag(null);
+      setPill(null);
       return;
     }
     const over = plot.over.getBoundingClientRect();
     const x = e.clientX - over.left;
     const y = e.clientY - over.top;
-    const at = plot.posToVal(x, 'x') * 1000;
-    // The innermost range where several overlap, so each of them can be reached.
-    const tag =
-      x >= 0 && x <= over.width && y >= 0 && y <= over.height
-        ? (tagsRef.current ?? [])
-            .filter((t) => t.end != null && t.start <= at && at < t.end)
-            .sort((a, b) => a.end! - a.start - (b.end! - b.start))[0]
-        : undefined;
-    if (!tag) {
-      setUntag(null);
+    if (x < 0 || x > over.width || y < 0 || y > over.height) {
+      setPill(null);
       return;
     }
-    const x0 = Math.max(0, plot.valToPos(tag.start / 1000, 'x'));
-    const x1 = Math.min(over.width, plot.valToPos(tag.end! / 1000, 'x'));
+    const at = plot.posToVal(x, 'x') * 1000;
+    // The innermost range where several overlap, so each of them can be reached. Only
+    // where it can be taken back: the pill is that action's handle.
+    const tag = onUntag
+      ? (tagsRef.current ?? [])
+          .filter((t) => t.end != null && t.start <= at && at < t.end)
+          .sort((a, b) => a.end! - a.start - (b.end! - b.start))[0]
+      : undefined;
+    const span = tag
+      ? ([tag.start, tag.end!] as const)
+      : breachesRef.current.spans.find(([a, b]) => a <= at && at < b);
+    if (!span) {
+      setPill(null);
+      return;
+    }
+    const x0 = Math.max(0, plot.valToPos(span[0] / 1000, 'x'));
+    const x1 = Math.min(over.width, plot.valToPos(span[1] / 1000, 'x'));
     const origin = container.getBoundingClientRect();
     const left = over.left - origin.left + (x0 + x1) / 2;
     const top = over.bottom - origin.top - 6;
-    setUntag((prev) =>
-      prev?.tag === tag && prev.left === left && prev.top === top
+    const what = tag
+      ? {tag}
+      : {text: overLimitText(breachesRef.current.breaches, at)};
+    setPill((prev) =>
+      prev?.left === left &&
+      prev.top === top &&
+      ('tag' in prev ? prev.tag : prev.text) === (tag ?? what.text)
         ? prev
-        : {tag, left, top},
+        : {...what, left, top},
     );
   };
 
@@ -1509,15 +1592,17 @@ export function LevelTrace({
           // Over the grid and under the series: a band reads as one stretch of the chart
           // rather than as a tint the grid runs through, and the trace stays on top of it.
           drawAxes: [
-            (u) =>
-              drawBreaches(
+            (u) => {
+              breachesRef.current = breachSpans(
                 u,
                 limitsRef.current ?? [],
                 pickedRef.current,
                 columnOf,
                 tagsRef.current ?? [],
                 overRangesRef.current ?? [],
-              ),
+              );
+              drawBreaches(u, breachesRef.current.spans);
+            },
             (u) =>
               drawTags(
                 u,
@@ -1808,10 +1893,11 @@ export function LevelTrace({
           onScrub: (pos) => plot.setCursor(pos ?? {left: -10, top: -10}, true),
         })
       : undefined;
-    // A two-finger swipe on a trackpad slides the window, the desktop counterpart of the
-    // two-finger drag above (see attachWheelPan). Same condition, for the same reason.
-    const removeWheel = cropped
-      ? attachWheelPan(plot, windowGesture)
+    // A trackpad's two-finger swipe slides the window and its pinch zooms it, the desktop
+    // counterparts of the two-finger gestures above (see attachTrackpadGestures). Same
+    // condition, for the same reason.
+    const removeTrackpad = cropped
+      ? attachTrackpadGestures(plot, windowGesture)
       : undefined;
 
     // A click pins the page's playhead where it lands, or — when it is pinned already — lets
@@ -1844,7 +1930,7 @@ export function LevelTrace({
       ro.disconnect();
       // Before the plot goes: the listeners are on a node uPlot is about to take away.
       removeTouch?.();
-      removeWheel?.();
+      removeTrackpad?.();
       plot.over.removeEventListener('click', onClick);
       plot.destroy();
       plotRef.current = null;
@@ -2105,11 +2191,11 @@ export function LevelTrace({
       minH={`${MIN_PLOT_HEIGHT}px`}
       w="full"
       onPointerMove={(e) => {
-        hoverUntag(e);
+        hoverPill(e);
         liftComments(e);
       }}
       onPointerLeave={() => {
-        setUntag(null);
+        setPill(null);
         liftComments(null);
       }}
     >
@@ -2179,6 +2265,7 @@ export function LevelTrace({
       {pending && (
         <SelectionMenu
           at={pending}
+          readings={measureSelection?.(pending)}
           onZoom={() => {
             const {start, end} = pending;
             clearSelection();
@@ -2195,47 +2282,33 @@ export function LevelTrace({
           onClose={clearSelection}
         />
       )}
-      {untag && onUntag && (
-        // A label saying what the range is, with the way to take it back on its end.
-        <HStack
-          ref={untagPillRef}
-          position="absolute"
-          left={`${untag.left}px`}
-          top={`${untag.top}px`}
-          transform="translate(-50%, -100%)"
-          gap="0.5"
-          ps="2.5"
-          pe="0.5"
-          py="0.5"
-          borderRadius="full"
-          borderWidth="1px"
-          bg="white"
-          color="gray.900"
-          borderColor="gray.200"
-          fontSize="xs"
-          fontWeight="medium"
-          whiteSpace="nowrap"
-          cursor="default"
+      {pill && (
+        <ChartPill
+          ref={pillRef}
+          left={pill.left}
+          top={pill.top}
+          {...('tag' in pill
+            ? {
+                action: {
+                  label: 'Un-ignore range',
+                  onClick: () => {
+                    onUntag?.(pill.tag);
+                    setPill(null);
+                  },
+                },
+              }
+            : {
+                tone: 'limit' as const,
+                onClick:
+                  onOpenLimits &&
+                  (() => {
+                    setPill(null);
+                    onOpenLimits();
+                  }),
+              })}
         >
-          Ignored
-          <IconButton
-            aria-label="Un-ignore range"
-            size="2xs"
-            variant="ghost"
-            cursor="pointer"
-            color="gray.900"
-            _hover={{bg: 'gray.100'}}
-            borderRadius="full"
-            minW="5"
-            h="5"
-            onClick={() => {
-              onUntag(untag.tag);
-              setUntag(null);
-            }}
-          >
-            <LuX />
-          </IconButton>
-        </HStack>
+          {'tag' in pill ? 'Ignored' : pill.text}
+        </ChartPill>
       )}
       {tip && (
         <ChartTooltip left={tip.left} top={tip.top} fraction={tip.fraction}>

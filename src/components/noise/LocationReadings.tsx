@@ -24,7 +24,12 @@ import {seriesByKey, SERIES} from './series';
 import {type ChartSeriesToken} from '../../theme-noise';
 import {coverageDetail} from './leq';
 import {IGNORED_OPACITY} from './rangeTags';
-import {exceedsLimit, limitAt, type LimitLine} from './limitLines';
+import {
+  exceedsLimit,
+  formatLimitDb,
+  limitAt,
+  type LimitLine,
+} from './limitLines';
 import {type PlayheadLevels} from './projectLogs';
 import {
   LIMIT_STATE_NAME,
@@ -729,11 +734,7 @@ function OverLimitLabel({
         _motionReduce={{animation: 'none'}}
         aria-hidden
       >
-        {/* Whole limits as whole numbers — a permit says 60, not 60.0 — and anything finer
-            to the reading's one decimal. */}
-        {limitDb == null
-          ? 'LIMIT'
-          : `LIMIT ${Number.isInteger(limitDb) ? limitDb : formatDb(limitDb)}`}
+        {limitDb == null ? 'LIMIT' : `LIMIT ${formatLimitDb(limitDb)}`}
       </Box>
     </Box>
   );

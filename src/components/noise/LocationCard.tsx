@@ -1,5 +1,5 @@
 import {Box, HStack, IconButton, Text} from '@chakra-ui/react';
-import {memo, useMemo, useState} from 'react';
+import {memo, useCallback, useMemo, useState} from 'react';
 import {LuEllipsisVertical} from 'react-icons/lu';
 import {
   MenuContent,
@@ -96,6 +96,9 @@ export const LocationCard = memo(function LocationCard({
     () => locationLines(location.assignments),
     [location.assignments],
   );
+
+  // Stable, so the memoized chart doesn't re-render for it (see LocationChart).
+  const openLimits = useCallback(() => setDialog('limits'), []);
 
   // The range being swept across the chart — while it is dragged and while its menu is open
   // — which the header's range tile shows the Leq of: held here, the chart and the tile
@@ -257,7 +260,12 @@ export const LocationCard = memo(function LocationCard({
       {/* The place's whole permit, not the limits in force at the playhead: the chart
           spans the crop, so a limit that lapsed at midnight belongs on a crop that covers
           midnight — the same reason `lines` is the whole assignment history. */}
-      <LocationChart location={location} lines={lines} onSweep={setSweep} />
+      <LocationChart
+        location={location}
+        lines={lines}
+        onSweep={setSweep}
+        onOpenLimits={openLimits}
+      />
     </Box>
   );
 });

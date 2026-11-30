@@ -71,6 +71,11 @@ export function Chip({
       // way every outlined thing in the system draws one rather than by a shadow of ours.
       variant={selected === false ? 'outline' : 'subtle'}
       colorPalette="gray"
+      // Badge's recipe has no focus state, being a label; a chip rendered as a link or a
+      // button (`asChild`) is a control, and gets the ring every button in the system has.
+      // On every chip rather than only `pressable` ones, since only a focusable element ever
+      // matches — the "+2" is a button without being pressable.
+      focusVisibleRing="outside"
       {...look}
       {...(pressable && {cursor: 'pointer', _hover: hover})}
       {...rest}

@@ -1,5 +1,6 @@
 import {isSeriesKey, type SeriesKey} from './series';
 import {
+  formatDb,
   isRangeKey,
   rangeKeyWeighting,
   rangeLabel,
@@ -205,11 +206,7 @@ export const limitAt = (
   at: number,
 ): number | null => strictestLimit(limits, series, at, at + 1);
 
-// Whether a reading of one series at one instant is over any limit in force for that
-// series then — over any of them being over the strictest.
-export const overLimitAt = (
-  limits: readonly LimitLine[],
-  series: LimitSeries,
-  at: number,
-  db: number,
-): boolean => exceedsLimit(db, limitAt(limits, series, at));
+// A limit's figure as it was written: whole limits as whole numbers — a permit says 60, not
+// 60.0 — and anything finer to a reading's one decimal (see formatDb).
+export const formatLimitDb = (db: number): string =>
+  Number.isInteger(db) ? String(db) : formatDb(db);

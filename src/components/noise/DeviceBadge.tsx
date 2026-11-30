@@ -101,7 +101,14 @@ export function DeviceBadges({lines}: {lines: DeviceWindows[]}) {
         // empty strip under its name. Rows pinned to the top rather than left to share the
         // box: the first one has to be the whole of what is visible, and only the ones
         // under it may be cut.
-        maxH={ROW_H}
+        //
+        // Padded by the focus ring's reach (2px offset + 2px width) and pulled back out by
+        // the same margin, so the clip runs round the ring rather than through it and the
+        // line sits where it did. The gap between rows is wider than the padding, so the
+        // second row still doesn't peek in under the first.
+        maxH={`calc({sizes.${ROW_H}} + {spacing.2})`}
+        p="1"
+        m="-1"
         alignContent="flex-start"
         overflow="hidden"
       >

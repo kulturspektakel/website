@@ -138,6 +138,11 @@ const READOUT_ATTR = 'data-readout';
 // Hoisted for the same reason the CSS below is, and because a computed key would otherwise
 // have a fresh object built for every pill on every frame of a scrub.
 const READOUT_MARK = {[READOUT_ATTR]: ''} as const;
+// The bracket a thumb draws, which is what its focus ring goes round (see the thumb's
+// _focusVisible) — marked rather than reached by position, so the readout beside it and the
+// hidden input are never caught by the same selector.
+const GRIP_ATTR = 'data-grip';
+const GRIP_MARK = {[GRIP_ATTR]: ''} as const;
 const READOUT_CSS = {
   [`& [${READOUT_ATTR}]`]: {display: 'none'},
   [`&:hover [${READOUT_ATTR}], &[data-dragging] [${READOUT_ATTR}], &[data-focus-visible] [${READOUT_ATTR}], &[data-moving] [${READOUT_ATTR}]`]:
@@ -905,12 +910,20 @@ function CropTimeline({
                   nudgeSelectionThumb(selection, {index: i, steps}, window),
                 );
               }}
-              // The bracket takes the focus ring's colour — everything drawn in this
-              // box except the readout, which is a pill of its own and would
-              // otherwise turn blue along with the thing it labels.
+              // The ring goes round the bracket rather than on the thumb, which is only the
+              // one-pixel column the value occupies. A ring and not a fill: in this dark
+              // scope the focus ring *is* the bracket's yellow (see theme-noise — one
+              // accent), so recolouring the bracket, which is what this used to do, changed
+              // nothing you could see. Held off it by a gap, as every button's ring is, so the
+              // same yellow reads as a second outline rather than a fatter grip.
               _focusVisible={{
                 outline: 'none',
-                [`& > *:not([${READOUT_ATTR}])`]: {bg: 'accent.focusRing'},
+                [`& [${GRIP_ATTR}]`]: {
+                  outlineWidth: '2px',
+                  outlineStyle: 'solid',
+                  outlineColor: 'accent.focusRing',
+                  outlineOffset: '2px',
+                },
               }}
             >
               <ChakraSlider.HiddenInput />
@@ -925,6 +938,7 @@ function CropTimeline({
                   side only, for the same reason — and to the strip's own radius,
                   so an uncropped window reads as one bar with its ends held. */}
               <Box
+                {...GRIP_MARK}
                 position="absolute"
                 top="0"
                 {...(start
