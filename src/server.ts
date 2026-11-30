@@ -25,7 +25,8 @@ export default wrapFetchWithSentry({
     }
 
     const url = new URL(request.url);
-    const match = url.pathname.match(/^\/\$([\$c])\/([A-Za-z0-9\-_]+)\/?$/);
+    // `/$/…` and `/$$/…` are KultCards, `/$c/…` is a CrewCard.
+    const match = url.pathname.match(/^\/\$([\$c]?)\/([A-Za-z0-9\-_]+)\/?$/);
 
     if (match && match.length === 3) {
       const route = match[1] === 'c' ? 'crew' : 'kult';
