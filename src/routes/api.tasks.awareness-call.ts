@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleAwarenessCall} from '../server/tasks/awareness-call';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleAwarenessCall = lazyFn(
+  () => import('../server/tasks/awareness-call'),
+  'handleAwarenessCall',
+);
 
 export const Route = createFileRoute('/api/tasks/awareness-call')({
   server: {

@@ -1,8 +1,20 @@
 import {createMiddleware} from '@tanstack/react-start';
-import {OAuth2Client} from 'google-auth-library';
+import type {OAuth2Client} from 'google-auth-library';
 import type {GcpToken} from './apiAuth.server';
 
-const oauthClient = new OAuth2Client();
+// Lazy: keeps google-auth-library off every cold start (this middleware is in
+// the route tree). Kept per process, as the client caches Google's certs.
+let oauthClient: Promise<OAuth2Client> | undefined;
+function getOAuthClient(): Promise<OAuth2Client> {
+  oauthClient ??= import('google-auth-library').then(
+    (m) => new m.OAuth2Client(),
+    (e) => {
+      oauthClient = undefined;
+      throw e;
+    },
+  );
+  return oauthClient;
+}
 
 /**
  * Resolve the GCP identity behind a request, or `undefined` if unauthenticated.
@@ -40,7 +52,8 @@ export async function parseGcpToken(
     return undefined;
   }
   try {
-    const ticket = await oauthClient.verifyIdToken({
+    const client = await getOAuthClient();
+    const ticket = await client.verifyIdToken({
       idToken: match[1],
       audience,
     });

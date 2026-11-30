@@ -1,7 +1,11 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
 import {verifyTwilioSignature} from '../server/twilioAuth.server';
-import {handleTwilioIncoming} from '../server/twilioRouting';
+
+const handleTwilioIncoming = lazyFn(
+  () => import('../server/twilioRouting'),
+  'handleTwilioIncoming',
+);
 
 export const Route = createFileRoute('/api/twilio/incoming')({
   server: {

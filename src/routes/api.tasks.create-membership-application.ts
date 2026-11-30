@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleCreateMembershipApplication} from '../server/tasks/create-membership-application';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleCreateMembershipApplication = lazyFn(
+  () => import('../server/tasks/create-membership-application'),
+  'handleCreateMembershipApplication',
+);
 
 export const Route = createFileRoute(
   '/api/tasks/create-membership-application',

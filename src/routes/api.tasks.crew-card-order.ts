@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleCrewCardOrder} from '../server/tasks/crew-card-order';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleCrewCardOrder = lazyFn(
+  () => import('../server/tasks/crew-card-order'),
+  'handleCrewCardOrder',
+);
 
 export const Route = createFileRoute('/api/tasks/crew-card-order')({
   server: {

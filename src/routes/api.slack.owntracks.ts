@@ -1,7 +1,11 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
 import {verifySlackSignature} from '../server/slackAuth.server';
-import {handleOwnTracksCommand} from '../server/slack/owntracks';
+
+const handleOwnTracksCommand = lazyFn(
+  () => import('../server/slack/owntracks'),
+  'handleOwnTracksCommand',
+);
 
 export const Route = createFileRoute('/api/slack/owntracks')({
   server: {

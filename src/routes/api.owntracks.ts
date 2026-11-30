@@ -1,6 +1,10 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
-import {handleOwnTracks} from '../server/owntracks';
+
+const handleOwnTracks = lazyFn(
+  () => import('../server/owntracks'),
+  'handleOwnTracks',
+);
 
 export const Route = createFileRoute('/api/owntracks')({
   server: {

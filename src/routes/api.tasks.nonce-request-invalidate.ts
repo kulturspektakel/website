@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleNonceRequestInvalidate} from '../server/tasks/nonce-request-invalidate';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleNonceRequestInvalidate = lazyFn(
+  () => import('../server/tasks/nonce-request-invalidate'),
+  'handleNonceRequestInvalidate',
+);
 
 export const Route = createFileRoute('/api/tasks/nonce-request-invalidate')({
   server: {

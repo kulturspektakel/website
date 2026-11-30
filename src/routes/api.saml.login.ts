@@ -1,6 +1,10 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
-import {handleSamlLogin} from '../server/saml';
+
+const handleSamlLogin = lazyFn(
+  () => import('../server/saml'),
+  'handleSamlLogin',
+);
 
 export const Route = createFileRoute('/api/saml/login')({
   server: {

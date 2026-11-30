@@ -1,7 +1,11 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
 import {verifySlackSignature} from '../server/slackAuth.server';
-import {handleCrewCardCommand} from '../server/slack/crewCard';
+
+const handleCrewCardCommand = lazyFn(
+  () => import('../server/slack/crewCard'),
+  'handleCrewCardCommand',
+);
 
 export const Route = createFileRoute('/api/slack/crewcard')({
   server: {

@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleSendEmail} from '../server/tasks/send-email';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleSendEmail = lazyFn(
+  () => import('../server/tasks/send-email'),
+  'handleSendEmail',
+);
 
 export const Route = createFileRoute('/api/tasks/send-email')({
   server: {

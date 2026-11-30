@@ -1,4 +1,5 @@
-import {CloudTasksClient} from '@google-cloud/tasks';
+// Type-only: loaded in `gcpContext()` to keep google-gax off cold starts.
+import type {CloudTasksClient} from '@google-cloud/tasks';
 
 type EnqueueOptions = {
   scheduleAt?: Date;
@@ -138,7 +139,7 @@ export async function enqueueGcpTask(
     return;
   }
 
-  const ctx = gcpContext();
+  const ctx = await gcpContext();
   const queuePath = queuePathForTask(ctx, task);
   await ctx.client.createTask({
     parent: queuePath,
@@ -176,7 +177,7 @@ export async function cancelGcpTask(key: string): Promise<void> {
     console.log(`[cancelGcpTask] dev no-op: [key=${key}]`);
     return;
   }
-  const ctx = gcpContext();
+  const ctx = await gcpContext();
   // Keyed (cancellable) tasks only ever live on the default queue.
   const queuePath = ctx.client.queuePath(
     ctx.projectId,
@@ -223,19 +224,26 @@ type GcpContext = {
   siteUrl: string;
 };
 
-let cachedContext: GcpContext | null = null;
+// Caches the promise, not the result, so concurrent first calls (e.g. the
+// `Promise.all` in requestAwarenessHelp) share one client.
+let cachedContext: Promise<GcpContext> | null = null;
 
-function gcpContext(): GcpContext {
-  if (cachedContext) {
-    return cachedContext;
-  }
+function gcpContext(): Promise<GcpContext> {
+  cachedContext ??= createGcpContext().catch((e) => {
+    cachedContext = null;
+    throw e;
+  });
+  return cachedContext;
+}
+
+async function createGcpContext(): Promise<GcpContext> {
+  const {CloudTasksClient} = await import('@google-cloud/tasks');
   const projectId = process.env.GCP_PROJECT_ID;
   const credentials = JSON.parse(
     process.env.GCP_TASKS_SERVICE_ACCOUNT_KEY_JSON,
   );
-  const client = new CloudTasksClient({credentials, projectId});
-  cachedContext = {
-    client,
+  return {
+    client: new CloudTasksClient({credentials, projectId}),
     projectId,
     location: process.env.GCP_LOCATION,
     defaultQueue: process.env.GCP_TASKS_QUEUE,
@@ -243,5 +251,4 @@ function gcpContext(): GcpContext {
     serviceAccountEmail: process.env.GCP_TASKS_SERVICE_ACCOUNT_EMAIL,
     siteUrl: process.env.SITE_URL,
   };
-  return cachedContext;
 }

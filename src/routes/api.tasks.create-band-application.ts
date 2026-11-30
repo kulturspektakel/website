@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleCreateBandApplication} from '../server/tasks/create-band-application';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleCreateBandApplication = lazyFn(
+  () => import('../server/tasks/create-band-application'),
+  'handleCreateBandApplication',
+);
 
 export const Route = createFileRoute('/api/tasks/create-band-application')({
   server: {

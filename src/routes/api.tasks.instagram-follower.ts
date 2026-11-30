@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleInstagramFollower} from '../server/tasks/instagram-follower';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleInstagramFollower = lazyFn(
+  () => import('../server/tasks/instagram-follower'),
+  'handleInstagramFollower',
+);
 
 export const Route = createFileRoute('/api/tasks/instagram-follower')({
   server: {

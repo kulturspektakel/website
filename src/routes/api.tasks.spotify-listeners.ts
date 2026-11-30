@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleSpotifyListeners} from '../server/tasks/spotify-listeners';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleSpotifyListeners = lazyFn(
+  () => import('../server/tasks/spotify-listeners'),
+  'handleSpotifyListeners',
+);
 
 export const Route = createFileRoute('/api/tasks/spotify-listeners')({
   server: {

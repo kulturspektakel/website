@@ -9,6 +9,7 @@ import {
 } from 'react';
 import {
   createFileRoute,
+  lazyFn,
   notFound,
   Outlet,
   useParams,
@@ -60,8 +61,6 @@ import {
   type BookingComment,
   type BookingRating,
   bookingCollections,
-  disposeBookingCollections,
-  preloadBookingCollections,
   useLiveRows,
 } from '../components/booking/bookingCollections';
 import {StageMatrixReadonly} from '../components/booking/StageMatrixReadonly';
@@ -198,6 +197,18 @@ function computedTagsFor(r: BandApplicationRow): ComputedTag[] {
     ({label, colorPalette}) => ({label, colorPalette}),
   );
 }
+
+// Lazy: `loader` and `onLeave` aren't code-split, so a static import would put
+// TanStack DB and the Neon realtime client in the main client bundle and the
+// server's cold start. The component's own use is in its split chunk.
+const preloadBookingCollections = lazyFn(
+  () => import('../components/booking/bookingCollections'),
+  'preloadBookingCollections',
+);
+const disposeBookingCollections = lazyFn(
+  () => import('../components/booking/bookingCollections'),
+  'disposeBookingCollections',
+);
 
 export const Route = createFileRoute('/crew/booking/$eventId')({
   component: BookingPage,

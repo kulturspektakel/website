@@ -1,6 +1,10 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
-import {handleAppleWalletWebService} from '../server/appleWalletWebService';
+
+const handleAppleWalletWebService = lazyFn(
+  () => import('../server/appleWalletWebService'),
+  'handleAppleWalletWebService',
+);
 
 // The PassKit web service under the wallet passes' `webServiceURL`: one route
 // for Apple's fixed `/v1/…` paths, dispatched in the handler. Auth (the pass's

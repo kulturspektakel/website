@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleGmailNotification} from '../server/tasks/gmail-notification';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleGmailNotification = lazyFn(
+  () => import('../server/tasks/gmail-notification'),
+  'handleGmailNotification',
+);
 
 export const Route = createFileRoute('/api/tasks/gmail-notification')({
   server: {

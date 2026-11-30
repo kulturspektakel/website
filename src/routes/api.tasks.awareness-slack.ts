@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleAwarenessSlack} from '../server/tasks/awareness-slack';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleAwarenessSlack = lazyFn(
+  () => import('../server/tasks/awareness-slack'),
+  'handleAwarenessSlack',
+);
 
 export const Route = createFileRoute('/api/tasks/awareness-slack')({
   server: {

@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleNoiseLog} from '../server/noise';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleNoiseLog = lazyFn(
+  () => import('../server/noise'),
+  'handleNoiseLog',
+);
 
 export const Route = createFileRoute('/api/noise/log')({
   server: {

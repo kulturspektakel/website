@@ -1,5 +1,6 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleLog} from '../server/kultcash';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleLog = lazyFn(() => import('../server/kultcash'), 'handleLog');
 
 export const Route = createFileRoute('/api/kultcash/log')({
   server: {

@@ -50,6 +50,23 @@ export default defineConfig({
           maxDuration: 60,
         },
       },
+      // Left to Nitro's per-package grouping, rolldown merged React's jsx-runtime
+      // and `@tanstack/react-db` into one chunk, so every route that renders
+      // JSX loaded TanStack DB and the Neon realtime client on cold start, though
+      // only /crew/booking uses them. A higher-priority group keeps them apart.
+      rolldownConfig: {
+        output: {
+          codeSplitting: {
+            groups: [
+              {
+                name: 'live-db',
+                test: /node_modules[\\/](@tanstack[\\/](react-)?db|@neon[\\/]realtime)/,
+                priority: 10,
+              },
+            ],
+          },
+        },
+      },
       // These compile into `.vercel/output/config.json` *above* the
       // `filesystem` handle and the `/__server` catch-all, so they're
       // resolved at the edge and never reach the function.

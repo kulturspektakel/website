@@ -1,7 +1,11 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
 import {verifySlackSignature} from '../server/slackAuth.server';
-import {handleBonbudeCommand} from '../server/slack/bonbude';
+
+const handleBonbudeCommand = lazyFn(
+  () => import('../server/slack/bonbude'),
+  'handleBonbudeCommand',
+);
 
 export const Route = createFileRoute('/api/slack/bonbude')({
   server: {

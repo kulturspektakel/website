@@ -83,7 +83,7 @@ const escapeAttr = (value: string): string =>
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;');
 
-export const sp = ServiceProvider({
+const sp = ServiceProvider({
   entityID: `https://api.nuclino.com/api/sso/${process.env.NUCLINO_TEAM_ID}/metadata`,
   assertionConsumerService: [
     {

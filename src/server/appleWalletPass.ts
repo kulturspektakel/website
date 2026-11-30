@@ -4,6 +4,7 @@ import {crewCard, type WalletPassFields} from './db/schema';
 import {
   buildAppleWalletPass,
   isAppleWalletConfigured,
+  walletCardColumns,
 } from './appleWallet/pass.server';
 import {refreshCrewCardPass} from './crewCardPass.server';
 import {encodeCrewCardPayload} from '../utils/decodePayload';
@@ -14,19 +15,6 @@ import {
 } from '../utils/cardUtils';
 import {CrewCardType} from '../utils/enums';
 import {verifyPassDownloadToken} from './crewCardPassToken.server';
-
-/** What a pass is built from, for `db.query.crewCard` queries. */
-export const walletCardColumns = {
-  id: true,
-  serial: true,
-  cardType: true,
-  suspendedAt: true,
-  enrolledAt: true,
-  validUntil: true,
-  walletAuthToken: true,
-  passUpdatedAt: true,
-  walletPass: true,
-} as const;
 
 /** When the pass content last changed: `Last-Modified` and update tags. */
 export function passLastModified(card: {

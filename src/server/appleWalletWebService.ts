@@ -3,12 +3,15 @@ import * as Sentry from '@sentry/tanstackstart-react';
 import {and, eq} from 'drizzle-orm';
 import {db} from './db.server';
 import {crewCard, walletPassRegistration} from './db/schema';
-import {CREW_PASS, isAppleWalletConfigured} from './appleWallet/pass.server';
+import {
+  CREW_PASS,
+  isAppleWalletConfigured,
+  walletCardColumns,
+} from './appleWallet/pass.server';
 import {
   buildCrewCardPass,
   passLastModified,
   passResponse,
-  walletCardColumns,
 } from './appleWalletPass';
 import {byteArrayToString, stringToByteArray} from '../utils/cardUtils';
 import {CrewCardType} from '../utils/enums';

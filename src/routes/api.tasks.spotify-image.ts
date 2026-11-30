@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleSpotifyImage} from '../server/tasks/spotify-image';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleSpotifyImage = lazyFn(
+  () => import('../server/tasks/spotify-image'),
+  'handleSpotifyImage',
+);
 
 export const Route = createFileRoute('/api/tasks/spotify-image')({
   server: {

@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleGmailReminder} from '../server/tasks/gmail-reminder';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleGmailReminder = lazyFn(
+  () => import('../server/tasks/gmail-reminder'),
+  'handleGmailReminder',
+);
 
 export const Route = createFileRoute('/api/tasks/gmail-reminder')({
   server: {

@@ -1,7 +1,11 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
 import {verifySlackSignature} from '../server/slackAuth.server';
-import {handleSlackEvents} from '../server/slack/events';
+
+const handleSlackEvents = lazyFn(
+  () => import('../server/slack/events'),
+  'handleSlackEvents',
+);
 
 export const Route = createFileRoute('/api/slack/events')({
   server: {

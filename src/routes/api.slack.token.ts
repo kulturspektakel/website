@@ -1,10 +1,15 @@
-import {createFileRoute} from '@tanstack/react-router';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
 import {apiErrorBoundary} from '../server/apiError.server';
 import {verifySlackSignature} from '../server/slackAuth.server';
-import {
-  handleNuclinoTokenCommand,
-  handleNuclinoTokenRedirect,
-} from '../server/slack/token';
+
+const handleNuclinoTokenCommand = lazyFn(
+  () => import('../server/slack/token'),
+  'handleNuclinoTokenCommand',
+);
+const handleNuclinoTokenRedirect = lazyFn(
+  () => import('../server/slack/token'),
+  'handleNuclinoTokenRedirect',
+);
 
 export const Route = createFileRoute('/api/slack/token')({
   server: {

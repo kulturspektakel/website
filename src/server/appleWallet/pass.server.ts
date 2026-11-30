@@ -16,6 +16,23 @@ import type {WalletPassFields} from '../db/schema';
  */
 const APPLE_TEAM_ID = 'S279DHCCVB';
 
+/**
+ * What a pass is built from, for `db.query.crewCard` queries. Lives here,
+ * not in appleWalletPass.ts, so that module exports only functions and its
+ * handler can be lazy-loaded with TanStack's `lazyFn`.
+ */
+export const walletCardColumns = {
+  id: true,
+  serial: true,
+  cardType: true,
+  suspendedAt: true,
+  enrolledAt: true,
+  validUntil: true,
+  walletAuthToken: true,
+  passUpdatedAt: true,
+  walletPass: true,
+} as const;
+
 export const CREW_PASS = {
   passTypeIdentifier: 'pass.de.kulturspektakel.crew',
   certificate: CREW_PASS_CERTIFICATE,

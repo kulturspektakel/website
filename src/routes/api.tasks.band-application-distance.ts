@@ -1,5 +1,9 @@
-import {createFileRoute} from '@tanstack/react-router';
-import {handleBandApplicationDistance} from '../server/tasks/band-application-distance';
+import {createFileRoute, lazyFn} from '@tanstack/react-router';
+
+const handleBandApplicationDistance = lazyFn(
+  () => import('../server/tasks/band-application-distance'),
+  'handleBandApplicationDistance',
+);
 
 export const Route = createFileRoute('/api/tasks/band-application-distance')({
   server: {
