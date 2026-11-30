@@ -10,7 +10,7 @@ import {
 } from '@react-pdf/renderer';
 import {Readable} from 'node:stream';
 import React from 'react';
-import {de} from 'n2words';
+import {toCardinal as de} from 'n2words/de';
 import {locale, timeZone} from '../utils/dateUtils';
 
 // Split out of src/routes/api.spenden.quittung.$id.tsx so the route can reach it

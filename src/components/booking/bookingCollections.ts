@@ -205,11 +205,11 @@ function createBookingCollections(
     client: realtimeClient,
     query: sealed[name],
     refreshQuery: () => refreshSealed(eventId).then((s) => s[name]),
-    // Never garbage-collect: `@neon/realtime-tanstack` 0.1 resubscribes a
-    // restarted collection with the seal it was created with, long expired by
-    // then. So the booking route owns the lifetime instead (its loader
-    // creates the collections, leaving it disposes them). Once the SDK
-    // resubscribes with a current seal, the default gcTime would do.
+    // Never garbage-collect: the booking route owns the lifetime instead (its
+    // loader creates the collections, leaving it disposes them). Added because
+    // `@neon/realtime-tanstack` 0.1 resubscribed a restarted collection with
+    // its original, expired seal; since 0.3 a restart goes through
+    // `refreshQuery`, so the default gcTime would also work now.
     gcTime: 0,
   });
 
@@ -353,8 +353,8 @@ type RowOf<C> =
 
 // The current rows of a collection, re-rendering on every change. Subscribes
 // to the collection itself (no derived query). Each row carries TanStack DB's
-// `$synced`, false while it's still an optimistic write; the hook's types just
-// don't declare it.
+// `$hasPendingWrites`, true while it's still an optimistic write; the hook's
+// types just don't declare it.
 export function useLiveRows<
   C extends Collection<any, any, any, any, any> & NonSingleResult,
 >(collection: C) {
@@ -364,5 +364,5 @@ export function useLiveRows<
 // Optimistic writes roll themselves back when the server call fails; this says
 // why.
 export function toastOnFailure(tx: Transaction, title: string) {
-  tx.isPersisted.promise.catch(errorToast(title));
+  tx.when('settled').catch(errorToast(title));
 }

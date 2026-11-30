@@ -713,7 +713,7 @@ function RightColumn({data, row}: {data: DetailData; row: BookingRow}) {
                     </Text>
                     {/* Not while it's still being saved: the delete could
                         reach the server before the comment does. */}
-                    {c.viewerId === myViewer?.id && c.$synced && (
+                    {c.viewerId === myViewer?.id && !c.$hasPendingWrites && (
                       <Tooltip
                         content="Kommentar löschen"
                         positioning={{placement: 'top'}}

@@ -151,8 +151,8 @@ type BandApplicationRow = Omit<BookingApplication, ReachKey> &
     // arrived in.
     raters: BookingRating[];
     averageRating: number | null;
-    // Oldest first. With `$synced`, false while a comment is still being
-    // saved.
+    // Oldest first. With `$hasPendingWrites`, true while a comment is still
+    // being saved.
     comments: WithVirtualProps<BookingComment, string>[];
   };
 
