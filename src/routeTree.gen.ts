@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as MainRouteImport } from './routes/_main'
 import { Route as CrewRouteImport } from './routes/crew'
 import { Route as GlutenfreiRouteImport } from './routes/glutenfrei'
+import { Route as SpuelmobilRouteImport } from './routes/spuelmobil'
 import { Route as VeganRouteImport } from './routes/vegan'
 import { Route as MainIndexRouteImport } from './routes/_main.index'
 import { Route as MainSlugRouteImport } from './routes/_main.$slug'
@@ -29,6 +30,7 @@ import { Route as MainMitgliedsantragRouteImport } from './routes/_main.mitglied
 import { Route as MainNuclinoSsoRouteImport } from './routes/_main.nuclino-sso'
 import { Route as MainPlakateRouteImport } from './routes/_main.plakate'
 import { Route as MainSpeisekarteRouteImport } from './routes/_main.speisekarte'
+import { Route as MainSpChar252lmobilRouteImport } from './routes/_main.spülmobil'
 import { Route as ApiKultcashRouteImport } from './routes/api.kultcash'
 import { Route as ApiNoiseRouteImport } from './routes/api.noise'
 import { Route as ApiOwntracksRouteImport } from './routes/api.owntracks'
@@ -120,6 +122,11 @@ const GlutenfreiRoute = GlutenfreiRouteImport.update({
   path: '/glutenfrei',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SpuelmobilRoute = SpuelmobilRouteImport.update({
+  id: '/spuelmobil',
+  path: '/spuelmobil',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VeganRoute = VeganRouteImport.update({
   id: '/vegan',
   path: '/vegan',
@@ -203,6 +210,11 @@ const MainPlakateRoute = MainPlakateRouteImport.update({
 const MainSpeisekarteRoute = MainSpeisekarteRouteImport.update({
   id: '/speisekarte',
   path: '/speisekarte',
+  getParentRoute: () => MainRoute,
+} as any)
+const MainSpChar252lmobilRoute = MainSpChar252lmobilRouteImport.update({
+  id: '/spülmobil',
+  path: '/spülmobil',
   getParentRoute: () => MainRoute,
 } as any)
 const ApiKultcashRoute = ApiKultcashRouteImport.update({
@@ -613,6 +625,7 @@ export interface FileRoutesByFullPath {
   '/': typeof MainIndexRoute
   '/crew': typeof CrewRouteWithChildren
   '/glutenfrei': typeof GlutenfreiRoute
+  '/spuelmobil': typeof SpuelmobilRoute
   '/vegan': typeof VeganRoute
   '/$slug': typeof MainSlugRoute
   '/Route': typeof MainRouteRoute
@@ -629,6 +642,7 @@ export interface FileRoutesByFullPath {
   '/nuclino-sso': typeof MainNuclinoSsoRoute
   '/plakate': typeof MainPlakateRoute
   '/speisekarte': typeof MainSpeisekarteRoute
+  '/spülmobil': typeof MainSpChar252lmobilRoute
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
@@ -708,6 +722,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/glutenfrei': typeof GlutenfreiRoute
+  '/spuelmobil': typeof SpuelmobilRoute
   '/vegan': typeof VeganRoute
   '/$slug': typeof MainSlugRoute
   '/Route': typeof MainRouteRoute
@@ -723,6 +738,7 @@ export interface FileRoutesByTo {
   '/nuclino-sso': typeof MainNuclinoSsoRoute
   '/plakate': typeof MainPlakateRoute
   '/speisekarte': typeof MainSpeisekarteRoute
+  '/spülmobil': typeof MainSpChar252lmobilRoute
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
@@ -803,6 +819,7 @@ export interface FileRoutesById {
   '/_main': typeof MainRouteWithChildren
   '/crew': typeof CrewRouteWithChildren
   '/glutenfrei': typeof GlutenfreiRoute
+  '/spuelmobil': typeof SpuelmobilRoute
   '/vegan': typeof VeganRoute
   '/_main/$slug': typeof MainSlugRoute
   '/_main/Route': typeof MainRouteRoute
@@ -819,6 +836,7 @@ export interface FileRoutesById {
   '/_main/nuclino-sso': typeof MainNuclinoSsoRoute
   '/_main/plakate': typeof MainPlakateRoute
   '/_main/speisekarte': typeof MainSpeisekarteRoute
+  '/_main/spülmobil': typeof MainSpChar252lmobilRoute
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
@@ -903,6 +921,7 @@ export interface FileRouteTypes {
     | '/'
     | '/crew'
     | '/glutenfrei'
+    | '/spuelmobil'
     | '/vegan'
     | '/$slug'
     | '/Route'
@@ -919,6 +938,7 @@ export interface FileRouteTypes {
     | '/nuclino-sso'
     | '/plakate'
     | '/speisekarte'
+    | '/spülmobil'
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
@@ -998,6 +1018,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/glutenfrei'
+    | '/spuelmobil'
     | '/vegan'
     | '/$slug'
     | '/Route'
@@ -1013,6 +1034,7 @@ export interface FileRouteTypes {
     | '/nuclino-sso'
     | '/plakate'
     | '/speisekarte'
+    | '/spülmobil'
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
@@ -1092,6 +1114,7 @@ export interface FileRouteTypes {
     | '/_main'
     | '/crew'
     | '/glutenfrei'
+    | '/spuelmobil'
     | '/vegan'
     | '/_main/$slug'
     | '/_main/Route'
@@ -1108,6 +1131,7 @@ export interface FileRouteTypes {
     | '/_main/nuclino-sso'
     | '/_main/plakate'
     | '/_main/speisekarte'
+    | '/_main/spülmobil'
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
@@ -1191,6 +1215,7 @@ export interface RootRouteChildren {
   MainRoute: typeof MainRouteWithChildren
   CrewRoute: typeof CrewRouteWithChildren
   GlutenfreiRoute: typeof GlutenfreiRoute
+  SpuelmobilRoute: typeof SpuelmobilRoute
   VeganRoute: typeof VeganRoute
   ApiKultcashRoute: typeof ApiKultcashRouteWithChildren
   ApiNoiseRoute: typeof ApiNoiseRouteWithChildren
@@ -1237,6 +1262,13 @@ declare module '@tanstack/react-router' {
       path: '/glutenfrei'
       fullPath: '/glutenfrei'
       preLoaderRoute: typeof GlutenfreiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/spuelmobil': {
+      id: '/spuelmobil'
+      path: '/spuelmobil'
+      fullPath: '/spuelmobil'
+      preLoaderRoute: typeof SpuelmobilRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vegan': {
@@ -1356,6 +1388,13 @@ declare module '@tanstack/react-router' {
       path: '/speisekarte'
       fullPath: '/speisekarte'
       preLoaderRoute: typeof MainSpeisekarteRouteImport
+      parentRoute: typeof MainRoute
+    }
+    '/_main/spülmobil': {
+      id: '/_main/spülmobil'
+      path: '/spülmobil'
+      fullPath: '/spülmobil'
+      preLoaderRoute: typeof MainSpChar252lmobilRouteImport
       parentRoute: typeof MainRoute
     }
     '/api/kultcash': {
@@ -1939,6 +1978,7 @@ interface MainRouteChildren {
   MainNuclinoSsoRoute: typeof MainNuclinoSsoRoute
   MainPlakateRoute: typeof MainPlakateRoute
   MainSpeisekarteRoute: typeof MainSpeisekarteRoute
+  MainSpChar252lmobilRoute: typeof MainSpChar252lmobilRoute
   MainIndexRoute: typeof MainIndexRoute
   MainBookingApplicationTypeRoute: typeof MainBookingApplicationTypeRoute
   MainCardHashRoute: typeof MainCardHashRouteWithChildren
@@ -1967,6 +2007,7 @@ const MainRouteChildren: MainRouteChildren = {
   MainNuclinoSsoRoute: MainNuclinoSsoRoute,
   MainPlakateRoute: MainPlakateRoute,
   MainSpeisekarteRoute: MainSpeisekarteRoute,
+  MainSpChar252lmobilRoute: MainSpChar252lmobilRoute,
   MainIndexRoute: MainIndexRoute,
   MainBookingApplicationTypeRoute: MainBookingApplicationTypeRoute,
   MainCardHashRoute: MainCardHashRouteWithChildren,
@@ -2169,6 +2210,7 @@ const rootRouteChildren: RootRouteChildren = {
   MainRoute: MainRouteWithChildren,
   CrewRoute: CrewRouteWithChildren,
   GlutenfreiRoute: GlutenfreiRoute,
+  SpuelmobilRoute: SpuelmobilRoute,
   VeganRoute: VeganRoute,
   ApiKultcashRoute: ApiKultcashRouteWithChildren,
   ApiNoiseRoute: ApiNoiseRouteWithChildren,

@@ -83,6 +83,11 @@ export default defineConfig({
         '/glutenfrei': {
           redirect: {to: '/speisekarte?filter=glutenfrei', status: 307},
         },
+        // The umlaut-free spelling of /spülmobil. Percent-encoded, since the
+        // target ends up verbatim in the `Location` header.
+        '/spuelmobil': {
+          redirect: {to: '/sp%C3%BClmobil', status: 307},
+        },
         // Same, but off-site — and unlike the two above it had no
         // `Cache-Control` at all, since a `beforeLoad` redirect never reaches
         // the `_main` loader that sets one.
