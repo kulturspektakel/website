@@ -11,6 +11,7 @@ import TurndownService from 'turndown';
 import {slackifyMarkdown} from 'slackify-markdown';
 import {ApiError} from './apiError.server';
 import {slackApiRequest} from './slack.server';
+import {escapeSlack} from './slackEscape';
 
 /**
  * Slack channels that receive new-mail + reminder pings, keyed by the Gmail
@@ -265,19 +266,6 @@ export function getHeaderField(
 
 export function parseInternalDate(message: gmail_v1.Schema$Message): Date {
   return new Date(parseInt(message.internalDate ?? '0', 10));
-}
-
-/**
- * Escape a string for safe interpolation into a Slack `mrkdwn` field. Per
- * Slack's guidance, escaping `&`, `<` and `>` is sufficient — it also defuses
- * mention/link injection (`<!channel>`, `<@U…>`, `<url|text>`), since all of
- * those require a literal `<`.
- */
-function escapeSlack(value: string | null): string | null {
-  return (
-    value?.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') ??
-    null
-  );
 }
 
 /**

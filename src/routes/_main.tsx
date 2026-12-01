@@ -99,7 +99,10 @@ function MainLayout() {
           ml="auto"
           mr="auto"
           maxW="3xl"
-          p="6"
+          // A variable, so content can line up with or bleed past it (the
+          // Spülmobil calendar scrolls edge to edge on small screens).
+          css={{'--page-gutter': 'var(--chakra-spacing-6)'}}
+          p="var(--page-gutter)"
           pb="16"
           width="100%"
         >

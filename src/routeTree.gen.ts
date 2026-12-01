@@ -70,6 +70,7 @@ import { Route as ApiTasksBandApplicationDistanceRouteImport } from './routes/ap
 import { Route as ApiTasksCreateBandApplicationRouteImport } from './routes/api.tasks.create-band-application'
 import { Route as ApiTasksCreateMembershipApplicationRouteImport } from './routes/api.tasks.create-membership-application'
 import { Route as ApiTasksCreateNonceRequestRouteImport } from './routes/api.tasks.create-nonce-request'
+import { Route as ApiTasksCreateSpuelmobilRequestRouteImport } from './routes/api.tasks.create-spuelmobil-request'
 import { Route as ApiTasksCrewCardEnrolledRouteImport } from './routes/api.tasks.crew-card-enrolled'
 import { Route as ApiTasksCrewCardOrderRouteImport } from './routes/api.tasks.crew-card-order'
 import { Route as ApiTasksFacebookLikesRouteImport } from './routes/api.tasks.facebook-likes'
@@ -419,6 +420,12 @@ const ApiTasksCreateNonceRequestRoute =
     path: '/create-nonce-request',
     getParentRoute: () => ApiTasksRoute,
   } as any)
+const ApiTasksCreateSpuelmobilRequestRoute =
+  ApiTasksCreateSpuelmobilRequestRouteImport.update({
+    id: '/create-spuelmobil-request',
+    path: '/create-spuelmobil-request',
+    getParentRoute: () => ApiTasksRoute,
+  } as any)
 const ApiTasksCrewCardEnrolledRoute =
   ApiTasksCrewCardEnrolledRouteImport.update({
     id: '/crew-card-enrolled',
@@ -681,6 +688,7 @@ export interface FileRoutesByFullPath {
   '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
   '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
   '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
+  '/api/tasks/create-spuelmobil-request': typeof ApiTasksCreateSpuelmobilRequestRoute
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
@@ -776,6 +784,7 @@ export interface FileRoutesByTo {
   '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
   '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
   '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
+  '/api/tasks/create-spuelmobil-request': typeof ApiTasksCreateSpuelmobilRequestRoute
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
@@ -876,6 +885,7 @@ export interface FileRoutesById {
   '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
   '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
   '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
+  '/api/tasks/create-spuelmobil-request': typeof ApiTasksCreateSpuelmobilRequestRoute
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
@@ -977,6 +987,7 @@ export interface FileRouteTypes {
     | '/api/tasks/create-band-application'
     | '/api/tasks/create-membership-application'
     | '/api/tasks/create-nonce-request'
+    | '/api/tasks/create-spuelmobil-request'
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
@@ -1072,6 +1083,7 @@ export interface FileRouteTypes {
     | '/api/tasks/create-band-application'
     | '/api/tasks/create-membership-application'
     | '/api/tasks/create-nonce-request'
+    | '/api/tasks/create-spuelmobil-request'
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
@@ -1171,6 +1183,7 @@ export interface FileRouteTypes {
     | '/api/tasks/create-band-application'
     | '/api/tasks/create-membership-application'
     | '/api/tasks/create-nonce-request'
+    | '/api/tasks/create-spuelmobil-request'
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
@@ -1670,6 +1683,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTasksCreateNonceRequestRouteImport
       parentRoute: typeof ApiTasksRoute
     }
+    '/api/tasks/create-spuelmobil-request': {
+      id: '/api/tasks/create-spuelmobil-request'
+      path: '/create-spuelmobil-request'
+      fullPath: '/api/tasks/create-spuelmobil-request'
+      preLoaderRoute: typeof ApiTasksCreateSpuelmobilRequestRouteImport
+      parentRoute: typeof ApiTasksRoute
+    }
     '/api/tasks/crew-card-enrolled': {
       id: '/api/tasks/crew-card-enrolled'
       path: '/crew-card-enrolled'
@@ -2161,6 +2181,7 @@ interface ApiTasksRouteChildren {
   ApiTasksCreateBandApplicationRoute: typeof ApiTasksCreateBandApplicationRoute
   ApiTasksCreateMembershipApplicationRoute: typeof ApiTasksCreateMembershipApplicationRoute
   ApiTasksCreateNonceRequestRoute: typeof ApiTasksCreateNonceRequestRoute
+  ApiTasksCreateSpuelmobilRequestRoute: typeof ApiTasksCreateSpuelmobilRequestRoute
   ApiTasksCrewCardEnrolledRoute: typeof ApiTasksCrewCardEnrolledRoute
   ApiTasksCrewCardOrderRoute: typeof ApiTasksCrewCardOrderRoute
   ApiTasksFacebookLikesRoute: typeof ApiTasksFacebookLikesRoute
@@ -2186,6 +2207,7 @@ const ApiTasksRouteChildren: ApiTasksRouteChildren = {
   ApiTasksCreateMembershipApplicationRoute:
     ApiTasksCreateMembershipApplicationRoute,
   ApiTasksCreateNonceRequestRoute: ApiTasksCreateNonceRequestRoute,
+  ApiTasksCreateSpuelmobilRequestRoute: ApiTasksCreateSpuelmobilRequestRoute,
   ApiTasksCrewCardEnrolledRoute: ApiTasksCrewCardEnrolledRoute,
   ApiTasksCrewCardOrderRoute: ApiTasksCrewCardOrderRoute,
   ApiTasksFacebookLikesRoute: ApiTasksFacebookLikesRoute,

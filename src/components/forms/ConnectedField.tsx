@@ -57,12 +57,15 @@ export const ConnectedField = React.forwardRef<
       )}
       {options ? (
         <NativeSelectRoot>
-          <FormikField
-            name={name}
-            as={NativeSelectField}
-            placeholder="bitte auswählen…"
-            {...rest}
-          >
+          <FormikField name={name} as={NativeSelectField} {...rest}>
+            {/* Rendered here rather than via NativeSelectField's `placeholder`,
+                which makes it a regular option. On a required select it's only
+                the starting state, so it can't be picked again (and is left
+                out of the list where the browser supports `hidden`); optional
+                selects keep it as the way to clear the choice. */}
+            <option value="" disabled={required} hidden={required}>
+              bitte auswählen…
+            </option>
             {options.map(({value, label}) => (
               <option value={value} key={value}>
                 {label}

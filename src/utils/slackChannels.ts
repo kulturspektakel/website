@@ -18,4 +18,5 @@ export enum SlackChannel {
   zuschuesse = 'C030FV86XKR',
   awareness = 'C0BBMK391F1',
   bonbude = 'C0BKU2WSN7K',
+  spuelmobil = 'CHEU9SS48',
 }

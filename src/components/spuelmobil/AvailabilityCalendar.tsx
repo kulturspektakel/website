@@ -10,7 +10,6 @@ import {
 } from 'react';
 import {
   Box,
-  Button,
   Flex,
   HStack,
   IconButton,
@@ -19,8 +18,9 @@ import {
   VisuallyHidden,
   type SystemStyleObject,
 } from '@chakra-ui/react';
-import {LuChevronLeft, LuChevronRight} from 'react-icons/lu';
+import {LuChevronLeft, LuChevronRight, LuX} from 'react-icons/lu';
 import {locale} from '../../utils/dateUtils';
+import {dayKey, nextDay, parseDay, type DayRange} from '../../utils/spuelmobil';
 import {pickDay, type Selection} from './selection';
 
 // Booked days are hatched rather than coloured, so the three states read by
@@ -30,7 +30,7 @@ const HATCH =
   'repeating-linear-gradient(135deg, transparent 0 4px, var(--chakra-colors-offwhite-300) 4px 5px)';
 
 // One shared style object for every day, with the state in `data-state`: all
-// 365 days then share a single generated class, and a state change only flips
+// days then share a single generated class, and a state change only flips
 // an attribute instead of making Chakra build new styles. Plain hover is
 // CSS-only, so it never touches React.
 const dayStyles: SystemStyleObject = {
@@ -91,6 +91,10 @@ const dayStyles: SystemStyleObject = {
   '&[data-today] [data-part=today]': {bg: 'currentColor'},
 };
 
+// The page's horizontal padding, set by the `_main` layout, which the strip
+// cancels out below the `sm` breakpoint to scroll edge to edge.
+const BLEED = 'var(--page-gutter)';
+
 const listboxStyles: SystemStyleObject = {
   display: 'flex',
   overflowX: 'auto',
@@ -98,6 +102,12 @@ const listboxStyles: SystemStyleObject = {
   // Room for the focus ring, which `overflow` would otherwise clip.
   p: '1',
   pb: '3',
+  // The strip is pulled out by its start padding (see the wrapper's margin),
+  // so the first day lines up with the page text: by `p` from `sm` up, and on
+  // small screens by the whole page padding, to scroll edge to edge (BLEED).
+  // The scroll padding keeps snapped days on that same line.
+  ps: {base: BLEED, sm: '1'},
+  scrollPaddingInlineStart: {base: BLEED, sm: '1'},
   // Fades the right edge so a strip cut off between days still reads as
   // scrollable; `pe` lets the last day scroll clear of the fade.
   pe: '6',
@@ -106,18 +116,8 @@ const listboxStyles: SystemStyleObject = {
   gap: '6',
 };
 
-// Days are handled as plain `YYYY-MM-DD` calendar dates (already resolved to
-// Europe/Berlin on the server), so all date math here runs in UTC and can't be
-// shifted by the browser's own timezone.
-function parseDay(day: string) {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1, d));
-}
-
-function dayKey(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
+// The formatters below run in UTC because days are UTC-midnight dates (see
+// `parseDay`), which the browser's own timezone must not shift.
 const monthFormat = new Intl.DateTimeFormat(locale, {
   month: 'long',
   year: 'numeric',
@@ -134,8 +134,9 @@ const longDayFormat = new Intl.DateTimeFormat(locale, {
   year: 'numeric',
   timeZone: 'UTC',
 });
-const shortDayFormat = new Intl.DateTimeFormat(locale, {
-  weekday: 'short',
+// Used with `formatRange`, which merges what both ends share: "5.–9. Dezember",
+// "28. November – 3. Dezember", and a year only across New Year.
+const rangeFormat = new Intl.DateTimeFormat(locale, {
   day: 'numeric',
   month: 'long',
   timeZone: 'UTC',
@@ -158,7 +159,7 @@ function buildDays(today: string, months: number, booked: Set<string>) {
     Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + months, 1),
   );
   const days: Array<CalendarDay> = [];
-  for (let d = start; d < until; d = new Date(d.getTime() + 864e5)) {
+  for (let d = start; d < until; d = nextDay(d)) {
     const key = dayKey(d);
     const isBooked = booked.has(key);
     const isToday = key === today;
@@ -235,14 +236,18 @@ function dayIndex(target: EventTarget) {
   return index == null ? null : Number(index);
 }
 
-export function AvailabilityCalendar({
+// Memoized: it renders hundreds of days, and its parent form re-renders on
+// every keystroke. Pass a stable `onSelectionChange`.
+export const AvailabilityCalendar = memo(function AvailabilityCalendar({
   today,
   bookedDays,
   months,
+  onSelectionChange,
 }: {
   today: string;
   bookedDays: Array<string>;
   months: number;
+  onSelectionChange?: (range: DayRange | null) => void;
 }) {
   const days = useMemo(
     () => buildDays(today, months, new Set(bookedDays)),
@@ -273,6 +278,18 @@ export function AvailabilityCalendar({
   const [preview, setPreview] = useState<number | null>(null);
   const choosingEnd = selection != null && selection.start === selection.end;
 
+  // Every selection change goes through here, so the parent hears about each
+  // one (and only those) as it happens.
+  const select = (next: Selection) => {
+    if (next === selection) {
+      return;
+    }
+    setSelection(next);
+    onSelectionChange?.(
+      next ? {start: days[next.start].key, end: days[next.end].key} : null,
+    );
+  };
+
   const scroller = useRef<HTMLDivElement>(null);
   const moveFocus = useRef(false);
 
@@ -299,7 +316,7 @@ export function AvailabilityCalendar({
       : null;
 
   const pick = (i: number) => {
-    setSelection(pickDay(selection, i, isBooked));
+    select(pickDay(selection, i, isBooked));
     setPreview(null);
   };
 
@@ -373,7 +390,7 @@ export function AvailabilityCalendar({
       pick(i);
     } else if (event.key === 'Escape' && selection) {
       event.preventDefault();
-      setSelection(null);
+      select(null);
       setPreview(null);
     }
   };
@@ -412,30 +429,109 @@ export function AvailabilityCalendar({
     return 'available';
   };
 
-  const summary = selection
-    ? selection.start === selection.end
-      ? `Ausgewählt: ${shortDayFormat.format(days[selection.start].date)}`
-      : `Ausgewählt: ${shortDayFormat.format(
-          days[selection.start].date,
-        )} – ${shortDayFormat.format(days[selection.end].date)} (${
-          selection.end - selection.start + 1
-        } Tage)`
-    : 'Kein Zeitraum ausgewählt';
+  const selectedRange = selection
+    ? rangeFormat.formatRange(
+        days[selection.start].date,
+        days[selection.end].date,
+      )
+    : null;
+  const selectedDays = selection ? selection.end - selection.start + 1 : 0;
 
   return (
-    <Stack gap="3" as="section" aria-labelledby="spuelmobil-availability">
-      <Flex align="center" justify="space-between" gap="3" wrap="wrap">
-        <Text
-          as="h2"
-          id="spuelmobil-availability"
-          fontSize="xl"
-          fontWeight="bold"
+    <Stack gap="0">
+      <VisuallyHidden id="spuelmobil-instructions">
+        Mit den Pfeiltasten zwischen Tagen wechseln, mit Bild auf und Bild ab
+        zwischen Monaten. Mit Leertaste oder Enter den ersten und dann den
+        letzten Tag des Zeitraums wählen. Ein Tag direkt vor oder nach dem
+        Zeitraum erweitert ihn. Escape hebt die Auswahl auf.
+      </VisuallyHidden>
+      <Box
+        position="relative"
+        ms={{base: `calc(-1 * ${BLEED})`, sm: '-1'}}
+        me={{base: `calc(-1 * ${BLEED})`, sm: '0'}}
+      >
+        <Box
+          ref={scroller}
+          role="listbox"
+          aria-label="Verfügbarkeit des Spülmobils"
+          aria-multiselectable="true"
+          aria-orientation="horizontal"
+          aria-describedby="spuelmobil-instructions"
+          css={listboxStyles}
+          onClick={onClick}
+          onMouseOver={onPreview}
+          onFocus={onFocus}
+          onKeyDown={onKeyDown}
+          onMouseLeave={() => setPreview(null)}
         >
-          Verfügbarkeit
-        </Text>
-        <HStack gap="4" wrap="wrap">
-          <Legend state="available" label="Verfügbar" />
-          <Legend state="booked" label="Belegt" />
+          {monthGroups.map((group) => {
+            const first = days[group[0]];
+            const labelId = `spuelmobil-month-${first.key}`;
+            return (
+              <Box
+                key={first.key}
+                role="group"
+                aria-labelledby={labelId}
+                flexShrink={0}
+              >
+                <Text
+                  id={labelId}
+                  fontWeight="bold"
+                  mb="2"
+                  position="sticky"
+                  left="0"
+                  w="fit-content"
+                >
+                  {monthFormat.format(first.date)}
+                </Text>
+                <Flex gap="1">
+                  {group.map((i) => (
+                    <Day
+                      key={days[i].key}
+                      index={i}
+                      label={days[i].label}
+                      weekday={days[i].weekday}
+                      dayOfMonth={days[i].date.getUTCDate()}
+                      state={stateOf(i)}
+                      today={days[i].today}
+                      weekend={days[i].weekend}
+                      tabbable={i === focused}
+                    />
+                  ))}
+                </Flex>
+              </Box>
+            );
+          })}
+        </Box>
+        {/* Level with the month names (the listbox's `p="1"` puts them 1 down),
+          on the page background so the next month's name slides under it. */}
+        <HStack
+          position="absolute"
+          top="1"
+          right={{base: BLEED, sm: '0'}}
+          h="6"
+          gap="4"
+          ps="3"
+          bg="bg"
+          css={{
+            '&::before': {
+              content: '""',
+              position: 'absolute',
+              insetY: '0',
+              right: '100%',
+              w: '6',
+              bgImage:
+                'linear-gradient(to right, transparent, var(--chakra-colors-bg))',
+            },
+          }}
+        >
+          {/* No room next to the month name on narrow screens, so left out
+            there: booked days still read as such by their hatching and
+            strike-through, and "belegt" is in their accessible name. */}
+          <HStack gap="4" display={{base: 'none', sm: 'flex'}}>
+            <Legend state="available" label="Verfügbar" />
+            <Legend state="booked" label="Belegt" />
+          </HStack>
           <HStack gap="1">
             <IconButton
               aria-label="Vorheriger Monat"
@@ -455,87 +551,51 @@ export function AvailabilityCalendar({
             </IconButton>
           </HStack>
         </HStack>
-      </Flex>
-
-      <VisuallyHidden id="spuelmobil-instructions">
-        Mit den Pfeiltasten zwischen Tagen wechseln, mit Bild auf und Bild ab
-        zwischen Monaten. Mit Leertaste oder Enter den ersten und dann den
-        letzten Tag des Zeitraums wählen. Escape hebt die Auswahl auf.
-      </VisuallyHidden>
-      <Box
-        ref={scroller}
-        role="listbox"
-        aria-label="Verfügbarkeit des Spülmobils"
-        aria-multiselectable="true"
-        aria-orientation="horizontal"
-        aria-describedby="spuelmobil-instructions"
-        css={listboxStyles}
-        onClick={onClick}
-        onMouseOver={onPreview}
-        onFocus={onFocus}
-        onKeyDown={onKeyDown}
-        onMouseLeave={() => setPreview(null)}
-      >
-        {monthGroups.map((group) => {
-          const first = days[group[0]];
-          const labelId = `spuelmobil-month-${first.key}`;
-          return (
-            <Box
-              key={first.key}
-              role="group"
-              aria-labelledby={labelId}
-              flexShrink={0}
-            >
-              <Text
-                id={labelId}
-                fontWeight="bold"
-                mb="2"
-                position="sticky"
-                left="0"
-                w="fit-content"
-              >
-                {monthFormat.format(first.date)}
-              </Text>
-              <Flex gap="1">
-                {group.map((i) => (
-                  <Day
-                    key={days[i].key}
-                    index={i}
-                    label={days[i].label}
-                    weekday={days[i].weekday}
-                    dayOfMonth={days[i].date.getUTCDate()}
-                    state={stateOf(i)}
-                    today={days[i].today}
-                    weekend={days[i].weekend}
-                    tabbable={i === focused}
-                  />
-                ))}
-              </Flex>
-            </Box>
-          );
-        })}
       </Box>
 
-      <Flex align="center" gap="3" minH="8" wrap="wrap">
-        <Text aria-live="polite" fontWeight={selection ? 'bold' : undefined}>
-          {summary}
+      {/* Tucked right under the strip (whose bottom padding is room for the
+          scrollbar) and in small type, so it reads as part of the calendar. */}
+      <Flex align="center" gap="2" minH="6" wrap="wrap" fontSize="sm">
+        <Text aria-live="polite">
+          {selectedRange ? (
+            <>
+              <Text as="span" color="fg.muted">
+                Zeitraum:
+              </Text>{' '}
+              <Text as="span" fontWeight="bold">
+                {selectedRange}
+              </Text>
+              {selectedDays > 1 && (
+                <Text as="span" color="fg.muted">
+                  {' '}
+                  ({selectedDays} Tage)
+                </Text>
+              )}
+            </>
+          ) : (
+            <Text as="span" color="fg.muted">
+              Kein Zeitraum ausgewählt
+            </Text>
+          )}
         </Text>
         {selection && (
-          <Button
-            size="xs"
-            variant="outline"
+          <IconButton
+            aria-label="Auswahl aufheben"
+            title="Auswahl aufheben"
+            size="2xs"
+            variant="ghost"
             onClick={() => {
-              setSelection(null);
+              select(null);
               focusDay(selection.start);
             }}
           >
-            Auswahl aufheben
-          </Button>
+            <LuX />
+          </IconButton>
         )}
       </Flex>
     </Stack>
   );
-}
+});
 
 function Legend({
   state,
