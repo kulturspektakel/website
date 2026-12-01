@@ -1,4 +1,12 @@
-import {useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
+import {
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import {
   createFileRoute,
   notFound,
@@ -40,6 +48,9 @@ import {
   FaStar,
   FaMusic,
   FaRegTrashCan,
+  FaYoutube,
+  FaBandcamp,
+  FaSoundcloud,
 } from 'react-icons/fa6';
 import {
   BandRepertoire,
@@ -67,6 +78,7 @@ import {
   MenuRoot,
   MenuTrigger,
 } from '../components/chakra-snippets/menu';
+import {SegmentedControl} from '../components/chakra-snippets/segmented-control';
 import {Tag} from '../components/chakra-snippets/tag';
 import {Tooltip} from '../components/chakra-snippets/tooltip';
 import DateString from '../components/DateString';
@@ -94,7 +106,10 @@ import {
 import {KULT_LOCATION} from '../utils/kultLocation';
 import {meanRating} from '../utils/meanRating';
 import {normalizeBandName} from '../utils/normalizeBandName';
-import {spotifyArtistUrl} from '../utils/spotifyArtistId';
+import {
+  isValidSpotifyArtistId,
+  spotifyArtistUrl,
+} from '../utils/spotifyArtistId';
 import {externalUrl} from '../utils/externalUrl';
 import type {BookingRow} from './crew.booking.$eventId';
 import {
@@ -422,11 +437,12 @@ function LeftColumn({
 
   return (
     <Stack gap="4">
-      {(data.demoEmbed || data.demo) && (
+      {(data.demoEmbed || data.demo || data.spotifyArtist) && (
         <Demo
           demo={data.demo}
           demoEmbed={data.demoEmbed}
           demoEmbedType={data.demoEmbedType}
+          spotifyArtist={data.spotifyArtist}
         />
       )}
 
@@ -1173,46 +1189,60 @@ function SocialStat({
 // Demo embed (YouTube / Spotify / Bandcamp / Soundcloud), ported from legacy
 // ---------------------------------------------------------------------------
 
-// Per-provider embed config: how to build the iframe src from `demoEmbed` and
-// how the iframe is sized (16:9 video vs fixed-height audio player).
+// Per-provider embed config: the provider's name (the Demo/Spotify toggle's
+// label), how to build the iframe src from `demoEmbed` and how the iframe is
+// sized (16:9 video vs fixed-height audio player).
 const DEMO_EMBEDS: Partial<
   Record<
     DemoEmbedType,
-    {src: (id: string) => string; aspectRatio?: number; height?: string}
+    {
+      provider: string;
+      src: (id: string) => string;
+      aspectRatio?: number;
+      height?: string;
+    }
   >
 > = {
   [DemoEmbedType.YouTubeVideo]: {
+    provider: 'YouTube',
     aspectRatio: 16 / 9,
     src: (id) =>
       `https://www.youtube.com/embed/${id}?autoplay=0&fs=0&iv_load_policy=3&showinfo=0&rel=0&cc_load_policy=0`,
   },
   [DemoEmbedType.YouTubePlaylist]: {
+    provider: 'YouTube',
     aspectRatio: 16 / 9,
     src: (id) => `https://www.youtube.com/embed/videoseries?list=${id}`,
   },
   [DemoEmbedType.SpotifyAlbum]: {
+    provider: 'Spotify',
     height: '352px',
     src: (id) => `https://open.spotify.com/embed/album/${id}`,
   },
   [DemoEmbedType.SpotifyTrack]: {
+    provider: 'Spotify',
     height: '352px',
     src: (id) => `https://open.spotify.com/embed/track/${id}`,
   },
   [DemoEmbedType.SpotifyArtist]: {
+    provider: 'Spotify',
     height: '352px',
     src: (id) => `https://open.spotify.com/embed/artist/${id}`,
   },
   [DemoEmbedType.BandcampAlbum]: {
+    provider: 'Bandcamp',
     height: '120px',
     src: (id) =>
       `https://bandcamp.com/EmbeddedPlayer/album=${id}/size=large/bgcol=ffffff/linkcol=0687f5/artwork=small/transparent=true/`,
   },
   [DemoEmbedType.BandcampTrack]: {
+    provider: 'Bandcamp',
     height: '120px',
     src: (id) =>
       `https://bandcamp.com/EmbeddedPlayer/track=${id}/size=large/bgcol=ffffff/linkcol=0687f5/artwork=small/transparent=true/`,
   },
   [DemoEmbedType.SoundcloudUrl]: {
+    provider: 'SoundCloud',
     height: '166px',
     src: (id) =>
       `https://w.soundcloud.com/player/?url=${encodeURIComponent(
@@ -1221,39 +1251,151 @@ const DEMO_EMBEDS: Partial<
   },
 };
 
+// Which player the Demo/Spotify toggle shows, remembered per browser: it's how
+// you like to listen, not a fact about the band.
+type DemoSource = 'demo' | 'spotify';
+const DEMO_SOURCE_KEY = 'bookingDemoSource';
+const demoSourceListeners = new Set<() => void>();
+
+function readDemoSource(): DemoSource {
+  try {
+    return window.localStorage.getItem(DEMO_SOURCE_KEY) === 'spotify'
+      ? 'spotify'
+      : 'demo';
+  } catch {
+    // Storage disabled (e.g. private-mode Safari): fall back to the default.
+    return 'demo';
+  }
+}
+
+function writeDemoSource(source: DemoSource) {
+  try {
+    window.localStorage.setItem(DEMO_SOURCE_KEY, source);
+  } catch {
+    // Full or disabled storage costs the memory, not the toggle.
+  }
+  demoSourceListeners.forEach((l) => l());
+}
+
+function subscribeDemoSource(listener: () => void) {
+  demoSourceListeners.add(listener);
+  // Picks made in other tabs, too.
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === DEMO_SOURCE_KEY) listener();
+  };
+  window.addEventListener('storage', onStorage);
+  return () => {
+    demoSourceListeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
+
+// An external store rather than state + effect: opening the modal client-side
+// (the usual way, from the table) renders the remembered player straight
+// away, instead of loading the demo iframe first and swapping it out. Only a
+// server-rendered load starts on the default, so hydration matches.
+function useDemoSource(): [DemoSource, (source: DemoSource) => void] {
+  const source = useSyncExternalStore(
+    subscribeDemoSource,
+    readDemoSource,
+    () => 'demo' as const,
+  );
+  return [source, writeDemoSource];
+}
+
+// Shown next to the provider's name in the Demo/Spotify toggle.
+const PROVIDER_ICONS: Record<string, React.ReactNode> = {
+  YouTube: <FaYoutube />,
+  Spotify: <FaSpotify />,
+  Bandcamp: <FaBandcamp />,
+  SoundCloud: <FaSoundcloud />,
+};
+
+function ProviderLabel({provider}: {provider: string}) {
+  return (
+    // Icons at the text's size; they take the item's colour, so the
+    // unselected option is grey as a whole.
+    <HStack gap="1.5" fontWeight="medium" _icon={{boxSize: '3'}}>
+      {PROVIDER_ICONS[provider]}
+      {provider}
+    </HStack>
+  );
+}
+
+const SPOTIFY_EMBED_TYPES: ReadonlySet<DemoEmbedType> = new Set([
+  DemoEmbedType.SpotifyAlbum,
+  DemoEmbedType.SpotifyTrack,
+  DemoEmbedType.SpotifyArtist,
+]);
+
+type EmbedConfig = NonNullable<(typeof DEMO_EMBEDS)[DemoEmbedType]>;
+
+function embedFor(type: DemoEmbedType | null, id: string | null) {
+  const config = type ? DEMO_EMBEDS[type] : undefined;
+  return config && id ? {...config, url: config.src(id)} : undefined;
+}
+
 function Demo({
   demo,
   demoEmbed,
   demoEmbedType,
+  spotifyArtist,
 }: {
   demo: string | null;
   demoEmbed: string | null;
   demoEmbedType: DemoEmbedType | null;
+  spotifyArtist: string | null;
 }) {
-  const config = demoEmbedType ? DEMO_EMBEDS[demoEmbedType] : undefined;
-  const embed = config ? config.src(demoEmbed ?? '') : undefined;
-  const {aspectRatio, height} = config ?? {};
+  const demoPlayer = embedFor(demoEmbedType, demoEmbed);
+  // The band's linked Spotify profile, offered as a second player — unless the
+  // demo already is a Spotify embed, which would make it redundant.
+  const spotifyPlayer =
+    spotifyArtist &&
+    isValidSpotifyArtistId(spotifyArtist) &&
+    !(demoEmbedType && SPOTIFY_EMBED_TYPES.has(demoEmbedType))
+      ? embedFor(DemoEmbedType.SpotifyArtist, spotifyArtist)
+      : undefined;
+  const [source, setSource] = useDemoSource();
+  const showToggle = Boolean(demoPlayer && spotifyPlayer);
+  // Without an embeddable demo there's nothing to toggle: show Spotify directly.
+  const player =
+    demoPlayer && (source === 'demo' || !spotifyPlayer)
+      ? demoPlayer
+      : spotifyPlayer;
   const demoUrl = externalUrl(demo);
 
   return (
     <Stack gap="2">
-      {embed && (
-        <Box
-          asChild
+      {demoPlayer && spotifyPlayer && (
+        <SegmentedControl
+          size="xs"
           w="full"
-          aspectRatio={aspectRatio}
-          h={height}
-          borderRadius={aspectRatio ? 'md' : undefined}
-          overflow="hidden"
-        >
-          <iframe
-            src={embed}
-            allow="autoplay; encrypted-media"
-            style={{border: 0}}
-          />
-        </Box>
+          // Equal halves across the player's width, and the selected half as a
+          // raised pill on the track instead of the crew theme's solid black,
+          // which is too loud this close to the embed. The `[data-ssr]` rule
+          // is the theme's pre-hydration variant and needs the same pair.
+          css={{
+            '& [data-part=item]': {flex: '1', color: 'fg.muted'},
+            '& [data-part=item][data-state=checked], & [data-part=item][data-state=checked][data-ssr]':
+              {bg: 'bg.panel', color: 'fg', shadow: 'sm'},
+          }}
+          value={source}
+          onValueChange={({value}) => setSource(value as DemoSource)}
+          items={[
+            {
+              value: 'demo',
+              label: <ProviderLabel provider={demoPlayer.provider} />,
+            },
+            {value: 'spotify', label: <ProviderLabel provider="Spotify" />},
+          ]}
+        />
       )}
+      {player && <EmbedFrame {...player} />}
+      {/* The link belongs to the demo: hidden while the toggle has switched
+          to Spotify. Without a demo player it stays, as the only way to the
+          demo. */}
       {demo &&
+        !(showToggle && source === 'spotify') &&
         (demoUrl ? (
           <Link href={demoUrl} target="_blank" rel="noreferrer" truncate>
             {demo}
@@ -1262,5 +1404,31 @@ function Demo({
           <Text truncate>{demo}</Text>
         ))}
     </Stack>
+  );
+}
+
+function EmbedFrame({
+  url,
+  aspectRatio,
+  height,
+}: Omit<EmbedConfig, 'src'> & {url: string}) {
+  return (
+    <Box
+      asChild
+      w="full"
+      aspectRatio={aspectRatio}
+      h={height}
+      borderRadius={aspectRatio ? 'md' : undefined}
+      overflow="hidden"
+    >
+      {/* Keyed on the URL so switching players replaces the iframe (and stops
+          whatever the previous one was playing). */}
+      <iframe
+        key={url}
+        src={url}
+        allow="autoplay; encrypted-media"
+        style={{border: 0}}
+      />
+    </Box>
   );
 }
