@@ -3,6 +3,7 @@ import {useMutation} from '@tanstack/react-query';
 import {Field as FormikField, Form, Formik, useField} from 'formik';
 import {toFormikValidate} from 'zod-formik-adapter';
 import {z} from 'zod';
+import {DEVICE_LIMITS, deviceName} from '../../utils/deviceLimits';
 import {createProductList, updateProductList} from '../../routes/crew.produkte';
 import {ConnectedField} from '../forms/ConnectedField';
 import {Field} from '../chakra-snippets/field';
@@ -18,7 +19,7 @@ import {
 } from '../chakra-snippets/dialog';
 
 const listFormSchema = z.object({
-  name: z.string().trim().min(1, 'Name erforderlich').max(20),
+  name: deviceName(DEVICE_LIMITS.listNameBytes),
   emoji: z.string().trim().max(8),
   active: z.boolean(),
 });

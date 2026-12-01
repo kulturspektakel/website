@@ -1,5 +1,5 @@
 import {randomBytes} from 'crypto';
-import {addDays, addYears, isAfter} from 'date-fns';
+import {addDays, addYears, isAfter, subDays} from 'date-fns';
 import {
   and,
   asc,
@@ -27,6 +27,7 @@ import {
 } from './crewCardPrivileges.server';
 import {CrewCardSuspendedReason, CrewCardType, EventType} from '../utils/enums';
 import {dateToKultEpoch, kultEpochToDate} from '../utils/cardUtils';
+import {capToDevice, DEVICE_LIMITS} from '../utils/deviceLimits';
 
 /**
  * CrewCards (docs/crew-card-holders-plan.md):
@@ -408,14 +409,26 @@ export async function holderForOrder(
  * one query (the endpoint is polled):
  *
  * - suspended: serials whose newest card is suspended as `lost` or `replaced`
- *   (a `reassigned` card has a live successor) and that weren't enrolled again
- *   since (a re-enrolled chip waits for its next holder and must work).
- * - privileged: serials of live cards whose holder is privileged.
+ *   (a `reassigned` card has a live successor), that weren't enrolled again
+ *   since (a re-enrolled chip waits for its next holder and must work) and
+ *   that haven't expired.
+ * - privileged: serials of live, unexpired cards whose holder is privileged.
+ *
+ * Expired cards are left out of both: the devices reject an expired payload on
+ * their own, and a card's `validUntil` is the latest one its chip or pass
+ * carries. A day of slack covers device clocks running behind.
+ *
+ * A device rejects the whole config if a list has more than
+ * `crewCardListEntries` serials, so each is cut to that, keeping `lost` cards
+ * first, then the most recently suspended (privileged: the newest cards).
+ * `dropped` counts what was cut, for the caller to report.
  */
 export async function deviceCardLists() {
+  const unexpired = subDays(new Date(), 1);
   const newest = db
     .selectDistinctOn([crewCard.serial], {
       serial: crewCard.serial,
+      validUntil: crewCard.validUntil,
       suspendedAt: crewCard.suspendedAt,
       suspendedReason: crewCard.suspendedReason,
     })
@@ -427,6 +440,11 @@ export async function deviceCardLists() {
     .select({
       privileged: sql<boolean>`false`.as('privileged'),
       serial: newest.serial,
+      lost: sql<boolean>`${newest.suspendedReason} = ${CrewCardSuspendedReason.lost}`.as(
+        'lost',
+      ),
+      // When the card was suspended (privileged: issued), for the ranking.
+      rankedAt: sql<Date>`${newest.suspendedAt}`.as('rankedAt'),
     })
     .from(newest)
     .leftJoin(
@@ -442,6 +460,7 @@ export async function deviceCardLists() {
           CrewCardSuspendedReason.lost,
           CrewCardSuspendedReason.replaced,
         ]),
+        gt(newest.validUntil, unexpired),
         isNull(crewCardEnrollment.serial),
       ),
     );
@@ -449,17 +468,40 @@ export async function deviceCardLists() {
     .select({
       privileged: sql<boolean>`true`.as('privileged'),
       serial: crewCard.serial,
+      lost: sql<boolean>`false`.as('lost'),
+      rankedAt: sql<Date>`${crewCard.issuedAt}`.as('rankedAt'),
     })
     .from(crewCard)
     .innerJoin(crewCardHolder, eq(crewCardHolder.id, crewCard.holderId))
     .where(
-      and(isNull(crewCard.suspendedAt), eq(crewCardHolder.privileged, true)),
+      and(
+        isNull(crewCard.suspendedAt),
+        gt(crewCard.validUntil, unexpired),
+        eq(crewCardHolder.privileged, true),
+      ),
     );
-  const rows = await suspended.unionAll(privileged).orderBy(sql`"serial"`);
+  // Most important first; `capToDevice` keeps the head of each list.
+  const rows = await suspended
+    .unionAll(privileged)
+    .orderBy(sql`"lost" desc, "rankedAt" desc, "serial"`);
 
+  const lists = {
+    suspended: capToDevice(
+      rows.filter((r) => !r.privileged).map((r) => r.serial),
+      DEVICE_LIMITS.crewCardListEntries,
+    ),
+    privileged: capToDevice(
+      rows.filter((r) => r.privileged).map((r) => r.serial),
+      DEVICE_LIMITS.crewCardListEntries,
+    ),
+  };
   return {
-    suspended: rows.filter((r) => !r.privileged).map((r) => r.serial),
-    privileged: rows.filter((r) => r.privileged).map((r) => r.serial),
+    suspended: lists.suspended.kept,
+    privileged: lists.privileged.kept,
+    dropped: {
+      suspended: lists.suspended.dropped,
+      privileged: lists.privileged.dropped,
+    },
   };
 }
 

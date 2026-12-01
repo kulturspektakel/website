@@ -217,7 +217,7 @@ describe('POST /api/kultcash/log', () => {
   });
 
   test('re-enrolling a live card renews it for the same holder', async () => {
-    const serial = Buffer.from([0x01, 0x02, 0x03, 0x04]);
+    const serial = Buffer.from([0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07]);
     const [{id: holderId}] = await query<{id: string}>(
       `insert into "CrewCardHolder" (nickname, "pageToken")
        values ('renewed', 'renew-token') returning id`,

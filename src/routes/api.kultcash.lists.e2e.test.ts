@@ -55,11 +55,15 @@ describe('GET /api/kultcash/lists', () => {
     // Only Slack users can be privileged.
     await query(
       `insert into "Viewer" (id, "displayName", email)
-       values ('ULISTS', 'Lists Bonbude', 'lists@example.com')`,
+       values ('ULISTS', 'Lists Bonbude', 'lists@example.com'),
+              ('ULISTS2', 'Lists Bonbude 2', 'lists2@example.com')`,
     );
-    const [{id: privileged}, {id: regular}] = await query<{id: string}>(
+    const [{id: privileged}, {id: regular}, {id: privileged2}] = await query<{
+      id: string;
+    }>(
       `insert into "CrewCardHolder" ("viewerId", nickname, privileged, "pageToken") values
-         ('ULISTS', null, true, 'lists-1'), (null, 'lists-crew', false, 'lists-2')
+         ('ULISTS', null, true, 'lists-1'), (null, 'lists-crew', false, 'lists-2'),
+         ('ULISTS2', null, true, 'lists-3')
        returning id`,
     );
     await query(
@@ -75,8 +79,13 @@ describe('GET /api/kultcash/lists', () => {
          ('\\x11000000000004', 'PHYSICAL', $2, '2030-01-01', '2025-01-01', '2025-01-01', '2026-01-01', 'replaced', null),
          -- reassigned: the chip's live card is the new holder's
          ('\\x11000000000005', 'PHYSICAL', $1, '2030-01-01', '2025-01-01', '2025-01-01', '2026-01-01', 'reassigned', null),
-         ('\\x11000000000005', 'PHYSICAL', $2, '2030-01-01', '2025-01-01', '2026-01-01', null, null, null)`,
-      [privileged, regular],
+         ('\\x11000000000005', 'PHYSICAL', $2, '2030-01-01', '2025-01-01', '2026-01-01', null, null, null),
+         -- expired anyway: a replaced pass and a lost chip, both past validUntil
+         ('\\xa1000000000002', 'APPLE_WALLET', $2, '2025-07-01', '2024-07-01', '2024-07-01', '2025-08-01', 'replaced', 'lists-token-2'),
+         ('\\x11000000000006', 'PHYSICAL', $2, '2025-07-01', '2024-07-01', '2024-07-01', '2025-03-01', 'lost', null),
+         -- privileged holder's live card that has expired
+         ('\\x11000000000007', 'PHYSICAL', $3, '2025-07-01', '2024-07-01', '2024-07-01', null, null, null)`,
+      [privileged, regular, privileged2],
     );
     await query(
       `insert into "CrewCardEnrollment" (serial, "validUntil", "enrolledAt")

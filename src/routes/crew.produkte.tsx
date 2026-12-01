@@ -1,6 +1,7 @@
 import {createFileRoute, Outlet} from '@tanstack/react-router';
 import {Container} from '@chakra-ui/react';
 import {z} from 'zod';
+import {DEVICE_LIMITS, deviceName} from '../utils/deviceLimits';
 import {asc, eq} from 'drizzle-orm';
 import {db} from '../server/db.server';
 import {productAdditives, productList} from '../server/db/schema';
@@ -49,7 +50,7 @@ const emoji = z
   .transform((v) => (v ? v : null));
 
 export const createProductListInput = z.object({
-  name: z.string().trim().min(1, 'Name erforderlich').max(20),
+  name: deviceName(DEVICE_LIMITS.listNameBytes),
   emoji,
 });
 
@@ -66,7 +67,7 @@ export const createProductList = createServerFn()
 
 export const updateProductListInput = z.object({
   id: z.number().int(),
-  name: z.string().trim().min(1, 'Name erforderlich').max(20),
+  name: deviceName(DEVICE_LIMITS.listNameBytes),
   emoji,
   active: z.boolean(),
 });

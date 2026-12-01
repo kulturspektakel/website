@@ -606,6 +606,8 @@ export const crewCard = pgTable(
       'CrewCard_suspended_check',
       sql`(${table.suspendedAt} IS NULL) = (${table.suspendedReason} IS NULL)`,
     ),
+    // The devices match 7-byte UIDs only (src/utils/deviceLimits.ts).
+    check('CrewCard_serial_check', sql`octet_length(${table.serial}) = 7`),
     check(
       'CrewCard_walletAuthToken_check',
       sql`${table.cardType} = 'PHYSICAL' OR ${table.walletAuthToken} IS NOT NULL`,
@@ -731,6 +733,8 @@ export const productList = pgTable(
     lastUpdatedBy: text(),
   },
   (table) => [
+    // The devices count the name in UTF-8 bytes (src/utils/deviceLimits.ts).
+    check('ProductList_name_check', sql`octet_length(${table.name}) <= 20`),
     foreignKey({
       columns: [table.lastUpdatedBy],
       foreignColumns: [viewer.id],
@@ -1017,6 +1021,13 @@ export const product = pgTable(
     minimumAge: minimumAge().default('NONE').notNull(),
   },
   (table) => [
+    // What the devices accept (src/utils/deviceLimits.ts): the name in UTF-8
+    // bytes, the price up to the largest cart total.
+    check('Product_name_check', sql`octet_length(${table.name}) <= 30`),
+    check(
+      'Product_price_check',
+      sql`${table.price} >= 0 AND ${table.price} <= 12000`,
+    ),
     foreignKey({
       columns: [table.productListId],
       foreignColumns: [productList.id],

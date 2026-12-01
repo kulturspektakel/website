@@ -27,6 +27,11 @@ import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
 import {Form, Formik, useField} from 'formik';
 import {toFormikValidate} from 'zod-formik-adapter';
 import {z} from 'zod';
+import {
+  DEVICE_LIMITS,
+  deviceName,
+  maxProductPriceMessage,
+} from '../utils/deviceLimits';
 import {useEffect, useId, useMemo, useRef, useState} from 'react';
 import {
   DndContext,
@@ -149,8 +154,8 @@ const getProductList = createServerFn()
   });
 
 const productFields = z.object({
-  name: z.string().trim().min(1).max(30),
-  price: z.number().int().min(0),
+  name: deviceName(DEVICE_LIMITS.productNameBytes),
+  price: z.number().int().min(0).max(DEVICE_LIMITS.maxProductPrice),
   requiresDeposit: z.boolean(),
   diet: z.enum(DIET_VALUES).nullable(),
   minimumAge: z.enum(AGE_VALUES),
@@ -186,9 +191,9 @@ const saveProducts = createServerFn()
   .validator(
     z.object({
       productListId: z.number().int(),
-      products: z.array(
-        productFields.extend({id: z.number().int().nullable()}),
-      ),
+      products: z
+        .array(productFields.extend({id: z.number().int().nullable()}))
+        .max(DEVICE_LIMITS.productsPerList),
     }),
   )
   .handler(async ({data, context}) => {
@@ -505,12 +510,15 @@ function Products({
         variant="outline"
         w="full"
         mb="6"
+        disabled={draft.length >= DEVICE_LIMITS.productsPerList}
         onClick={() => {
           setEditingKey(null);
           setDialogOpen(true);
         }}
       >
-        Produkt hinzufügen
+        {draft.length >= DEVICE_LIMITS.productsPerList
+          ? `Höchstens ${DEVICE_LIMITS.productsPerList} Produkte pro Bude`
+          : 'Produkt hinzufügen'}
       </Button>
 
       <ProductDialog
@@ -600,10 +608,14 @@ function ProductRow({
 // ---------------------------------------------------------------------------
 
 const productFormSchema = z.object({
-  name: z.string().trim().min(1, 'Name erforderlich').max(30),
+  name: deviceName(DEVICE_LIMITS.productNameBytes),
   price: z
     .string()
-    .refine((v) => parseEuroToCents(v) !== null, 'Ungültiger Preis'),
+    .refine((v) => parseEuroToCents(v) !== null, 'Ungültiger Preis')
+    .refine(
+      (v) => (parseEuroToCents(v) ?? 0) <= DEVICE_LIMITS.maxProductPrice,
+      maxProductPriceMessage,
+    ),
   requiresDeposit: z.boolean(),
   diet: z.string(),
   minimumAge: z.enum(AGE_VALUES),

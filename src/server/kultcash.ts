@@ -1,3 +1,4 @@
+import * as Sentry from '@sentry/tanstackstart-react';
 import {asc, eq} from 'drizzle-orm';
 import {db, type DbTransaction} from './db.server';
 import {
@@ -23,6 +24,7 @@ import {deviceTimeToDate, insertDeviceLog} from './deviceLog.server';
 import {enqueueGcpTask} from './enqueueGcpTask.server';
 import UnreachableCaseError from '../utils/UnreachableCaseError';
 import {deviceCardLists, recordEnrollment} from './crewCards.server';
+import {DEVICE_LIMITS} from '../utils/deviceLimits';
 
 const PROTOBUF_HEADERS = {'Content-Type': 'application/x-protobuf'};
 
@@ -43,6 +45,31 @@ function getDeviceConfig(list: {
 }
 
 /**
+ * Problems with a config that `handleLists` can't fix on its own, to Sentry:
+ * CrewCards cut from a list over the device limit (those cards work again on
+ * the devices) and a response the devices reject as too large.
+ */
+function reportDeviceLimits(
+  dropped: {suspended: number; privileged: number},
+  responseBytes: number,
+) {
+  if (dropped.suspended > 0 || dropped.privileged > 0) {
+    console.warn('[kultcash] CrewCard lists cut to the device limit', dropped);
+    Sentry.captureMessage('CrewCard lists cut to the device limit', {
+      level: 'warning',
+      extra: {...dropped, limit: DEVICE_LIMITS.crewCardListEntries},
+    });
+  }
+  if (responseBytes > DEVICE_LIMITS.responseBytes) {
+    console.error('[kultcash] config too large for the devices', responseBytes);
+    Sentry.captureMessage('Device config too large', {
+      level: 'error',
+      extra: {responseBytes, limit: DEVICE_LIMITS.responseBytes},
+    });
+  }
+}
+
+/**
  * GET /api/kultcash/lists — returns all active product lists plus the set of
  * privileged / suspended crew cards, as an encoded `AllLists` protobuf message.
  * Supports `If-None-Match` for caching via the config CRC32.
@@ -57,7 +84,8 @@ export async function handleLists(request: Request): Promise<Response> {
         products: {
           columns: {name: true, price: true},
           orderBy: asc(product.order),
-          limit: 30,
+          // Saving a list enforces this; the limit only guards the devices.
+          limit: DEVICE_LIMITS.productsPerList,
         },
       },
     }),
@@ -85,6 +113,8 @@ export async function handleLists(request: Request): Promise<Response> {
   allLists.timestamp = Math.floor(configVersion.createdAt.getTime() / 1000);
 
   const message = AllLists.encode(allLists).finish();
+  // After the 304, so a problem is reported once per new config, not per poll.
+  reportDeviceLimits(crewCards.dropped, message.length);
   return new Response(message.buffer as ArrayBuffer, {
     headers: {
       ...PROTOBUF_HEADERS,
