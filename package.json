@@ -123,5 +123,8 @@
   },
   "resolutions": {
     "joi": "17.13.9"
+  },
+  "engines": {
+    "node": "24.x"
   }
 }
