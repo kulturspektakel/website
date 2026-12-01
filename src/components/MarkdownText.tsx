@@ -12,6 +12,7 @@ import {Gallery} from 'react-photoswipe-gallery';
 import {Link} from '@tanstack/react-router';
 import {imageUrl} from '../utils/directusImage';
 import {Markdown as MarkdownT} from '../utils/markdownText';
+import {youTubeEmbedUrl} from '../utils/youTubeEmbedUrl';
 
 export default function MarkdownText(props: MarkdownT) {
   return (
@@ -80,6 +81,9 @@ export default function MarkdownText(props: MarkdownT) {
             <ListRoot ps="5" listStylePos="outside" as="ol" {...props} />
           ),
           li: (props) => <ListItem ps="0.5" mb="1" {...props} />,
+          iframe: ({src, ...props}: React.ComponentProps<'iframe'>) => (
+            <iframe {...props} src={src && youTubeEmbedUrl(src)} />
+          ),
         },
       }}
     >
