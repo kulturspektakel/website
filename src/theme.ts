@@ -5,6 +5,7 @@ import {
   defineSlotRecipe,
   SystemConfig,
 } from '@chakra-ui/react';
+import {checkboxAnatomy} from '@chakra-ui/react/anatomy';
 
 const overrides: SystemConfig = {
   theme: {
@@ -31,6 +32,16 @@ const overrides: SystemConfig = {
             // behind the field's rounded corners.
             borderRadius: 'l2',
           },
+        },
+      }),
+      // White like the other form controls; checked keeps its solid fill,
+      // whose `[data-state=checked]` selector outranks this. All slots must be
+      // listed: the override's list replaces the default one, and a slot left
+      // out loses its styles (the root's flex `gap`, for one).
+      checkbox: defineSlotRecipe({
+        slots: checkboxAnatomy.keys(),
+        base: {
+          control: {bg: 'white'},
         },
       }),
       radioCard: defineSlotRecipe({

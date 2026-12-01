@@ -40,9 +40,8 @@ describe('handleCreateRentalRequest', () => {
     expect(sendMessage).toHaveBeenCalledWith({
       channel: 'CHEU9SS48',
       text: [
-        '*Neue Verleih-Anfrage*',
-        // In the form's option order, not the order ticked.
-        '*Was:* Spülmobil, Zelte',
+        '*Neue Spülmobil-Anfrage*',
+        '*Außerdem angefragt:* Zelte',
         '*Zeitraum:* Sa., 5.\u2009–\u2009Mi., 9. Dezember 2026 (5 Tage)',
         '*Name:* Erika Musterfrau',
         '*E-Mail:* erika@example.test',
@@ -69,6 +68,31 @@ describe('handleCreateRentalRequest', () => {
       template: 'confirmRentalRequest',
       variables: {range: '5.–9. Dezember 2026', items: 'Spülmobil, Zelte'},
     });
+  });
+
+  test('without the Spülmobil, only the emails go out', async () => {
+    const res = await handleCreateRentalRequest(
+      taskRequest({...payload, items: ['zelte', 'anderes']}),
+    );
+    expect(res.status).toBe(204);
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(enqueueGcpTask).toHaveBeenCalledTimes(2);
+    expect(enqueueGcpTask).toHaveBeenCalledWith(
+      'send-email',
+      expect.objectContaining({
+        to: 'lager@kulturspektakel.de',
+        text: expect.stringContaining('Was: Zelte, Anderes'),
+      }),
+    );
+  });
+
+  test('Slack lists no other items when only the Spülmobil is asked for', async () => {
+    await handleCreateRentalRequest(
+      taskRequest({...payload, items: ['spuelmobil']}),
+    );
+    const text: string = sendMessage.mock.calls[0][0].text;
+    expect(text.startsWith('*Neue Spülmobil-Anfrage*\n*Zeitraum:*')).toBe(true);
+    expect(text).not.toContain('Außerdem');
   });
 
   test('a single day has no day count', async () => {

@@ -31,11 +31,10 @@ const requesterRange = new Intl.DateTimeFormat(locale, {
 });
 
 /**
- * Fans a rental request (Spülmobil, Zelte, …) from `/verleih/anfrage` out to three
- * places: a message in
- * #spülmobil, a notification email to lager@ (Reply-To the requester, so
- * answering it goes straight back to them), and a confirmation email to the
- * requester.
+ * Fans a rental request (Spülmobil, Zelte, …) from `/verleih/anfrage` out to:
+ * a notification email to lager@ (Reply-To the requester, so answering it
+ * goes straight back to them), a confirmation email to the requester, and —
+ * only when the Spülmobil is asked for — a message in #spülmobil.
  *
  * Slack goes first: if it fails, Cloud Tasks retries this task before any
  * email was queued, so a retry can't send the emails twice. The emails go via
@@ -55,23 +54,30 @@ export async function handleCreateRentalRequest(
   const usage = USAGE_LABELS[data.usage];
   const items = itemsLabel(data.items);
 
-  await sendMessage({
-    channel: SlackChannel.spuelmobil,
-    text: [
-      '*Neue Verleih-Anfrage*',
-      `*Was:* ${items}`,
-      `*Zeitraum:* ${range}`,
-      `*Name:* ${escapeSlack(data.name)}`,
-      `*E-Mail:* ${escapeSlack(data.email)}`,
-      `*Nutzung:* ${usage}`,
-      // Quoted line by line, so a multi-line message stays one block.
-      escapeSlack(data.message)
-        .split('\n')
-        .map((line) => `> ${line}`)
-        .join('\n'),
-    ].join('\n'),
-    unfurl_links: false,
-  });
+  if (data.items.includes('spuelmobil')) {
+    const others = data.items.filter((i) => i !== 'spuelmobil');
+    await sendMessage({
+      channel: SlackChannel.spuelmobil,
+      text: [
+        '*Neue Spülmobil-Anfrage*',
+        // The rest of the request, so it's clear it's not only about the
+        // Spülmobil.
+        ...(others.length
+          ? [`*Außerdem angefragt:* ${itemsLabel(others)}`]
+          : []),
+        `*Zeitraum:* ${range}`,
+        `*Name:* ${escapeSlack(data.name)}`,
+        `*E-Mail:* ${escapeSlack(data.email)}`,
+        `*Nutzung:* ${usage}`,
+        // Quoted line by line, so a multi-line message stays one block.
+        escapeSlack(data.message)
+          .split('\n')
+          .map((line) => `> ${line}`)
+          .join('\n'),
+      ].join('\n'),
+      unfurl_links: false,
+    });
+  }
 
   await Promise.all([
     enqueueGcpTask('send-email', {
