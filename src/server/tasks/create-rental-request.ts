@@ -6,12 +6,13 @@ import {locale} from '../../utils/dateUtils';
 import {escapeSlack} from '../../server/slackEscape';
 import {
   dayCount,
+  itemsLabel,
   parseDay,
   USAGE_LABELS,
-  type SpuelmobilRequest,
-} from '../../utils/spuelmobil';
+  type RentalRequest,
+} from '../../utils/verleih';
 
-export type CreateSpuelmobilRequestPayload = SpuelmobilRequest;
+export type CreateRentalRequestPayload = RentalRequest;
 
 // `formatRange` merges what both ends share: "5.–9. Dezember 2026". The
 // internal one keeps weekdays (weekend or not matters when planning).
@@ -30,7 +31,8 @@ const requesterRange = new Intl.DateTimeFormat(locale, {
 });
 
 /**
- * Fans a Spülmobil request from `/spülmobil` out to three places: a message in
+ * Fans a rental request (Spülmobil, Zelte, …) from `/verleih/anfrage` out to three
+ * places: a message in
  * #spülmobil, a notification email to lager@ (Reply-To the requester, so
  * answering it goes straight back to them), and a confirmation email to the
  * requester.
@@ -39,10 +41,10 @@ const requesterRange = new Intl.DateTimeFormat(locale, {
  * email was queued, so a retry can't send the emails twice. The emails go via
  * the `send-email` task, so each retries on its own.
  */
-export async function handleCreateSpuelmobilRequest(
+export async function handleCreateRentalRequest(
   request: Request,
 ): Promise<Response> {
-  const data = await readJsonPayload<CreateSpuelmobilRequestPayload>(request);
+  const data = await readJsonPayload<CreateRentalRequestPayload>(request);
 
   const start = parseDay(data.range.start);
   const end = parseDay(data.range.end);
@@ -51,11 +53,13 @@ export async function handleCreateSpuelmobilRequest(
     days > 1 ? ` (${days} Tage)` : ''
   }`;
   const usage = USAGE_LABELS[data.usage];
+  const items = itemsLabel(data.items);
 
   await sendMessage({
     channel: SlackChannel.spuelmobil,
     text: [
-      '*Neue Spülmobil-Anfrage*',
+      '*Neue Verleih-Anfrage*',
+      `*Was:* ${items}`,
       `*Zeitraum:* ${range}`,
       `*Name:* ${escapeSlack(data.name)}`,
       `*E-Mail:* ${escapeSlack(data.email)}`,
@@ -74,8 +78,9 @@ export async function handleCreateSpuelmobilRequest(
       from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
       to: 'lager@kulturspektakel.de',
       replyTo: {name: data.name, address: data.email},
-      subject: `Spülmobil-Anfrage von ${data.name}`,
-      text: `Zeitraum: ${range}
+      subject: `Verleih-Anfrage von ${data.name}`,
+      text: `Was: ${items}
+Zeitraum: ${range}
 Name: ${data.name}
 E-Mail: ${data.email}
 Nutzung: ${usage}
@@ -86,11 +91,11 @@ ${data.message}
     // Only our own formatted text goes into the template: its variables are
     // inserted into the HTML unescaped.
     enqueueGcpTask('send-email', {
-      // From lager@, who handle the Spülmobil — the email invites replies.
+      // From lager@, who handle the rentals — the email invites replies.
       from: 'Kulturspektakel Gauting Lager <lager@kulturspektakel.de>',
       to: data.email,
-      template: 'confirmSpuelmobilRequest',
-      variables: {range: requesterRange.formatRange(start, end)},
+      template: 'confirmRentalRequest',
+      variables: {range: requesterRange.formatRange(start, end), items},
     }),
   ]);
 

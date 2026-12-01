@@ -1,5 +1,15 @@
 import {useCallback, useEffect, useRef} from 'react';
-import {Box, Button, Stack, Text, Textarea} from '@chakra-ui/react';
+import {
+  Box,
+  Button,
+  CheckboxGroup,
+  Fieldset,
+  Heading,
+  HStack,
+  Stack,
+  Text,
+  Textarea,
+} from '@chakra-ui/react';
 import {
   Formik,
   Form,
@@ -11,29 +21,32 @@ import {toFormikValidate} from 'zod-formik-adapter';
 import {useMutation} from '@tanstack/react-query';
 import {LuCircleCheck} from 'react-icons/lu';
 import {Alert} from '../chakra-snippets/alert';
+import {Checkbox} from '../chakra-snippets/checkbox';
 import {ConnectedField} from '../forms/ConnectedField';
-import {requestSpuelmobil} from '../../server/requestSpuelmobil';
+import {requestRental} from '../../server/requestRental';
 import {
-  spuelmobilRequestSchema,
+  ITEM_OPTIONS,
+  rentalRequestSchema,
   USAGE_OPTIONS,
+  type RentalItem,
   type DayRange,
-  type SpuelmobilRequest,
-  type SpuelmobilUsage,
-} from '../../utils/spuelmobil';
+  type RentalRequest,
+  type RentalUsage,
+} from '../../utils/verleih';
 import {AvailabilityCalendar} from './AvailabilityCalendar';
 
 // `validate` rather than `validationSchema`: the latter turns empty inputs into
 // `undefined` before zod sees them, so every rule would need its message twice.
-const validateRequest = toFormikValidate(spuelmobilRequestSchema);
+const validateRequest = toFormikValidate(rentalRequestSchema);
 // The adapter types its input as a finished request; checking whether the
 // form's values are one yet is exactly what it's for.
 const validate = (values: FormValues) =>
-  validateRequest(values as unknown as SpuelmobilRequest);
+  validateRequest(values as unknown as RentalRequest);
 
 // `range` and `usage` stay empty until picked.
-type FormValues = Omit<SpuelmobilRequest, 'range' | 'usage'> & {
+type FormValues = Omit<RentalRequest, 'range' | 'usage'> & {
   range: DayRange | null;
-  usage: SpuelmobilUsage | '';
+  usage: RentalUsage | '';
 };
 
 /**
@@ -41,16 +54,19 @@ type FormValues = Omit<SpuelmobilRequest, 'range' | 'usage'> & {
  * required field of the form, followed by the contact fields.
  */
 export function RequestForm({
+  initialItems,
   today,
   bookedDays,
   months,
 }: {
+  /** Pre-selected, from the page's `?items=` search param. */
+  initialItems: Array<RentalItem>;
   today: string;
   bookedDays: Array<string>;
   months: number;
 }) {
   const {mutateAsync, isSuccess, isError} = useMutation({
-    mutationFn: (data: SpuelmobilRequest) => requestSpuelmobil({data}),
+    mutationFn: (data: RentalRequest) => requestRental({data}),
   });
 
   if (isSuccess) {
@@ -59,11 +75,13 @@ export function RequestForm({
 
   return (
     <Stack gap="4" as="section" aria-labelledby="spuelmobil-request">
-      <Text as="h2" id="spuelmobil-request" fontSize="xl" fontWeight="bold">
-        Spülmobil anfragen
-      </Text>
+      {/* The page's title: the form is the whole /verleih/anfrage page. */}
+      <Heading as="h1" size="3xl" id="spuelmobil-request">
+        Verleih anfragen
+      </Heading>
       <Formik<FormValues>
         initialValues={{
+          items: initialItems,
           range: null,
           name: '',
           email: '',
@@ -79,13 +97,14 @@ export function RequestForm({
         // quick second click can't send the form twice. A failure shows as
         // `isError`; catching it keeps Formik from logging it as unhandled.
         onSubmit={(values) =>
-          mutateAsync(spuelmobilRequestSchema.parse(values)).catch(() => {})
+          mutateAsync(rentalRequestSchema.parse(values)).catch(() => {})
         }
       >
         {({isSubmitting}) => (
           // Formik validates (including the calendar range), not the browser.
           <Form noValidate>
             <Stack gap="4" align="stretch">
+              <ItemsField />
               <RangeField
                 today={today}
                 bookedDays={bookedDays}
@@ -137,6 +156,42 @@ export function RequestForm({
   );
 }
 
+/** What's asked for — at least one. Ticking the Spülmobil blocks its booked days. */
+function ItemsField() {
+  const [{value}, {error, touched}, {setValue, setError}] =
+    useField<Array<RentalItem>>('items');
+  return (
+    <Fieldset.Root invalid={Boolean(touched && error)}>
+      <Fieldset.Legend textStyle="sm" fontWeight="medium">
+        Was möchtest du ausleihen?{' '}
+        <Text as="span" color="fg.error" aria-hidden>
+          *
+        </Text>
+      </Fieldset.Legend>
+      <CheckboxGroup
+        name="items"
+        value={value}
+        onValueChange={(next) => {
+          setValue(next as Array<RentalItem>, false);
+          // Like the range: a pick clears the error right away.
+          if (next.length) {
+            setError(undefined);
+          }
+        }}
+      >
+        <HStack gap="6" wrap="wrap">
+          {ITEM_OPTIONS.map(({value, label}) => (
+            <Checkbox key={value} value={value}>
+              {label}
+            </Checkbox>
+          ))}
+        </HStack>
+      </CheckboxGroup>
+      <Fieldset.ErrorText>{error}</Fieldset.ErrorText>
+    </Fieldset.Root>
+  );
+}
+
 /**
  * The calendar as the form's `range` field. Its own component so the callback
  * can be stable (from Formik's stable setters): the memoized calendar then
@@ -151,7 +206,7 @@ function RangeField({
   bookedDays: Array<string>;
   months: number;
 }) {
-  const {setFieldValue, setFieldError} = useFormikContext<FormValues>();
+  const {values, setFieldValue, setFieldError} = useFormikContext<FormValues>();
   const [, {error, touched}] = useField('range');
   const onSelectionChange = useCallback(
     (range: DayRange | null) => {
@@ -172,6 +227,8 @@ function RangeField({
         today={today}
         bookedDays={bookedDays}
         months={months}
+        // The calendar only knows the Spülmobil's bookings.
+        blockBooked={values.items.includes('spuelmobil')}
         onSelectionChange={onSelectionChange}
       />
       {touched && error && (

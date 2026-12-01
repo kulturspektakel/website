@@ -1,8 +1,8 @@
 // auto-generated file using yarn generate:mail
 // prettier-ignore
 
-export default ({range}: {range: string}) => ({
-  subject: `Deine Spülmobil-Anfrage für ${range}`,
+export default ({range, items}: {range: string, items: string}) => ({
+  subject: `Deine Verleih-Anfrage für ${range}`,
   html: `<!DOCTYPE html>
 <html lang="de" xmlns:v="urn:schemas-microsoft-com:vml">
   <head>
@@ -37,7 +37,7 @@ export default ({range}: {range: string}) => ({
           mso-line-height-rule: exactly;
         }
       </style>
-    <![endif]-->      <title>Deine Spülmobil-Anfrage für ${range}</title>
+    <![endif]-->      <title>Deine Verleih-Anfrage für ${range}</title>
     <style>
 h2 {
   margin-bottom: 0px;
@@ -70,17 +70,17 @@ li {
   text-decoration-line: underline;
 }</style>  </head>
   <body style="font-family: ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji'; line-height: 1.375; word-break: break-word;">      <div style="display: none;">
-        Wir haben deine Anfrage für das Spülmobil erhalten
+        Wir haben deine Anfrage erhalten
         &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847; &#8199;&#847;
         &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy; &shy;
         &nbsp;
       </div>
-    <div role="article" aria-roledescription="email" aria-label="Deine Spülmobil-Anfrage für ${range}" lang="de">
+    <div role="article" aria-roledescription="email" aria-label="Deine Verleih-Anfrage für ${range}" lang="de">
       <div style="margin-left: auto; margin-right: auto; max-width: 640px;">
-        <h1 style="margin-top: 0px; font-size: 1.5rem; line-height: 2rem;">Deine Anfrage für das Spülmobil</h1>
-<p style="margin: 0px; margin-bottom: 0px; margin-top: 0.25rem;">Vielen Dank für deine Anfrage für das Spülmobil im Zeitraum
-<strong>${range}</strong>. Wir haben sie erhalten und melden uns so schnell wie
-möglich bei dir.</p>
+        <h1 style="margin-top: 0px; font-size: 1.5rem; line-height: 2rem;">Deine Anfrage beim Kulturspektakel</h1>
+<p style="margin: 0px; margin-bottom: 0px; margin-top: 0.25rem;">Vielen Dank für deine Anfrage für den Zeitraum <strong>${range}</strong>.
+Angefragt hast du: <strong>${items}</strong>. Wir haben sie erhalten und melden
+uns so schnell wie möglich bei dir.</p>
 <p style="margin: 0px; margin-top: 0.5rem; margin-bottom: 0px;">Falls du noch Fragen hast oder sich etwas an deinen Plänen ändert, antworte
 einfach auf diese E-Mail.</p>
 <p style="margin: 0px; margin-top: 0.5rem; margin-bottom: 0px;">Viele Grüße,<br>
@@ -105,11 +105,11 @@ Das Team vom Kulturspektakel Gauting</p>
   </body>
 </html>
 `,
-  text: `Deine Anfrage für das Spülmobil
+  text: `Deine Anfrage beim Kulturspektakel
 
-Vielen Dank für deine Anfrage für das Spülmobil im Zeitraum
-${range}. Wir haben sie erhalten und melden uns so schnell wie
-möglich bei dir.
+Vielen Dank für deine Anfrage für den Zeitraum ${range}.
+Angefragt hast du: ${items}. Wir haben sie erhalten und melden
+uns so schnell wie möglich bei dir.
 
 Falls du noch Fragen hast oder sich etwas an deinen Plänen ändert, antworte
 einfach auf diese E-Mail.

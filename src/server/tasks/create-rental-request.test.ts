@@ -6,8 +6,7 @@ const {sendMessage} = vi.hoisted(() => ({sendMessage: vi.fn()}));
 vi.mock('../../server/enqueueGcpTask.server', () => ({enqueueGcpTask}));
 vi.mock('../../server/slack.server', () => ({sendMessage}));
 
-const {handleCreateSpuelmobilRequest} =
-  await import('./create-spuelmobil-request');
+const {handleCreateRentalRequest} = await import('./create-rental-request');
 
 function taskRequest(body: unknown) {
   return new Request('https://example.test/x', {
@@ -19,6 +18,7 @@ function taskRequest(body: unknown) {
 
 // ICU sets the dash in a date range between thin spaces (U+2009).
 const payload = {
+  items: ['zelte', 'spuelmobil'],
   name: 'Erika Musterfrau',
   email: 'erika@example.test',
   usage: 'verein',
@@ -32,15 +32,17 @@ beforeEach(() => {
   sendMessage.mockResolvedValue(undefined);
 });
 
-describe('handleCreateSpuelmobilRequest', () => {
+describe('handleCreateRentalRequest', () => {
   test('posts to #spülmobil and sends both emails', async () => {
-    const res = await handleCreateSpuelmobilRequest(taskRequest(payload));
+    const res = await handleCreateRentalRequest(taskRequest(payload));
     expect(res.status).toBe(204);
 
     expect(sendMessage).toHaveBeenCalledWith({
       channel: 'CHEU9SS48',
       text: [
-        '*Neue Spülmobil-Anfrage*',
+        '*Neue Verleih-Anfrage*',
+        // In the form's option order, not the order ticked.
+        '*Was:* Spülmobil, Zelte',
         '*Zeitraum:* Sa., 5.\u2009–\u2009Mi., 9. Dezember 2026 (5 Tage)',
         '*Name:* Erika Musterfrau',
         '*E-Mail:* erika@example.test',
@@ -55,22 +57,22 @@ describe('handleCreateSpuelmobilRequest', () => {
       from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
       to: 'lager@kulturspektakel.de',
       replyTo: {name: 'Erika Musterfrau', address: 'erika@example.test'},
-      subject: 'Spülmobil-Anfrage von Erika Musterfrau',
+      subject: 'Verleih-Anfrage von Erika Musterfrau',
       text: expect.stringContaining(
-        'Zeitraum: Sa., 5.\u2009–\u2009Mi., 9. Dezember 2026 (5 Tage)',
+        'Was: Spülmobil, Zelte\nZeitraum: Sa., 5.\u2009–\u2009Mi., 9. Dezember 2026 (5 Tage)',
       ),
     });
 
     expect(enqueueGcpTask).toHaveBeenCalledWith('send-email', {
       from: 'Kulturspektakel Gauting Lager <lager@kulturspektakel.de>',
       to: 'erika@example.test',
-      template: 'confirmSpuelmobilRequest',
-      variables: {range: '5.–9. Dezember 2026'},
+      template: 'confirmRentalRequest',
+      variables: {range: '5.–9. Dezember 2026', items: 'Spülmobil, Zelte'},
     });
   });
 
   test('a single day has no day count', async () => {
-    await handleCreateSpuelmobilRequest(
+    await handleCreateRentalRequest(
       taskRequest({
         ...payload,
         range: {start: '2026-12-05', end: '2026-12-05'},
@@ -84,7 +86,7 @@ describe('handleCreateSpuelmobilRequest', () => {
   test('queues no email when Slack fails, so a retry sends each once', async () => {
     sendMessage.mockRejectedValue(new Error('channel_not_found'));
     await expect(
-      handleCreateSpuelmobilRequest(taskRequest(payload)),
+      handleCreateRentalRequest(taskRequest(payload)),
     ).rejects.toThrow('channel_not_found');
     expect(enqueueGcpTask).not.toHaveBeenCalled();
   });

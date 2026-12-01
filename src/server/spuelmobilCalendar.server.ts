@@ -2,7 +2,7 @@ import {convertIcsCalendar, type IcsCalendar} from 'ts-ics';
 import {eachDayOfInterval, format} from 'date-fns';
 import {tz} from '@date-fns/tz';
 import {timeZone} from '../utils/dateUtils';
-import {dayKey, nextDay} from '../utils/spuelmobil';
+import {dayKey, nextDay} from '../utils/verleih';
 
 /** The rental calendar ("Verleih Kulturspektakel": Spülmobil, tents etc.). */
 const CALENDAR_URL =
@@ -56,7 +56,7 @@ export function spuelmobilBookedDays(
 
 // The feed is public and changes rarely, and Google serves it `no-store`, so
 // it's kept for a few minutes per server instance: client-side navigations and
-// hover preloads of /spülmobil then don't each wait on a fresh fetch (~0.5 s).
+// hover preloads of /verleih/anfrage then don't each wait on a fresh fetch (~0.5 s).
 // Full page loads are edge-cached by the `_main` layout anyway.
 const CACHE_MS = 5 * 60_000;
 let cached: {at: number; ics: Promise<string>} | null = null;

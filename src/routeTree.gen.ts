@@ -13,6 +13,7 @@ import { Route as MainRouteImport } from './routes/_main'
 import { Route as CrewRouteImport } from './routes/crew'
 import { Route as GlutenfreiRouteImport } from './routes/glutenfrei'
 import { Route as SpuelmobilRouteImport } from './routes/spuelmobil'
+import { Route as SpChar252lmobilRouteImport } from './routes/spülmobil'
 import { Route as VeganRouteImport } from './routes/vegan'
 import { Route as MainIndexRouteImport } from './routes/_main.index'
 import { Route as MainSlugRouteImport } from './routes/_main.$slug'
@@ -30,7 +31,6 @@ import { Route as MainMitgliedsantragRouteImport } from './routes/_main.mitglied
 import { Route as MainNuclinoSsoRouteImport } from './routes/_main.nuclino-sso'
 import { Route as MainPlakateRouteImport } from './routes/_main.plakate'
 import { Route as MainSpeisekarteRouteImport } from './routes/_main.speisekarte'
-import { Route as MainSpChar252lmobilRouteImport } from './routes/_main.spülmobil'
 import { Route as ApiKultcashRouteImport } from './routes/api.kultcash'
 import { Route as ApiNoiseRouteImport } from './routes/api.noise'
 import { Route as ApiOwntracksRouteImport } from './routes/api.owntracks'
@@ -48,6 +48,7 @@ import { Route as MainLineupYearRouteImport } from './routes/_main.lineup.$year'
 import { Route as MainMitgliedsantragDankeRouteImport } from './routes/_main.mitgliedsantrag_.danke'
 import { Route as MainNewsSlugRouteImport } from './routes/_main.news.$slug'
 import { Route as MainNewsArchivRouteImport } from './routes/_main.news.archiv'
+import { Route as MainVerleihAnfrageRouteImport } from './routes/_main.verleih_.anfrage'
 import { Route as ApiKultcashListsRouteImport } from './routes/api.kultcash.lists'
 import { Route as ApiKultcashLogRouteImport } from './routes/api.kultcash.log'
 import { Route as ApiNoiseLogRouteImport } from './routes/api.noise.log'
@@ -70,7 +71,7 @@ import { Route as ApiTasksBandApplicationDistanceRouteImport } from './routes/ap
 import { Route as ApiTasksCreateBandApplicationRouteImport } from './routes/api.tasks.create-band-application'
 import { Route as ApiTasksCreateMembershipApplicationRouteImport } from './routes/api.tasks.create-membership-application'
 import { Route as ApiTasksCreateNonceRequestRouteImport } from './routes/api.tasks.create-nonce-request'
-import { Route as ApiTasksCreateSpuelmobilRequestRouteImport } from './routes/api.tasks.create-spuelmobil-request'
+import { Route as ApiTasksCreateRentalRequestRouteImport } from './routes/api.tasks.create-rental-request'
 import { Route as ApiTasksCrewCardEnrolledRouteImport } from './routes/api.tasks.crew-card-enrolled'
 import { Route as ApiTasksCrewCardOrderRouteImport } from './routes/api.tasks.crew-card-order'
 import { Route as ApiTasksFacebookLikesRouteImport } from './routes/api.tasks.facebook-likes'
@@ -126,6 +127,11 @@ const GlutenfreiRoute = GlutenfreiRouteImport.update({
 const SpuelmobilRoute = SpuelmobilRouteImport.update({
   id: '/spuelmobil',
   path: '/spuelmobil',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SpChar252lmobilRoute = SpChar252lmobilRouteImport.update({
+  id: '/spülmobil',
+  path: '/spülmobil',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VeganRoute = VeganRouteImport.update({
@@ -213,11 +219,6 @@ const MainSpeisekarteRoute = MainSpeisekarteRouteImport.update({
   path: '/speisekarte',
   getParentRoute: () => MainRoute,
 } as any)
-const MainSpChar252lmobilRoute = MainSpChar252lmobilRouteImport.update({
-  id: '/spülmobil',
-  path: '/spülmobil',
-  getParentRoute: () => MainRoute,
-} as any)
 const ApiKultcashRoute = ApiKultcashRouteImport.update({
   id: '/api/kultcash',
   path: '/api/kultcash',
@@ -303,6 +304,11 @@ const MainNewsSlugRoute = MainNewsSlugRouteImport.update({
 const MainNewsArchivRoute = MainNewsArchivRouteImport.update({
   id: '/news/archiv',
   path: '/news/archiv',
+  getParentRoute: () => MainRoute,
+} as any)
+const MainVerleihAnfrageRoute = MainVerleihAnfrageRouteImport.update({
+  id: '/verleih_/anfrage',
+  path: '/verleih/anfrage',
   getParentRoute: () => MainRoute,
 } as any)
 const ApiKultcashListsRoute = ApiKultcashListsRouteImport.update({
@@ -420,10 +426,10 @@ const ApiTasksCreateNonceRequestRoute =
     path: '/create-nonce-request',
     getParentRoute: () => ApiTasksRoute,
   } as any)
-const ApiTasksCreateSpuelmobilRequestRoute =
-  ApiTasksCreateSpuelmobilRequestRouteImport.update({
-    id: '/create-spuelmobil-request',
-    path: '/create-spuelmobil-request',
+const ApiTasksCreateRentalRequestRoute =
+  ApiTasksCreateRentalRequestRouteImport.update({
+    id: '/create-rental-request',
+    path: '/create-rental-request',
     getParentRoute: () => ApiTasksRoute,
   } as any)
 const ApiTasksCrewCardEnrolledRoute =
@@ -633,6 +639,7 @@ export interface FileRoutesByFullPath {
   '/crew': typeof CrewRouteWithChildren
   '/glutenfrei': typeof GlutenfreiRoute
   '/spuelmobil': typeof SpuelmobilRoute
+  '/spülmobil': typeof SpChar252lmobilRoute
   '/vegan': typeof VeganRoute
   '/$slug': typeof MainSlugRoute
   '/Route': typeof MainRouteRoute
@@ -649,7 +656,6 @@ export interface FileRoutesByFullPath {
   '/nuclino-sso': typeof MainNuclinoSsoRoute
   '/plakate': typeof MainPlakateRoute
   '/speisekarte': typeof MainSpeisekarteRoute
-  '/spülmobil': typeof MainSpChar252lmobilRoute
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
@@ -666,6 +672,7 @@ export interface FileRoutesByFullPath {
   '/mitgliedsantrag/danke': typeof MainMitgliedsantragDankeRoute
   '/news/$slug': typeof MainNewsSlugRoute
   '/news/archiv': typeof MainNewsArchivRoute
+  '/verleih/anfrage': typeof MainVerleihAnfrageRoute
   '/api/kultcash/lists': typeof ApiKultcashListsRoute
   '/api/kultcash/log': typeof ApiKultcashLogRoute
   '/api/noise/log': typeof ApiNoiseLogRoute
@@ -688,7 +695,7 @@ export interface FileRoutesByFullPath {
   '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
   '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
   '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
-  '/api/tasks/create-spuelmobil-request': typeof ApiTasksCreateSpuelmobilRequestRoute
+  '/api/tasks/create-rental-request': typeof ApiTasksCreateRentalRequestRoute
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
@@ -731,6 +738,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/glutenfrei': typeof GlutenfreiRoute
   '/spuelmobil': typeof SpuelmobilRoute
+  '/spülmobil': typeof SpChar252lmobilRoute
   '/vegan': typeof VeganRoute
   '/$slug': typeof MainSlugRoute
   '/Route': typeof MainRouteRoute
@@ -746,7 +754,6 @@ export interface FileRoutesByTo {
   '/nuclino-sso': typeof MainNuclinoSsoRoute
   '/plakate': typeof MainPlakateRoute
   '/speisekarte': typeof MainSpeisekarteRoute
-  '/spülmobil': typeof MainSpChar252lmobilRoute
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
@@ -762,6 +769,7 @@ export interface FileRoutesByTo {
   '/mitgliedsantrag/danke': typeof MainMitgliedsantragDankeRoute
   '/news/$slug': typeof MainNewsSlugRoute
   '/news/archiv': typeof MainNewsArchivRoute
+  '/verleih/anfrage': typeof MainVerleihAnfrageRoute
   '/api/kultcash/lists': typeof ApiKultcashListsRoute
   '/api/kultcash/log': typeof ApiKultcashLogRoute
   '/api/noise/log': typeof ApiNoiseLogRoute
@@ -784,7 +792,7 @@ export interface FileRoutesByTo {
   '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
   '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
   '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
-  '/api/tasks/create-spuelmobil-request': typeof ApiTasksCreateSpuelmobilRequestRoute
+  '/api/tasks/create-rental-request': typeof ApiTasksCreateRentalRequestRoute
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
@@ -829,6 +837,7 @@ export interface FileRoutesById {
   '/crew': typeof CrewRouteWithChildren
   '/glutenfrei': typeof GlutenfreiRoute
   '/spuelmobil': typeof SpuelmobilRoute
+  '/spülmobil': typeof SpChar252lmobilRoute
   '/vegan': typeof VeganRoute
   '/_main/$slug': typeof MainSlugRoute
   '/_main/Route': typeof MainRouteRoute
@@ -845,7 +854,6 @@ export interface FileRoutesById {
   '/_main/nuclino-sso': typeof MainNuclinoSsoRoute
   '/_main/plakate': typeof MainPlakateRoute
   '/_main/speisekarte': typeof MainSpeisekarteRoute
-  '/_main/spülmobil': typeof MainSpChar252lmobilRoute
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
@@ -863,6 +871,7 @@ export interface FileRoutesById {
   '/_main/mitgliedsantrag_/danke': typeof MainMitgliedsantragDankeRoute
   '/_main/news/$slug': typeof MainNewsSlugRoute
   '/_main/news/archiv': typeof MainNewsArchivRoute
+  '/_main/verleih_/anfrage': typeof MainVerleihAnfrageRoute
   '/api/kultcash/lists': typeof ApiKultcashListsRoute
   '/api/kultcash/log': typeof ApiKultcashLogRoute
   '/api/noise/log': typeof ApiNoiseLogRoute
@@ -885,7 +894,7 @@ export interface FileRoutesById {
   '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
   '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
   '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
-  '/api/tasks/create-spuelmobil-request': typeof ApiTasksCreateSpuelmobilRequestRoute
+  '/api/tasks/create-rental-request': typeof ApiTasksCreateRentalRequestRoute
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
@@ -932,6 +941,7 @@ export interface FileRouteTypes {
     | '/crew'
     | '/glutenfrei'
     | '/spuelmobil'
+    | '/spülmobil'
     | '/vegan'
     | '/$slug'
     | '/Route'
@@ -948,7 +958,6 @@ export interface FileRouteTypes {
     | '/nuclino-sso'
     | '/plakate'
     | '/speisekarte'
-    | '/spülmobil'
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
@@ -965,6 +974,7 @@ export interface FileRouteTypes {
     | '/mitgliedsantrag/danke'
     | '/news/$slug'
     | '/news/archiv'
+    | '/verleih/anfrage'
     | '/api/kultcash/lists'
     | '/api/kultcash/log'
     | '/api/noise/log'
@@ -987,7 +997,7 @@ export interface FileRouteTypes {
     | '/api/tasks/create-band-application'
     | '/api/tasks/create-membership-application'
     | '/api/tasks/create-nonce-request'
-    | '/api/tasks/create-spuelmobil-request'
+    | '/api/tasks/create-rental-request'
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
@@ -1030,6 +1040,7 @@ export interface FileRouteTypes {
   to:
     | '/glutenfrei'
     | '/spuelmobil'
+    | '/spülmobil'
     | '/vegan'
     | '/$slug'
     | '/Route'
@@ -1045,7 +1056,6 @@ export interface FileRouteTypes {
     | '/nuclino-sso'
     | '/plakate'
     | '/speisekarte'
-    | '/spülmobil'
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
@@ -1061,6 +1071,7 @@ export interface FileRouteTypes {
     | '/mitgliedsantrag/danke'
     | '/news/$slug'
     | '/news/archiv'
+    | '/verleih/anfrage'
     | '/api/kultcash/lists'
     | '/api/kultcash/log'
     | '/api/noise/log'
@@ -1083,7 +1094,7 @@ export interface FileRouteTypes {
     | '/api/tasks/create-band-application'
     | '/api/tasks/create-membership-application'
     | '/api/tasks/create-nonce-request'
-    | '/api/tasks/create-spuelmobil-request'
+    | '/api/tasks/create-rental-request'
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
@@ -1127,6 +1138,7 @@ export interface FileRouteTypes {
     | '/crew'
     | '/glutenfrei'
     | '/spuelmobil'
+    | '/spülmobil'
     | '/vegan'
     | '/_main/$slug'
     | '/_main/Route'
@@ -1143,7 +1155,6 @@ export interface FileRouteTypes {
     | '/_main/nuclino-sso'
     | '/_main/plakate'
     | '/_main/speisekarte'
-    | '/_main/spülmobil'
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
@@ -1161,6 +1172,7 @@ export interface FileRouteTypes {
     | '/_main/mitgliedsantrag_/danke'
     | '/_main/news/$slug'
     | '/_main/news/archiv'
+    | '/_main/verleih_/anfrage'
     | '/api/kultcash/lists'
     | '/api/kultcash/log'
     | '/api/noise/log'
@@ -1183,7 +1195,7 @@ export interface FileRouteTypes {
     | '/api/tasks/create-band-application'
     | '/api/tasks/create-membership-application'
     | '/api/tasks/create-nonce-request'
-    | '/api/tasks/create-spuelmobil-request'
+    | '/api/tasks/create-rental-request'
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
@@ -1229,6 +1241,7 @@ export interface RootRouteChildren {
   CrewRoute: typeof CrewRouteWithChildren
   GlutenfreiRoute: typeof GlutenfreiRoute
   SpuelmobilRoute: typeof SpuelmobilRoute
+  SpChar252lmobilRoute: typeof SpChar252lmobilRoute
   VeganRoute: typeof VeganRoute
   ApiKultcashRoute: typeof ApiKultcashRouteWithChildren
   ApiNoiseRoute: typeof ApiNoiseRouteWithChildren
@@ -1282,6 +1295,13 @@ declare module '@tanstack/react-router' {
       path: '/spuelmobil'
       fullPath: '/spuelmobil'
       preLoaderRoute: typeof SpuelmobilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/spülmobil': {
+      id: '/spülmobil'
+      path: '/spülmobil'
+      fullPath: '/spülmobil'
+      preLoaderRoute: typeof SpChar252lmobilRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vegan': {
@@ -1403,13 +1423,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainSpeisekarteRouteImport
       parentRoute: typeof MainRoute
     }
-    '/_main/spülmobil': {
-      id: '/_main/spülmobil'
-      path: '/spülmobil'
-      fullPath: '/spülmobil'
-      preLoaderRoute: typeof MainSpChar252lmobilRouteImport
-      parentRoute: typeof MainRoute
-    }
     '/api/kultcash': {
       id: '/api/kultcash'
       path: '/api/kultcash'
@@ -1527,6 +1540,13 @@ declare module '@tanstack/react-router' {
       path: '/news/archiv'
       fullPath: '/news/archiv'
       preLoaderRoute: typeof MainNewsArchivRouteImport
+      parentRoute: typeof MainRoute
+    }
+    '/_main/verleih_/anfrage': {
+      id: '/_main/verleih_/anfrage'
+      path: '/verleih/anfrage'
+      fullPath: '/verleih/anfrage'
+      preLoaderRoute: typeof MainVerleihAnfrageRouteImport
       parentRoute: typeof MainRoute
     }
     '/api/kultcash/lists': {
@@ -1683,11 +1703,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTasksCreateNonceRequestRouteImport
       parentRoute: typeof ApiTasksRoute
     }
-    '/api/tasks/create-spuelmobil-request': {
-      id: '/api/tasks/create-spuelmobil-request'
-      path: '/create-spuelmobil-request'
-      fullPath: '/api/tasks/create-spuelmobil-request'
-      preLoaderRoute: typeof ApiTasksCreateSpuelmobilRequestRouteImport
+    '/api/tasks/create-rental-request': {
+      id: '/api/tasks/create-rental-request'
+      path: '/create-rental-request'
+      fullPath: '/api/tasks/create-rental-request'
+      preLoaderRoute: typeof ApiTasksCreateRentalRequestRouteImport
       parentRoute: typeof ApiTasksRoute
     }
     '/api/tasks/crew-card-enrolled': {
@@ -1998,7 +2018,6 @@ interface MainRouteChildren {
   MainNuclinoSsoRoute: typeof MainNuclinoSsoRoute
   MainPlakateRoute: typeof MainPlakateRoute
   MainSpeisekarteRoute: typeof MainSpeisekarteRoute
-  MainSpChar252lmobilRoute: typeof MainSpChar252lmobilRoute
   MainIndexRoute: typeof MainIndexRoute
   MainBookingApplicationTypeRoute: typeof MainBookingApplicationTypeRoute
   MainCardHashRoute: typeof MainCardHashRouteWithChildren
@@ -2007,6 +2026,7 @@ interface MainRouteChildren {
   MainMitgliedsantragDankeRoute: typeof MainMitgliedsantragDankeRoute
   MainNewsSlugRoute: typeof MainNewsSlugRoute
   MainNewsArchivRoute: typeof MainNewsArchivRoute
+  MainVerleihAnfrageRoute: typeof MainVerleihAnfrageRoute
   MainBookingApplicationTypeDankeRoute: typeof MainBookingApplicationTypeDankeRoute
   MainSpendenQuittungIdRoute: typeof MainSpendenQuittungIdRoute
 }
@@ -2027,7 +2047,6 @@ const MainRouteChildren: MainRouteChildren = {
   MainNuclinoSsoRoute: MainNuclinoSsoRoute,
   MainPlakateRoute: MainPlakateRoute,
   MainSpeisekarteRoute: MainSpeisekarteRoute,
-  MainSpChar252lmobilRoute: MainSpChar252lmobilRoute,
   MainIndexRoute: MainIndexRoute,
   MainBookingApplicationTypeRoute: MainBookingApplicationTypeRoute,
   MainCardHashRoute: MainCardHashRouteWithChildren,
@@ -2036,6 +2055,7 @@ const MainRouteChildren: MainRouteChildren = {
   MainMitgliedsantragDankeRoute: MainMitgliedsantragDankeRoute,
   MainNewsSlugRoute: MainNewsSlugRoute,
   MainNewsArchivRoute: MainNewsArchivRoute,
+  MainVerleihAnfrageRoute: MainVerleihAnfrageRoute,
   MainBookingApplicationTypeDankeRoute: MainBookingApplicationTypeDankeRoute,
   MainSpendenQuittungIdRoute: MainSpendenQuittungIdRoute,
 }
@@ -2181,7 +2201,7 @@ interface ApiTasksRouteChildren {
   ApiTasksCreateBandApplicationRoute: typeof ApiTasksCreateBandApplicationRoute
   ApiTasksCreateMembershipApplicationRoute: typeof ApiTasksCreateMembershipApplicationRoute
   ApiTasksCreateNonceRequestRoute: typeof ApiTasksCreateNonceRequestRoute
-  ApiTasksCreateSpuelmobilRequestRoute: typeof ApiTasksCreateSpuelmobilRequestRoute
+  ApiTasksCreateRentalRequestRoute: typeof ApiTasksCreateRentalRequestRoute
   ApiTasksCrewCardEnrolledRoute: typeof ApiTasksCrewCardEnrolledRoute
   ApiTasksCrewCardOrderRoute: typeof ApiTasksCrewCardOrderRoute
   ApiTasksFacebookLikesRoute: typeof ApiTasksFacebookLikesRoute
@@ -2207,7 +2227,7 @@ const ApiTasksRouteChildren: ApiTasksRouteChildren = {
   ApiTasksCreateMembershipApplicationRoute:
     ApiTasksCreateMembershipApplicationRoute,
   ApiTasksCreateNonceRequestRoute: ApiTasksCreateNonceRequestRoute,
-  ApiTasksCreateSpuelmobilRequestRoute: ApiTasksCreateSpuelmobilRequestRoute,
+  ApiTasksCreateRentalRequestRoute: ApiTasksCreateRentalRequestRoute,
   ApiTasksCrewCardEnrolledRoute: ApiTasksCrewCardEnrolledRoute,
   ApiTasksCrewCardOrderRoute: ApiTasksCrewCardOrderRoute,
   ApiTasksFacebookLikesRoute: ApiTasksFacebookLikesRoute,
@@ -2233,6 +2253,7 @@ const rootRouteChildren: RootRouteChildren = {
   CrewRoute: CrewRouteWithChildren,
   GlutenfreiRoute: GlutenfreiRoute,
   SpuelmobilRoute: SpuelmobilRoute,
+  SpChar252lmobilRoute: SpChar252lmobilRoute,
   VeganRoute: VeganRoute,
   ApiKultcashRoute: ApiKultcashRouteWithChildren,
   ApiNoiseRoute: ApiNoiseRouteWithChildren,

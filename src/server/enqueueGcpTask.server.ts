@@ -86,8 +86,8 @@ export async function enqueueGcpTask(
   options?: EnqueueOptions,
 ): Promise<void>;
 export async function enqueueGcpTask(
-  task: 'create-spuelmobil-request',
-  payload: import('./tasks/create-spuelmobil-request').CreateSpuelmobilRequestPayload,
+  task: 'create-rental-request',
+  payload: import('./tasks/create-rental-request').CreateRentalRequestPayload,
   options?: EnqueueOptions,
 ): Promise<void>;
 export async function enqueueGcpTask(

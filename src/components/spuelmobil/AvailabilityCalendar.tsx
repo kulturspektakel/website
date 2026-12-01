@@ -20,7 +20,7 @@ import {
 } from '@chakra-ui/react';
 import {LuChevronLeft, LuChevronRight, LuX} from 'react-icons/lu';
 import {locale} from '../../utils/dateUtils';
-import {dayKey, nextDay, parseDay, type DayRange} from '../../utils/spuelmobil';
+import {dayKey, nextDay, parseDay, type DayRange} from '../../utils/verleih';
 import {pickDay, type Selection} from './selection';
 
 // Booked days are hatched rather than coloured, so the three states read by
@@ -109,10 +109,17 @@ const listboxStyles: SystemStyleObject = {
   ps: {base: BLEED, sm: '1'},
   scrollPaddingInlineStart: {base: BLEED, sm: '1'},
   // Fades the right edge so a strip cut off between days still reads as
-  // scrollable; `pe` lets the last day scroll clear of the fade.
+  // scrollable — and, once scrolled (`data-scrolled`, set on scroll), the left
+  // edge too. `pe` lets the last day scroll clear of the fade. The first layer
+  // keeps the top band, where the month names stick, unfaded: on the left they
+  // sit right in the fade.
   pe: '6',
+  '--fade-start': '0px',
+  '&[data-scrolled]': {'--fade-start': '1.5rem'},
   maskImage:
-    'linear-gradient(to right, black calc(100% - 1.5rem), transparent)',
+    'linear-gradient(black, black), linear-gradient(to right, transparent, black var(--fade-start), black calc(100% - 1.5rem), transparent)',
+  maskSize: '100% 2rem, 100% 100%',
+  maskRepeat: 'no-repeat',
   gap: '6',
 };
 
@@ -242,16 +249,25 @@ export const AvailabilityCalendar = memo(function AvailabilityCalendar({
   today,
   bookedDays,
   months,
+  blockBooked,
   onSelectionChange,
 }: {
   today: string;
   bookedDays: Array<string>;
   months: number;
+  /**
+   * Whether `bookedDays` apply: shown as booked and not selectable. Off, every
+   * day is available (the bookings are the Spülmobil's, so they only matter
+   * while it's asked for).
+   */
+  blockBooked: boolean;
   onSelectionChange?: (range: DayRange | null) => void;
 }) {
   const days = useMemo(
-    () => buildDays(today, months, new Set(bookedDays)),
-    [today, months, bookedDays],
+    // Not blocking, no day counts as booked — so nothing's hatched or
+    // disabled, and no label says "belegt".
+    () => buildDays(today, months, new Set(blockBooked ? bookedDays : [])),
+    [today, months, bookedDays, blockBooked],
   );
   const monthGroups = useMemo(() => {
     const groups: Array<Array<number>> = [];
@@ -289,6 +305,20 @@ export const AvailabilityCalendar = memo(function AvailabilityCalendar({
       next ? {start: days[next.start].key, end: days[next.end].key} : null,
     );
   };
+
+  // Starting to block booked days invalidates a range already spanning one,
+  // so it's dropped (and the parent told) rather than kept as a booking
+  // clash.
+  useEffect(() => {
+    if (
+      blockBooked &&
+      selection &&
+      days.slice(selection.start, selection.end + 1).some((d) => d.booked)
+    ) {
+      select(null);
+    }
+    // Only on the switch itself: picks made while blocking can't clash.
+  }, [blockBooked]);
 
   const scroller = useRef<HTMLDivElement>(null);
   const moveFocus = useRef(false);
@@ -463,6 +493,14 @@ export const AvailabilityCalendar = memo(function AvailabilityCalendar({
           onFocus={onFocus}
           onKeyDown={onKeyDown}
           onMouseLeave={() => setPreview(null)}
+          // Straight on the element rather than via state: scrolling then
+          // never re-renders the calendar.
+          onScroll={(event) =>
+            event.currentTarget.toggleAttribute(
+              'data-scrolled',
+              event.currentTarget.scrollLeft > 0,
+            )
+          }
         >
           {monthGroups.map((group) => {
             const first = days[group[0]];
@@ -525,13 +563,16 @@ export const AvailabilityCalendar = memo(function AvailabilityCalendar({
             },
           }}
         >
-          {/* No room next to the month name on narrow screens, so left out
+          {/* Only while bookings apply — otherwise every day is available.
+            No room next to the month name on narrow screens, so left out
             there: booked days still read as such by their hatching and
             strike-through, and "belegt" is in their accessible name. */}
-          <HStack gap="4" display={{base: 'none', sm: 'flex'}}>
-            <Legend state="available" label="Verfügbar" />
-            <Legend state="booked" label="Belegt" />
-          </HStack>
+          {blockBooked && (
+            <HStack gap="4" display={{base: 'none', sm: 'flex'}}>
+              <Legend state="available" label="Verfügbar" />
+              <Legend state="booked" label="Belegt" />
+            </HStack>
+          )}
           <HStack gap="1">
             <IconButton
               aria-label="Vorheriger Monat"
