@@ -5,7 +5,7 @@ import {spuelmobilRequestSchema} from '../utils/spuelmobil';
 /**
  * Rental request from the form on the public `/spülmobil` page. Only
  * validates and hands off to the `create-spuelmobil-request` task, which does
- * the notifying (Slack, info@, confirmation to the requester) with retries.
+ * the notifying (Slack, lager@, confirmation to the requester) with retries.
  */
 export const requestSpuelmobil = createServerFn()
   .validator(spuelmobilRequestSchema)

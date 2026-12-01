@@ -119,7 +119,7 @@ export function RequestForm({
                   title="Anfrage konnte nicht gesendet werden"
                 >
                   Bitte versuche es noch einmal oder schreib uns an
-                  info@kulturspektakel.de.
+                  lager@kulturspektakel.de.
                 </Alert>
               )}
               <Button

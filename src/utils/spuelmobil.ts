@@ -6,7 +6,7 @@ import {z} from 'zod';
 
 /**
  * What the Spülmobil is rented for — the form's "Nutzung" select, and the
- * label shown in Slack and the info@ email.
+ * label shown in Slack and the lager@ email.
  */
 export const usage = z.enum(['privat', 'verein', 'gewerblich'], {
   error: 'Bitte wähle eine Nutzung.',

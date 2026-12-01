@@ -31,7 +31,7 @@ const requesterRange = new Intl.DateTimeFormat(locale, {
 
 /**
  * Fans a Spülmobil request from `/spülmobil` out to three places: a message in
- * #spülmobil, a notification email to info@ (Reply-To the requester, so
+ * #spülmobil, a notification email to lager@ (Reply-To the requester, so
  * answering it goes straight back to them), and a confirmation email to the
  * requester.
  *
@@ -72,7 +72,7 @@ export async function handleCreateSpuelmobilRequest(
   await Promise.all([
     enqueueGcpTask('send-email', {
       from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
-      to: 'info@kulturspektakel.de',
+      to: 'lager@kulturspektakel.de',
       replyTo: {name: data.name, address: data.email},
       subject: `Spülmobil-Anfrage von ${data.name}`,
       text: `Zeitraum: ${range}
@@ -86,7 +86,8 @@ ${data.message}
     // Only our own formatted text goes into the template: its variables are
     // inserted into the HTML unescaped.
     enqueueGcpTask('send-email', {
-      from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
+      // From lager@, who handle the Spülmobil — the email invites replies.
+      from: 'Kulturspektakel Gauting Lager <lager@kulturspektakel.de>',
       to: data.email,
       template: 'confirmSpuelmobilRequest',
       variables: {range: requesterRange.formatRange(start, end)},

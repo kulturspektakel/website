@@ -13,15 +13,16 @@ export const transport = nodemailer.createTransport({
 });
 
 /**
- * Verified `From` addresses on our SES account. Adding a new address requires
- * verifying it in SES first; that's why this is a fixed union rather than an
- * arbitrary string.
+ * The `From` addresses we send as. The kulturspektakel.de domain is verified
+ * in SES (the `_amazonses` TXT record), so any address on it can send; this
+ * is a fixed union so senders stay deliberate rather than arbitrary strings.
  */
 export type From =
   | 'Kulturspektakel Gauting Booking <booking@kulturspektakel.de>'
   | 'Kulturspektakel Gauting <info@kulturspektakel.de>'
   | 'Förderverein Kulturspektakel Gauting <foerderverein@kulturspektakel.de>'
-  | 'Kulturspektakel Gauting Kasse <kasse@kulturspektakel.de>';
+  | 'Kulturspektakel Gauting Kasse <kasse@kulturspektakel.de>'
+  | 'Kulturspektakel Gauting Lager <lager@kulturspektakel.de>';
 
 /**
  * Render a maizzle template and send via SES in one call. Used by the

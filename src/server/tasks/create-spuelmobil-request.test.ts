@@ -53,7 +53,7 @@ describe('handleCreateSpuelmobilRequest', () => {
 
     expect(enqueueGcpTask).toHaveBeenCalledWith('send-email', {
       from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
-      to: 'info@kulturspektakel.de',
+      to: 'lager@kulturspektakel.de',
       replyTo: {name: 'Erika Musterfrau', address: 'erika@example.test'},
       subject: 'Spülmobil-Anfrage von Erika Musterfrau',
       text: expect.stringContaining(
@@ -62,7 +62,7 @@ describe('handleCreateSpuelmobilRequest', () => {
     });
 
     expect(enqueueGcpTask).toHaveBeenCalledWith('send-email', {
-      from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
+      from: 'Kulturspektakel Gauting Lager <lager@kulturspektakel.de>',
       to: 'erika@example.test',
       template: 'confirmSpuelmobilRequest',
       variables: {range: '5.–9. Dezember 2026'},
