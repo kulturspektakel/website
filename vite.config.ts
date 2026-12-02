@@ -1,4 +1,5 @@
-import {defineConfig, loadEnv} from 'vite';
+import {existsSync, readFileSync} from 'node:fs';
+import {defineConfig, loadEnv, type Environment} from 'vite';
 import {tanstackStart} from '@tanstack/react-start/plugin/vite';
 import {nitro} from 'nitro/vite';
 import {sentryTanstackStart} from '@sentry/tanstackstart-react/vite';
@@ -18,6 +19,27 @@ const PUBLIC_CACHE = {
   'cache-control': 'public, max-age=600, s-maxage=86400',
 };
 
+// Nitro re-bundles Vite's SSR output with rolldown, which doesn't pick up the
+// input files' source maps on its own — its maps came out empty. Handing each
+// chunk's map over in `load` lets rolldown chain them, so the function's maps
+// point back to `src/` (see the Sentry note on the plugins below).
+const loadSsrInputSourcemaps = {
+  name: 'load-ssr-input-sourcemaps',
+  load(id: string) {
+    if (!id.includes('/node_modules/.nitro/vite/services/')) {
+      return null;
+    }
+    const mapPath = `${id}.map`;
+    if (!existsSync(mapPath)) {
+      return null;
+    }
+    return {
+      code: readFileSync(id, 'utf8'),
+      map: readFileSync(mapPath, 'utf8'),
+    };
+  },
+};
+
 export default defineConfig({
   resolve: {
     tsconfigPaths: true,
@@ -32,6 +54,7 @@ export default defineConfig({
     nitro({
       preset: 'vercel',
       compatibilityDate: '2026-10-17',
+      sourcemap: true,
       // Nitro bundles every dependency unless told otherwise. These locate
       // files at runtime in ways a bundle can't follow, so ship them unbundled.
       // `@google-cloud/tasks` and `google-gax` read their `.proto`/`.json`
@@ -55,6 +78,7 @@ export default defineConfig({
       // JSX loaded TanStack DB and the Neon realtime client on cold start, though
       // only /crew/booking uses them. A higher-priority group keeps them apart.
       rolldownConfig: {
+        plugins: [loadSsrInputSourcemaps],
         output: {
           codeSplitting: {
             groups: [
@@ -125,7 +149,14 @@ export default defineConfig({
     viteReact(),
     // Uploads source maps to Sentry. Auto-skips upload when no auth token is
     // present, so local/preview builds without SENTRY_AUTH_TOKEN are a no-op.
-    sentryTanstackStart({
+    //
+    // The debug-ID injection + upload plugin (`sentry-vite-plugin`) is limited
+    // to the client build. Nitro re-bundles the SSR output into
+    // `.vercel/output/functions/__server.func`, so maps uploaded from the SSR
+    // environment never matched the code that actually runs (every server
+    // stack trace was unsymbolicated). Server maps are injected and uploaded
+    // from the final Nitro output instead: `scripts/upload-server-sourcemaps.js`.
+    ...sentryTanstackStart({
       org: 'kulturspektakel',
       project: 'website',
       authToken: env.SENTRY_AUTH_TOKEN,
@@ -140,8 +171,21 @@ export default defineConfig({
           './.vercel/output/static/**/*.map',
         ],
       },
-    }),
+    }).map((plugin) =>
+      plugin.name === 'sentry-vite-plugin'
+        ? {
+            ...plugin,
+            applyToEnvironment: (env: Environment) => env.name === 'client',
+          }
+        : plugin,
+    ),
   ],
+  environments: {
+    // Unlike the client's `hidden`, keep the `sourceMappingURL` comment so
+    // Nitro's re-bundle (`sourcemap: true` above) chains back to `src/`. These
+    // files only ship inside the function and are never served.
+    ssr: {build: {sourcemap: true}},
+  },
   ssr: {
     // Nitro bundles every dependency into the function anyway (bar its
     // `traceDeps` and native packages), but it does so *after* this SSR build,

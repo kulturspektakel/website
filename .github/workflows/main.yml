@@ -71,4 +71,6 @@ jobs:
       - name: create release
         run: |
           yarn vercel build --prod
+          # Edits the built function (debug IDs), so it must run before deploy.
+          yarn sentry:server-sourcemaps
           yarn vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}

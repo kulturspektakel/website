@@ -7,6 +7,7 @@
   "scripts": {
     "dev": "vite dev",
     "build": "vite build",
+    "sentry:server-sourcemaps": "node --env-file-if-exists=.env scripts/upload-server-sourcemaps.js",
     "start": "vite start",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
