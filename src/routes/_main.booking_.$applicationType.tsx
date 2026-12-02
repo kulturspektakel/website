@@ -9,11 +9,11 @@ import {
   Heading,
   Button,
 } from '@chakra-ui/react';
-import {Formik, Form} from 'formik';
+import {Formik, Form, useFormikContext} from 'formik';
 import Step1, {schema as step1Schema} from '../components/booking/Step1';
 import Step2, {schema as step2Schema} from '../components/booking/Step2';
 import Step3, {schema as step3Schema} from '../components/booking/Step3';
-import {createElement, useState} from 'react';
+import {createElement, useEffect, useState} from 'react';
 
 import ReloadWarning from '../components/ReloadWarning';
 import Steps from '../components/Steps';
@@ -84,6 +84,35 @@ export const Route = createFileRoute('/_main/booking_/$applicationType')({
   parseParams: parseBookingParams,
 });
 
+// Formik only marks fields present in `values` as touched on submit, so a
+// required field that was never edited would fail validation without showing
+// its error. Touch every errored field and scroll the first one into view.
+function RevealErrorsOnSubmit() {
+  const {submitCount, isSubmitting, errors, touched, setTouched} =
+    useFormikContext();
+
+  useEffect(() => {
+    const errorKeys = Object.keys(errors);
+    if (submitCount === 0 || isSubmitting || errorKeys.length === 0) {
+      return;
+    }
+    setTouched(
+      {...touched, ...Object.fromEntries(errorKeys.map((k) => [k, true]))},
+      false,
+    );
+    requestAnimationFrame(() => {
+      const field = document.querySelector<HTMLElement>('form [data-invalid]');
+      field?.scrollIntoView({block: 'center', behavior: 'smooth'});
+      field?.querySelector<HTMLElement>('input, select, textarea')?.focus({
+        preventScroll: true,
+      });
+    });
+    // Only react to a finished submit attempt, not to every errors/touched change.
+  }, [submitCount, isSubmitting]);
+
+  return null;
+}
+
 const STEPS = [Step1, Step2, Step3] as const;
 const STEP_SCHEMAS = [step1Schema, step2Schema, step3Schema] as const;
 
@@ -145,7 +174,11 @@ function BookingForm() {
       >
         {({dirty, errors}) => (
           <>
-            <Form style={{width: '100%'}}>
+            {/* noValidate: native validation blocks submit before Formik runs,
+                and in-app browsers (Facebook/Instagram) show no bubble, so
+                "Weiter" silently did nothing. */}
+            <Form style={{width: '100%'}} noValidate>
+              <RevealErrorsOnSubmit />
               <VStack gap="4">{createElement(STEPS[currentStep])}</VStack>
               <HStack w="100%" mt="4">
                 {currentStep > 0 && (

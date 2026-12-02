@@ -92,11 +92,14 @@ export default function SpotifyDropdown({
 
   const {loading, data, setQuery} = useTypeahead<SpotifyArtist>({
     fetcher: (query) => querySpotifyArtists({data: query}),
+    // tomo-typeahead doesn't catch nullstate failures (unlike `fetcher`), so a
+    // Spotify outage would surface as an unhandled rejection. The prefill is
+    // optional — fall back to no suggestions.
     nullstateFetcher: initialValue
       ? () =>
           querySpotifyArtists({
             data: values.spotifyArtist?.name ?? initialValue,
-          })
+          }).catch(() => [])
       : undefined,
     minimumQueryLength: 1,
     keyExtractor: (item) => item.id,

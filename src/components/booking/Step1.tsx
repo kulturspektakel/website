@@ -31,8 +31,14 @@ const bandBaseSchema = baseSchema.extend({
     Object.values(GenreCategory).filter((v) => v !== GenreCategory.DJ),
     {message: 'Bitte Musikrichtung wählen'},
   ),
-  numberOfArtists: z.number({message: 'Bitte Anzahl eingeben'}),
-  numberOfNonMaleArtists: z.number({message: 'Bitte Anzahl eingeben'}),
+  numberOfArtists: z
+    .number({message: 'Bitte Anzahl eingeben'})
+    .int('Bitte ganze Zahl eingeben')
+    .min(1, 'Mindestens 1'),
+  numberOfNonMaleArtists: z
+    .number({message: 'Bitte Anzahl eingeben'})
+    .int('Bitte ganze Zahl eingeben')
+    .min(0, 'Anzahl ungültig'),
   repertoire: z.enum(Object.values(BandRepertoire), {
     message: 'Bitte Repertoire wählen',
   }),
