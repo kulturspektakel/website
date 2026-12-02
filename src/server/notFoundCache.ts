@@ -29,7 +29,9 @@ export const notFoundCache = createMiddleware({type: 'request'}).server(
   async ({next, pathname}) => {
     const result = await next();
 
-    if (result.response.status === 404 && !UNCACHEABLE.test(pathname)) {
+    // `response` can be missing (seen in prod, WEBSITE-D5); leave such results
+    // untouched rather than crash the request in this middleware.
+    if (result.response?.status === 404 && !UNCACHEABLE.test(pathname)) {
       const existing = result.response.headers.get('cache-control') ?? '';
       // Don't widen anything a route deliberately marked private.
       if (!/private|no-store/i.test(existing)) {

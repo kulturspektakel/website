@@ -28,4 +28,14 @@ Sentry.init({
   enableLogs: true,
   defaultIntegrations: false,
   registerEsmLoaderHooks: false,
+  beforeSend(event, hint) {
+    // `notFound()` thrown from a server fn is control flow (it renders the 404
+    // page), but `sentryGlobalFunctionMiddleware` captures it as
+    // "Object captured as exception with keys: isNotFound".
+    const e = hint.originalException;
+    if (e != null && typeof e === 'object' && 'isNotFound' in e) {
+      return null;
+    }
+    return event;
+  },
 });
