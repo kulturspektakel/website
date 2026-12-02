@@ -21,6 +21,7 @@ import {
   existsSync,
   readFileSync,
   readdirSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -29,6 +30,9 @@ import path from 'node:path';
 const FUNCTION_DIR = '.vercel/output/functions/__server.func';
 const ORG = 'kulturspektakel';
 const PROJECT = 'website';
+const CONTENT_ROOTS = ['src', 'maizzle', 'node_modules'].map(
+  (dir) => realpathSync(dir) + path.sep,
+);
 
 if (!existsSync(FUNCTION_DIR)) {
   throw new Error(`${FUNCTION_DIR} not found — run \`vercel build\` first`);
@@ -52,7 +56,14 @@ for (const file of maps) {
   map.sources = map.sources.map((s) => s.replace(/\?[^/]*$/, ''));
   map.sourcesContent = map.sources.map((s) => {
     const abs = path.resolve(path.dirname(file), map.sourceRoot ?? '', s);
-    return existsSync(abs) ? readFileSync(abs, 'utf8') : null;
+    if (!existsSync(abs)) return null;
+    // `sources` can come from a dependency's map: only embed files that
+    // really live under src/, maizzle/ or node_modules/, so a crafted absolute or
+    // `../` path (or a symlink) can't pull e.g. `.env` into the upload.
+    const real = realpathSync(abs);
+    return CONTENT_ROOTS.some((root) => real.startsWith(root))
+      ? readFileSync(real, 'utf8')
+      : null;
   });
   writeFileSync(file, JSON.stringify(map));
 }
