@@ -12,8 +12,13 @@ export type APIObject = {
   lastUpdatedAt: string;
   lastUpdatedUserId: string;
 } & (
-  | {object: 'item'; contentMeta: {itemIds: string[]; fileIds: string[]}}
-  | {object: 'cluster'; childIds: string[]}
+  | {
+      object: 'item';
+      contentMeta: {itemIds: string[]; fileIds: string[]};
+      /** Field name → value; see Nuclino's "Fields" API docs. */
+      fields: Record<string, unknown>;
+    }
+  | {object: 'collection'; childIds: string[]}
 );
 
 export type APIObjectWithContent = APIObject & {content: string};
