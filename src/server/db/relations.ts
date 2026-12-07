@@ -30,6 +30,7 @@ import {
   productAdditiveLink,
   productAdditives,
   bandApplicationRating,
+  bandApplicationSimilarity,
   walletPassRegistration,
 } from './schema';
 
@@ -59,6 +60,12 @@ export const bandApplicationRelations = relations(
     bandApplicationComments: many(bandApplicationComment),
     bandApplicationTags: many(bandApplicationTag),
     bandApplicationRatings: many(bandApplicationRating),
+    similarities: many(bandApplicationSimilarity, {
+      relationName: 'similarityApplication',
+    }),
+    similarOf: many(bandApplicationSimilarity, {
+      relationName: 'similarityOther',
+    }),
   }),
 );
 
@@ -345,6 +352,22 @@ export const bandApplicationRatingRelations = relations(
     viewer: one(viewer, {
       fields: [bandApplicationRating.viewerId],
       references: [viewer.id],
+    }),
+  }),
+);
+
+export const bandApplicationSimilarityRelations = relations(
+  bandApplicationSimilarity,
+  ({one}) => ({
+    application: one(bandApplication, {
+      fields: [bandApplicationSimilarity.applicationId],
+      references: [bandApplication.id],
+      relationName: 'similarityApplication',
+    }),
+    other: one(bandApplication, {
+      fields: [bandApplicationSimilarity.otherId],
+      references: [bandApplication.id],
+      relationName: 'similarityOther',
     }),
   }),
 );

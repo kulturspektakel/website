@@ -31,6 +31,7 @@ import {
   primaryKey,
   pgEnum,
   check,
+  real,
 } from 'drizzle-orm/pg-core';
 import {sql} from 'drizzle-orm';
 import * as enums from '../../utils/enums';
@@ -1136,5 +1137,62 @@ export const bandApplicationRating = pgTable(
       columns: [table.viewerId, table.bandApplicationId],
       name: 'BandApplicationRating_pkey',
     }),
+  ],
+);
+
+// Audio similarity between band applications, computed offline (Essentia
+// embeddings) and fully replaced on each import. Both directions of every pair
+// are stored, so "all similarities for X" filters on `applicationId` alone.
+// Values are cosine similarities, roughly 0–1 (1 = identical).
+export const bandApplicationSimilarity = pgTable(
+  'BandApplicationSimilarity',
+  {
+    applicationId: uuid().notNull(),
+    otherId: uuid().notNull(),
+    artist: real().notNull(),
+    style: real().notNull(),
+    computedAt: timestamp({withTimezone: true, mode: 'date'})
+      .default(sql`CURRENT_TIMESTAMP(3)`)
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({
+      columns: [table.applicationId, table.otherId],
+      name: 'BandApplicationSimilarity_pkey',
+    }),
+    check(
+      'BandApplicationSimilarity_check',
+      sql`${table.applicationId} <> ${table.otherId}`,
+    ),
+    // For the cascading deletes; the primary key covers `applicationId`.
+    index('BandApplicationSimilarity_otherId_idx').using(
+      'btree',
+      table.otherId,
+    ),
+    // "Top N most similar to X" without a sort.
+    index('BandApplicationSimilarity_applicationId_artist_idx').using(
+      'btree',
+      table.applicationId,
+      table.artist.desc().nullsFirst(),
+    ),
+    index('BandApplicationSimilarity_applicationId_style_idx').using(
+      'btree',
+      table.applicationId,
+      table.style.desc().nullsFirst(),
+    ),
+    foreignKey({
+      columns: [table.applicationId],
+      foreignColumns: [bandApplication.id],
+      name: 'BandApplicationSimilarity_applicationId_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
+    foreignKey({
+      columns: [table.otherId],
+      foreignColumns: [bandApplication.id],
+      name: 'BandApplicationSimilarity_otherId_fkey',
+    })
+      .onUpdate('cascade')
+      .onDelete('cascade'),
   ],
 );

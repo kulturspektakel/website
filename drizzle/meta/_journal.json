@@ -92,6 +92,13 @@
       "when": 1796167174459,
       "tag": "0012_device_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796655602365,
+      "tag": "0013_band_application_similarity",
+      "breakpoints": true
     }
   ]
 }
