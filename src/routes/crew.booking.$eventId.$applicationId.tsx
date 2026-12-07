@@ -1,15 +1,8 @@
-import {
-  useContext,
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import {useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {
   createFileRoute,
   notFound,
+  Link as RouterLink,
   Outlet,
   useLoaderData,
 } from '@tanstack/react-router';
@@ -38,7 +31,7 @@ import {
   useListCollection,
   useTagsInput,
 } from '@chakra-ui/react';
-import {LuChevronDown} from 'react-icons/lu';
+import {LuChevronDown, LuSlidersHorizontal} from 'react-icons/lu';
 import {
   FaFacebook,
   FaGlobe,
@@ -58,9 +51,9 @@ import {
   GenreCategory,
   PreviouslyPlayed,
 } from '../utils/enums';
-import {and, eq, ne} from 'drizzle-orm';
+import {and, desc, eq, gte, ne} from 'drizzle-orm';
 import {db} from '../server/db.server';
-import {bandApplication, bandPlaying} from '../server/db/schema';
+import {bandApplication, bandApplicationSimilarity} from '../server/db/schema';
 import {Avatar} from '../components/chakra-snippets/avatar';
 import {BandName} from '../components/booking/BandName';
 import {BandApplicationRating} from '../components/booking/BandApplicationRating';
@@ -78,6 +71,12 @@ import {
   MenuRoot,
   MenuTrigger,
 } from '../components/chakra-snippets/menu';
+import {
+  PopoverBody,
+  PopoverContent,
+  PopoverRoot,
+  PopoverTrigger,
+} from '../components/chakra-snippets/popover';
 import {SegmentedControl} from '../components/chakra-snippets/segmented-control';
 import {Tag} from '../components/chakra-snippets/tag';
 import {Tooltip} from '../components/chakra-snippets/tooltip';
@@ -98,6 +97,9 @@ import {
 import GoogleMaps from '../components/GoogleMaps';
 import {CopyToClipboard} from '../components/CopyToClipboard';
 import {StageMatrix} from '../components/booking/StageMatrix';
+import {StageMatrixReadonly} from '../components/booking/StageMatrixReadonly';
+import {Slider} from '../components/chakra-snippets/slider';
+import {Switch} from '../components/chakra-snippets/switch';
 import {
   countStageCells,
   toStageValue,
@@ -111,6 +113,11 @@ import {
   spotifyArtistUrl,
 } from '../utils/spotifyArtistId';
 import {externalUrl} from '../utils/externalUrl';
+import {
+  parseBoolean,
+  parseNumber,
+  useStoredValue,
+} from '../utils/useStoredValue';
 import type {BookingRow} from './crew.booking.$eventId';
 import {
   BookingRowsContext,
@@ -180,7 +187,7 @@ const loadBandApplicationDetail = createServerFn()
     // table's `playedLastYear`). Fetch all applications + performances with a
     // lean select and filter in JS so the exact normalization is reused.
     const norm = normalizeBandName(a.bandname);
-    const [allApplications, allPerformances] = await Promise.all([
+    const [allApplications, allPerformances, similar] = await Promise.all([
       db.query.bandApplication
         .findMany({
           columns: {
@@ -209,6 +216,28 @@ const loadBandApplicationDetail = createServerFn()
           event: {columns: {name: true}},
         },
       }),
+      // Every band of this event that sounds like this one, at or above the
+      // lowest threshold the slider offers. The rest (name, stage) is joined
+      // in from the live table rows on the client, so it stays current.
+      db
+        .select({
+          id: bandApplicationSimilarity.otherId,
+          artist: bandApplicationSimilarity.artist,
+        })
+        .from(bandApplicationSimilarity)
+        .innerJoin(
+          bandApplication,
+          eq(bandApplication.id, bandApplicationSimilarity.otherId),
+        )
+        .where(
+          and(
+            eq(bandApplicationSimilarity.applicationId, id),
+            eq(bandApplication.eventId, eventId),
+            ne(bandApplication.genreCategory, GenreCategory.DJ),
+            gte(bandApplicationSimilarity.artist, SIMILARITY_MIN),
+          ),
+        )
+        .orderBy(desc(bandApplicationSimilarity.artist)),
     ]);
 
     const timeline: TimelineEntry[] = [];
@@ -270,9 +299,26 @@ const loadBandApplicationDetail = createServerFn()
     return {
       ...a,
       timeline,
+      similar,
       apiKey: process.env.GOOGLE_MAPS_API_KEY,
     };
   });
+
+// The similarity slider's range. Scores are cosine similarities of artist
+// embeddings: the median pair is ~0.4, a band's 5th closest is ~0.8.
+const SIMILARITY_MIN = 0.5;
+const SIMILARITY_DEFAULT = 0.85;
+const ONLY_STAGED_DEFAULT = true;
+const SIMILAR_BANDS_SHOWN = 5;
+const SIMILARITY_MAX = 0.95;
+// A stored threshold outside the slider (e.g. after its range changed) is
+// dropped for the default.
+const parseThreshold = (raw: string) => {
+  const n = parseNumber(raw);
+  return n != null && n >= SIMILARITY_MIN && n <= SIMILARITY_MAX
+    ? n
+    : undefined;
+};
 
 type TimelineEntry =
   | {
@@ -699,6 +745,8 @@ function RightColumn({data, row}: {data: DetailData; row: BookingRow}) {
         />
       </Section>
 
+      <SimilarBands eventId={eventId} similar={data.similar} />
+
       <Section title="Kommentare">
         {comments.length > 0 && (
           <Stack gap="3" mb="4">
@@ -766,6 +814,143 @@ function RightColumn({data, row}: {data: DetailData; row: BookingRow}) {
         </Section>
       )}
     </Stack>
+  );
+}
+
+// The closest-sounding bands of this event, by artist similarity, with filters
+// for the lineup so far (bands placed on a stage) and how similar is similar.
+function SimilarBands({
+  eventId,
+  similar,
+}: {
+  eventId: string;
+  similar: DetailData['similar'];
+}) {
+  // Remembered per browser, like the Demo/Spotify toggle: how you like to
+  // compare, not something about this band.
+  const [onlyStaged, setOnlyStaged] = useStoredValue(
+    'bookingSimilarOnlyStaged',
+    parseBoolean,
+    ONLY_STAGED_DEFAULT,
+  );
+  const [threshold, setThreshold] = useStoredValue(
+    'bookingSimilarThreshold',
+    parseThreshold,
+    SIMILARITY_DEFAULT,
+  );
+  const rows = useContext(BookingRowsContext);
+
+  const bands = useMemo(() => {
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    const result: {row: BookingRow; artist: number}[] = [];
+    // `similar` is sorted most similar first.
+    for (const {id, artist} of similar) {
+      if (artist < threshold || result.length >= SIMILAR_BANDS_SHOWN) break;
+      // Missing when it left the table (deleted, or moved to DJ) since load.
+      const row = byId.get(id);
+      if (!row) continue;
+      const stage = toStageValue(row.stageRow, row.stageColumn);
+      if (onlyStaged && !stage) continue;
+      result.push({row, artist});
+    }
+    return result;
+  }, [rows, similar, threshold, onlyStaged]);
+  const filtered =
+    onlyStaged !== ONLY_STAGED_DEFAULT || threshold !== SIMILARITY_DEFAULT;
+
+  return (
+    <Section
+      title="Ähnliche Bands"
+      action={
+        <PopoverRoot positioning={{placement: 'bottom-end'}}>
+          <PopoverTrigger asChild>
+            <IconButton
+              aria-label="Filter für ähnliche Bands"
+              size="2xs"
+              // Highlighted while the filters differ from the defaults, so a
+              // short list doesn't look like a lack of similar bands.
+              variant={filtered ? 'subtle' : 'ghost'}
+              colorPalette={filtered ? 'blue' : undefined}
+              color={filtered ? undefined : 'fg.muted'}
+            >
+              <LuSlidersHorizontal />
+            </IconButton>
+          </PopoverTrigger>
+          <PopoverContent w="64">
+            <PopoverBody>
+              <Stack gap="4">
+                <Switch
+                  size="sm"
+                  checked={onlyStaged}
+                  onCheckedChange={(e) => setOnlyStaged(e.checked)}
+                >
+                  Nur Bands mit Bühne
+                </Switch>
+                <Slider
+                  size="sm"
+                  label="Ähnlichkeit ab"
+                  showValue
+                  min={SIMILARITY_MIN}
+                  max={SIMILARITY_MAX}
+                  step={0.01}
+                  value={[threshold]}
+                  onValueChange={(e) => setThreshold(e.value[0])}
+                />
+              </Stack>
+            </PopoverBody>
+          </PopoverContent>
+        </PopoverRoot>
+      }
+    >
+      {bands.length === 0 ? (
+        <Text fontSize="sm" color="fg.muted">
+          Keine Bands für diese Filter.
+        </Text>
+      ) : (
+        <Stack gap="1">
+          {bands.map(({row, artist}) => (
+            <Flex
+              key={row.id}
+              asChild
+              align="center"
+              gap="3"
+              px="2"
+              py="1"
+              mx="-2"
+              borderRadius="md"
+              _hover={{bg: 'bg.muted'}}
+            >
+              <RouterLink
+                to="/crew/booking/$eventId/$applicationId"
+                params={{eventId, applicationId: row.id}}
+              >
+                <Box flex="1" minW="0">
+                  <BandName
+                    bandname={row.bandname}
+                    genre={row.genre}
+                    genreCategory={row.genreCategory}
+                    imageUrl={row.imageUrl}
+                  />
+                </Box>
+                <StageMatrixReadonly
+                  value={toStageValue(row.stageRow, row.stageColumn)}
+                />
+                <Text
+                  fontSize="sm"
+                  color="fg.muted"
+                  fontVariantNumeric="tabular-nums"
+                >
+                  {artist.toLocaleString('de-DE', {
+                    style: 'percent',
+                    maximumFractionDigits: 0,
+                  })}
+                </Text>
+              </RouterLink>
+            </Flex>
+          ))}
+        </Stack>
+      )}
+    </Section>
   );
 }
 
@@ -1101,16 +1286,20 @@ function Linkified({text}: {text: string}) {
 
 function Section({
   title,
+  action,
   children,
 }: {
   title: string;
+  // Shown at the end of the heading row, e.g. a settings button.
+  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
     <Box>
-      <Heading size="sm" mb="1">
-        {title}
-      </Heading>
+      <HStack justify="space-between" mb="1">
+        <Heading size="sm">{title}</Heading>
+        {action}
+      </HStack>
       {children}
     </Box>
   );
@@ -1252,56 +1441,12 @@ const DEMO_EMBEDS: Partial<
 };
 
 // Which player the Demo/Spotify toggle shows, remembered per browser: it's how
-// you like to listen, not a fact about the band.
+// you like to listen, not a fact about the band. Remembered rather than state,
+// so opening the modal renders the picked player straight away instead of
+// loading the demo iframe first and swapping it out.
 type DemoSource = 'demo' | 'spotify';
-const DEMO_SOURCE_KEY = 'bookingDemoSource';
-const demoSourceListeners = new Set<() => void>();
-
-function readDemoSource(): DemoSource {
-  try {
-    return window.localStorage.getItem(DEMO_SOURCE_KEY) === 'spotify'
-      ? 'spotify'
-      : 'demo';
-  } catch {
-    // Storage disabled (e.g. private-mode Safari): fall back to the default.
-    return 'demo';
-  }
-}
-
-function writeDemoSource(source: DemoSource) {
-  try {
-    window.localStorage.setItem(DEMO_SOURCE_KEY, source);
-  } catch {
-    // Full or disabled storage costs the memory, not the toggle.
-  }
-  demoSourceListeners.forEach((l) => l());
-}
-
-function subscribeDemoSource(listener: () => void) {
-  demoSourceListeners.add(listener);
-  // Picks made in other tabs, too.
-  const onStorage = (e: StorageEvent) => {
-    if (e.key === DEMO_SOURCE_KEY) listener();
-  };
-  window.addEventListener('storage', onStorage);
-  return () => {
-    demoSourceListeners.delete(listener);
-    window.removeEventListener('storage', onStorage);
-  };
-}
-
-// An external store rather than state + effect: opening the modal client-side
-// (the usual way, from the table) renders the remembered player straight
-// away, instead of loading the demo iframe first and swapping it out. Only a
-// server-rendered load starts on the default, so hydration matches.
-function useDemoSource(): [DemoSource, (source: DemoSource) => void] {
-  const source = useSyncExternalStore(
-    subscribeDemoSource,
-    readDemoSource,
-    () => 'demo' as const,
-  );
-  return [source, writeDemoSource];
-}
+const parseDemoSource = (raw: string): DemoSource | undefined =>
+  raw === 'spotify' || raw === 'demo' ? raw : undefined;
 
 // Shown next to the provider's name in the Demo/Spotify toggle.
 const PROVIDER_ICONS: Record<string, React.ReactNode> = {
@@ -1355,7 +1500,11 @@ function Demo({
     !(demoEmbedType && SPOTIFY_EMBED_TYPES.has(demoEmbedType))
       ? embedFor(DemoEmbedType.SpotifyArtist, spotifyArtist)
       : undefined;
-  const [source, setSource] = useDemoSource();
+  const [source, setSource] = useStoredValue(
+    'bookingDemoSource',
+    parseDemoSource,
+    'demo',
+  );
   const showToggle = Boolean(demoPlayer && spotifyPlayer);
   // Without an embeddable demo there's nothing to toggle: show Spotify directly.
   const player =
