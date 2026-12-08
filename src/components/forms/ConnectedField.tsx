@@ -37,7 +37,7 @@ export const ConnectedField = React.forwardRef<
     ...rest
   } = props;
 
-  const [{}, {error, touched}] = useField(name);
+  const [{value}, {error, touched}] = useField(name);
   const showError = touched && Boolean(error);
 
   return (
@@ -57,7 +57,15 @@ export const ConnectedField = React.forwardRef<
       )}
       {options ? (
         <NativeSelectRoot>
-          <FormikField name={name} as={NativeSelectField} {...rest}>
+          {/* An undefined value leaves the select uncontrolled, so the browser
+              shows the first enabled option ("Pop") although nothing is
+              selected. '' selects the placeholder below. */}
+          <FormikField
+            name={name}
+            as={NativeSelectField}
+            {...rest}
+            value={value ?? ''}
+          >
             {/* Rendered here rather than via NativeSelectField's `placeholder`,
                 which makes it a regular option. On a required select it's only
                 the starting state, so it can't be picked again (and is left

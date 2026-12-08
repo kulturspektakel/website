@@ -16,10 +16,15 @@ import {BandRepertoire, GenreCategory} from '../../utils/enums';
 import {BAND_GENRE_CATEGORY_OPTIONS} from '../../utils/genreCategories';
 
 const baseSchema = z.object({
-  bandname: z.string().trim().min(1, 'Bitte Name eingeben'),
+  bandname: z
+    .string('Bitte Name eingeben')
+    .trim()
+    .min(1, 'Bitte Name eingeben'),
   genre: z.string().optional(),
-  description: z.string().min(1, 'Bitte Beschreibung eingeben'),
-  city: z.string().trim().min(1, 'Bitte Ort eingeben'),
+  description: z
+    .string('Bitte Beschreibung eingeben')
+    .min(1, 'Bitte Beschreibung eingeben'),
+  city: z.string('Bitte Ort eingeben').trim().min(1, 'Bitte Ort eingeben'),
 });
 
 const djBaseSchema = baseSchema.extend({

@@ -11,9 +11,11 @@ import {
 } from './Step2';
 
 const commonStep3 = z.object({
-  contactName: z.string().min(1, 'Bitte Name eingeben'),
+  contactName: z.string('Bitte Name eingeben').min(1, 'Bitte Name eingeben'),
   email: z.email('Bitte gültige E-Mail-Adresse eingeben'),
-  contactPhone: z.string().min(1, 'Bitte Handynummer eingeben'),
+  contactPhone: z
+    .string('Bitte Handynummer eingeben')
+    .min(1, 'Bitte Handynummer eingeben'),
   knowsKultFrom: z.string().optional(),
   hasPreviouslyPlayed: z
     .enum(Object.values(PreviouslyPlayed))
@@ -25,8 +27,8 @@ const commonStep3 = z.object({
     .catch(undefined),
 });
 
-const djSchema = step2DjSchema.extend(commonStep3.shape);
-const bandSchema = step2BandSchema.extend(commonStep3.shape);
+export const djSchema = step2DjSchema.extend(commonStep3.shape);
+export const bandSchema = step2BandSchema.extend(commonStep3.shape);
 
 export const schema = z.discriminatedUnion('genreCategory', [
   djSchema,

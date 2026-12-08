@@ -10,9 +10,19 @@ import {
   Button,
 } from '@chakra-ui/react';
 import {Formik, Form, useFormikContext} from 'formik';
-import Step1, {schema as step1Schema} from '../components/booking/Step1';
-import Step2, {schema as step2Schema} from '../components/booking/Step2';
-import Step3, {schema as step3Schema} from '../components/booking/Step3';
+import Step1, {
+  djSchema as step1DjSchema,
+  bandSchema as step1BandSchema,
+} from '../components/booking/Step1';
+import Step2, {
+  djSchema as step2DjSchema,
+  bandSchema as step2BandSchema,
+} from '../components/booking/Step2';
+import Step3, {
+  schema as step3Schema,
+  djSchema as step3DjSchema,
+  bandSchema as step3BandSchema,
+} from '../components/booking/Step3';
 import {createElement, useEffect, useState} from 'react';
 
 import ReloadWarning from '../components/ReloadWarning';
@@ -114,7 +124,14 @@ function RevealErrorsOnSubmit() {
 }
 
 const STEPS = [Step1, Step2, Step3] as const;
-const STEP_SCHEMAS = [step1Schema, step2Schema, step3Schema] as const;
+// Validate against the branch for the application type rather than the
+// discriminated union: with genreCategory still unset, the union fails on the
+// discriminator alone (zod's English message) and checks no other field.
+const STEP_SCHEMAS = [
+  {dj: step1DjSchema, band: step1BandSchema},
+  {dj: step2DjSchema, band: step2BandSchema},
+  {dj: step3DjSchema, band: step3BandSchema},
+] as const;
 
 function BookingForm() {
   const [currentStep, setCurrentStep] = useState(0);
@@ -168,7 +185,9 @@ function BookingForm() {
             setCurrentStep(currentStep + 1);
           }
         }}
-        validationSchema={toFormikValidationSchema(STEP_SCHEMAS[currentStep])}
+        validationSchema={toFormikValidationSchema<unknown>(
+          STEP_SCHEMAS[currentStep][isDJ ? 'dj' : 'band'],
+        )}
         validateOnChange={false}
         validateOnBlur={false}
       >
