@@ -1,6 +1,9 @@
 import {Alert} from '../chakra-snippets/alert';
+import {Checkbox} from '../chakra-snippets/checkbox';
+import {Field} from '../chakra-snippets/field';
 import {createServerFn} from '@tanstack/react-start';
 import {useQuery} from '@tanstack/react-query';
+import {useField} from 'formik';
 
 const getDistance = createServerFn()
   .validator((data: string) => data)
@@ -59,12 +62,40 @@ export default function DistanceWarning(props: {origin?: string}) {
     return null;
   }
 
+  return <DistanceWarningAlert />;
+}
+
+// Separate component so the field-level validation is only registered with
+// Formik while the warning is shown; unmounting unregisters it.
+function DistanceWarningAlert() {
+  const [field, {error, touched}, {setValue}] = useField<boolean | undefined>({
+    name: 'distanceConfirmed',
+    validate: (value) =>
+      value ? undefined : 'Bitte bestätigt, dass die Anreise machbar ist',
+  });
+  const showError = touched && Boolean(error);
+
   return (
     <Alert status="warning" title="Anreisekosten" variant="surface">
       Unser Festival findet in Gauting statt und die meisten Bands kommen aus
       der Region. Da wir in der Regel keine Aufwandsentschädigungen für weite
       Anreisen zahlen können, bitten wir euch zu überlegen ob die Anreise für
       euch realistisch und finanzierbar ist.
+      <Field
+        mt="3"
+        required
+        invalid={showError}
+        errorText={showError ? error : undefined}
+      >
+        <Checkbox
+          name={field.name}
+          checked={!!field.value}
+          onCheckedChange={({checked}) => setValue(checked === true)}
+          inputProps={{onBlur: field.onBlur}}
+        >
+          Das bekommen wir hin!
+        </Checkbox>
+      </Field>
     </Alert>
   );
 }
