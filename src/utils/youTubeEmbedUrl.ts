@@ -5,10 +5,14 @@
  * Anything else (including URLs that already are embeds) is returned as-is.
  */
 export function youTubeEmbedUrl(src: string): string {
-  if (!URL.canParse(src)) {
+  // Not `URL.canParse`: it needs Chrome 120 / Safari 17, and this runs in the
+  // browser when rendering CMS content.
+  let url: URL;
+  try {
+    url = new URL(src);
+  } catch {
     return src;
   }
-  const url = new URL(src);
   const host = url.hostname.replace(/^(www|m)\./, '');
   const path = url.pathname.split('/');
 
