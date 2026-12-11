@@ -34,7 +34,8 @@ import {CrewCardType} from '../utils/enums';
  * registered itself.
  *
  * Passes change through crewCardPass.server.ts, which updates the snapshot,
- * bumps `passUpdatedAt` and pushes; the device then comes here.
+ * bumps `passUpdatedAt` and pushes, or by the card's suspension, which voids
+ * the pass and pushes (crewCards.server.ts); the device then comes here.
  */
 export async function handleAppleWalletWebService(
   request: Request,
@@ -185,6 +186,7 @@ async function updatedSerials(request: Request, deviceId: string) {
       serial: crewCard.serial,
       passUpdatedAt: crewCard.passUpdatedAt,
       enrolledAt: crewCard.enrolledAt,
+      suspendedAt: crewCard.suspendedAt,
     })
     .from(walletPassRegistration)
     .innerJoin(crewCard, eq(crewCard.id, walletPassRegistration.crewCardId))
@@ -209,7 +211,8 @@ async function updatedSerials(request: Request, deviceId: string) {
  * The current pass, built from the `walletPass` snapshot. The download route
  * creates it, and a device only knows the pass from there, so it's never
  * missing (except for passes from before snapshots, which get a 404).
- * Suspended cards get theirs unchanged for now. 304 when `If-Modified-Since`
+ * Suspended cards get theirs voided, from their last snapshot (the suspension
+ * pushes, see crewCards.server.ts). 304 when `If-Modified-Since`
  * is current; HTTP dates only have seconds, so the comparison is too.
  */
 async function latestPass(request: Request, serial: string | undefined) {

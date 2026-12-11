@@ -10,6 +10,7 @@ import {
 } from '../../utils/cardUtils';
 import {isAppleWalletConfigured} from '../appleWallet/pass.server';
 import {crewCardInfoMrkdwn} from '../../utils/crewCardInfo';
+import {lostCardActions} from './crewCardLost';
 
 /**
  * The `/crewcard` slash command: hands the calling Slack user their Apple
@@ -54,6 +55,10 @@ export async function handleCrewCardCommand(
     await sendMessage({
       channel: SlackChannel.crewcards,
       text: channelText,
+      blocks: [
+        {type: 'section', text: {type: 'mrkdwn', text: channelText}},
+        lostCardActions(result.card.id),
+      ],
     }).catch((e) => console.error('[crewcard] #crewcards post failed', e));
   }
 

@@ -16,6 +16,7 @@ import {
   showCrewCardAssignmentModal,
 } from './crewCardEnrollment';
 import {openNuclinoLoginModal} from './token';
+import {handleLostCardAction, LOST_CARD_ACTION} from './crewCardLost';
 
 /**
  * Migrated from `~/api.kulturspektakel.de/src/routes/slack/interaction.ts`.
@@ -37,6 +38,7 @@ type SlackButtonAction = {
     | 'reject-nonce-request'
     | 'two-factor-code'
     | 'assign-crew-card-modal'
+    | typeof LOST_CARD_ACTION
     | 'nuclino-login-generation'
     | 'nuclino-login-open'
     | 'show-gmail'
@@ -56,6 +58,7 @@ type SlackBlockActionPayload = SlackInteractionPayload & {
   response_url: string;
   // Present when the action fired from a channel message …
   container?: {type: string; message_ts?: string; channel_id?: string};
+  message?: {blocks?: Array<{type: string}>};
   // … or from within an open modal.
   view?: {id: string; private_metadata?: string};
 };
@@ -162,6 +165,18 @@ export async function handleSlackInteraction(
             payload.trigger_id,
             payload.response_url,
           );
+          return ok();
+        }
+        case LOST_CARD_ACTION: {
+          if (!action.value) {
+            throw new ApiError(400, 'Invalid input');
+          }
+          await handleLostCardAction({
+            cardId: action.value,
+            userId: payload.user.id,
+            responseUrl: payload.response_url,
+            blocks: payload.message?.blocks,
+          });
           return ok();
         }
         case 'nuclino-login-generation': {

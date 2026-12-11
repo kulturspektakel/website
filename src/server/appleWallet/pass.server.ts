@@ -121,6 +121,8 @@ export type CrewPassContent = {
   authenticationToken: string;
   payload: string;
   validUntil: Date;
+  /** The card is suspended (lost, replaced): Wallet shows the pass as void. */
+  voided: boolean;
   /** The changing part, from the card's `walletPass` snapshot. */
   fields: WalletPassFields;
 };
@@ -210,6 +212,11 @@ export function crewPassJson(content: CrewPassContent) {
     sharingProhibited: true,
     // Wallet greys the pass out from then on.
     expirationDate: content.validUntil.toISOString(),
+    // A suspended card's pass: Wallet marks it as no longer valid, moves it to
+    // the expired passes and stops offering it for NFC. It stays on the phone
+    // (there's no way to remove a pass remotely), and the terminals reject the
+    // card anyway through the suspended list.
+    voided: content.voided,
     // What the phone hands a terminal over NFC: the same signed payload a
     // physical card carries after `kult.cash/$c/` (23 chars, max is 64). No
     // Face ID per use (Apple's default, made explicit): like a physical card,

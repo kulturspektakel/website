@@ -2,6 +2,7 @@ import {fetchUser, postResponseUrl, slackApiRequest} from '../slack.server';
 import {upsertViewer} from '../upsertViewer.server';
 import {assignPhysicalCard} from '../crewCards.server';
 import {formatLastValidDay} from '../../utils/cardUtils';
+import {lostCardActions} from './crewCardLost';
 
 /**
  * Migrated from `~/api.kulturspektakel.de/src/utils/crewCardEnrollment.ts`
@@ -99,7 +100,11 @@ export async function assignCrewCard(
   const serial = Buffer.from(
     cardId.split(':').map((part) => parseInt(part, 16)),
   );
-  const {validUntil, replaced} = await assignPhysicalCard(
+  const {
+    cardId: crewCardId,
+    validUntil,
+    replaced,
+  } = await assignPhysicalCard(
     serial,
     viewerId ? {viewerId} : {nickname: nickname!},
   );
@@ -113,6 +118,9 @@ export async function assignCrewCard(
   await postResponseUrl(responseUrl, {
     replace_original: 'true',
     text: `CrewCard \`${cardId}\` erfolgreich zugeordnet`,
-    blocks: [{type: 'section', text: {type: 'mrkdwn', text}}],
+    blocks: [
+      {type: 'section', text: {type: 'mrkdwn', text}},
+      lostCardActions(crewCardId),
+    ],
   });
 }

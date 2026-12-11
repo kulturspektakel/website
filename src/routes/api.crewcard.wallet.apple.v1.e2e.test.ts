@@ -200,6 +200,40 @@ describe('Apple Wallet web service', () => {
     );
   });
 
+  test("a suspended card's pass is listed as changed and served voided", async () => {
+    const url = `${base}/passes/${PASS_TYPE}/${SERIAL}`;
+    const [{suspendedAt}] = await query<{suspendedAt: Date}>(
+      `update "CrewCard" set "suspendedAt" = now(), "suspendedReason" = 'lost'
+       where serial = decode($1, 'hex') returning "suspendedAt"`,
+      [SERIAL],
+    );
+    try {
+      const changed = await fetch(
+        `${base}/devices/dev1/registrations/${PASS_TYPE}?passesUpdatedSince=${ENROLLED_AT.getTime()}`,
+      );
+      expect(changed.status).toBe(200);
+      expect(await changed.json()).toEqual({
+        serialNumbers: [SERIAL],
+        lastUpdated: String(suspendedAt.getTime()),
+      });
+
+      const res = await fetch(url, {
+        headers: {...auth(), 'If-Modified-Since': ENROLLED_AT.toUTCString()},
+      });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Last-Modified')).toBe(suspendedAt.toUTCString());
+      // passkit-generator zips without compression, so pass.json is readable.
+      const pass = Buffer.from(await res.arrayBuffer()).toString('latin1');
+      expect(pass).toContain('"voided":true');
+    } finally {
+      await query(
+        `update "CrewCard" set "suspendedAt" = null, "suspendedReason" = null
+         where serial = decode($1, 'hex')`,
+        [SERIAL],
+      );
+    }
+  });
+
   test('unregisters only that device', async () => {
     const res = await fetch(
       `${base}/devices/dev1/registrations/${PASS_TYPE}/${SERIAL}`,

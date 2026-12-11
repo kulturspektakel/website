@@ -126,6 +126,7 @@ test('the pass is the template with the card filled in', async () => {
     authenticationToken: 'token-token-token-token',
     payload: payload(),
     validUntil: kultEpochToDate(940),
+    voided: false,
     fields,
   }) as Record<string, any>;
 
@@ -162,6 +163,7 @@ test('the pass is the template with the card filled in', async () => {
     authenticationToken: 'token-token-token-token',
     sharingProhibited: true,
     expirationDate: kultEpochToDate(940).toISOString(),
+    voided: false,
     nfc: {
       message: payload(),
       encryptionPublicKey: NFC_PUBLIC_KEY,
@@ -175,6 +177,43 @@ test('the pass is the template with the card filled in', async () => {
   expect(JSON.stringify(json)).not.toContain('"_id"');
   // Wallet ignores the web service unless it's HTTPS.
   expect(WALLET_WEB_SERVICE_URL).toMatch(/^https:\/\//);
+});
+
+test("a suspended card's pass is voided", async () => {
+  const {buildCrewCardPass} = await import('./appleWalletPass');
+  const {crewPassJson} = await import('./appleWallet/pass.server');
+  const content = {
+    serialNumber: 'A1010203040506',
+    cardId: 'A1:01:02:03:04:05:06',
+    authenticationToken: 'token-token-token-token',
+    payload: payload(),
+    validUntil: kultEpochToDate(940),
+    voided: true,
+    fields,
+  };
+  expect(crewPassJson(content)).toMatchObject({voided: true});
+  // Builds (and signs) for a suspended card too.
+  expect(
+    buildCrewCardPass({...walletCard, suspendedAt: new Date()}, fields)
+      .subarray(0, 2)
+      .toString(),
+  ).toBe('PK');
+});
+
+test('a suspension counts as a pass change', async () => {
+  const {passLastModified} = await import('./appleWalletPass');
+  const enrolledAt = new Date('2026-11-01T12:00:00Z');
+  const passUpdatedAt = new Date('2026-11-05T12:00:00Z');
+  const suspendedAt = new Date('2026-11-10T12:00:00Z');
+  expect(
+    passLastModified({enrolledAt, passUpdatedAt: null, suspendedAt: null}),
+  ).toEqual(enrolledAt);
+  expect(
+    passLastModified({enrolledAt, passUpdatedAt, suspendedAt: null}),
+  ).toEqual(passUpdatedAt);
+  expect(passLastModified({enrolledAt, passUpdatedAt, suspendedAt})).toEqual(
+    suspendedAt,
+  );
 });
 
 test('kultEpochOfDate inverts kultEpochToDate', async () => {

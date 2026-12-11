@@ -116,7 +116,7 @@ a Neon snapshot (or branch) right before, as the rollback point.
       `pageToken` random.
    4. Create the new `CrewCard` (without the partial unique indexes yet) and
       copy every legacy row with a holder: `serial = id`, `issuedAt =
-      enrolledAt`, suspended rows → `suspendedAt = now(), reason 'replaced'`,
+enrolledAt`, suspended rows → `suspendedAt = now(), reason 'replaced'`,
       wallet columns copied.
    5. Duplicates: per (holder, cardType) keep the newest live row, suspend the
       rest as `replaced`. Same for per chip. Then create the partial unique
@@ -147,7 +147,7 @@ Replace `assignCrewCardToHolder` with:
 
 - `findOrCreateHolder(tx, {viewerId} | {nickname})`.
 - `issueCrewCard({holder, serial, cardType, validUntil, enrolledAt,
-  walletAuthToken?})`, in one transaction: suspend the holder's live card of
+walletAuthToken?})`, in one transaction: suspend the holder's live card of
   that type (`replaced`), suspend a live card on the same chip
   (`reassigned`), insert, delete the chip's `CrewCardEnrollment`. Returns the
   card and what was suspended (for the Slack messages). Afterwards, as today,
@@ -203,8 +203,12 @@ serials of live cards.
 - `tasks/crew-card-enrolled.ts`: renewed → "CrewCard `…` für <holder> bis …
   verlängert" with an "Andere Person zuordnen" button (same modal → the
   reassignment path); otherwise the message as today.
-- Lost cards are suspended by hand in the database, no Slack action. One
-  statement so the holder page link is rotated with it:
+- Lost cards are suspended with the "Deaktivieren" button on the
+  #crewcards message that announced the card (wallet issuance, physical
+  assignment): `suspendLostCard` suspends it as `lost`, rotates the holder
+  page link and, for a wallet card, pushes so the pass turns void on the
+  holder's devices. By hand in the database (no push, so the pass stays as
+  it is until Wallet next updates it):
   ```sql
   WITH c AS (
     UPDATE "CrewCard" SET "suspendedAt" = now(), "suspendedReason" = 'lost'
@@ -247,7 +251,7 @@ serials of live cards.
 ### 6. Orders and badges
 
 - `cardUtils.server.ts`: `queryCrewCard` becomes `queryHolder(holderId,
-  event)` returning holder, viewer, live cards and `holderOrders`.
+event)` returning holder, viewer, live cards and `holderOrders`.
 - `tasks/crew-card-order.ts`: resolve the order's card by window → holder;
   before/after badge diff over the holder's orders (otherwise a new card
   re-announces every badge); refresh the holder's live wallet pass (also after

@@ -16,21 +16,34 @@ import {
 import {CrewCardType} from '../utils/enums';
 import {verifyPassDownloadToken} from './crewCardPassToken.server';
 
-/** When the pass content last changed: `Last-Modified` and update tags. */
+/**
+ * When the pass content last changed: `Last-Modified` and update tags. The
+ * suspension voids the pass, so it counts as a change too.
+ */
 export function passLastModified(card: {
   passUpdatedAt: Date | null;
   enrolledAt: Date;
+  suspendedAt: Date | null;
 }): Date {
-  return card.passUpdatedAt ?? card.enrolledAt;
+  const updated = card.passUpdatedAt ?? card.enrolledAt;
+  return card.suspendedAt && card.suspendedAt > updated
+    ? card.suspendedAt
+    : updated;
 }
 
 /**
- * The card's pass: the card itself (serial, token, validity, NFC payload) plus
- * the `walletPass` snapshot (crewCardPass.server.ts). The NFC payload is
- * re-derived from the serial and `validUntil`, so it's the card link's payload.
+ * The card's pass: the card itself (serial, token, validity, NFC payload,
+ * voided once suspended) plus the `walletPass` snapshot
+ * (crewCardPass.server.ts). The NFC payload is re-derived from the serial and
+ * `validUntil`, so it's the card link's payload.
  */
 export function buildCrewCardPass(
-  card: {serial: Uint8Array; validUntil: Date; walletAuthToken: string},
+  card: {
+    serial: Uint8Array;
+    validUntil: Date;
+    walletAuthToken: string;
+    suspendedAt: Date | null;
+  },
   fields: WalletPassFields,
 ): Buffer {
   const serialNumber = byteArrayToString(card.serial);
@@ -43,6 +56,7 @@ export function buildCrewCardPass(
       kultEpochOfDate(card.validUntil),
     ),
     validUntil: card.validUntil,
+    voided: card.suspendedAt !== null,
     fields,
   });
 }

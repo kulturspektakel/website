@@ -1,4 +1,5 @@
 import {randomBytes} from 'crypto';
+import * as Sentry from '@sentry/tanstackstart-react';
 import {addDays, addYears, isAfter, subDays} from 'date-fns';
 import {
   and,
@@ -28,6 +29,7 @@ import {
 import {CrewCardSuspendedReason, CrewCardType, EventType} from '../utils/enums';
 import {dateToKultEpoch, kultEpochToDate} from '../utils/cardUtils';
 import {capToDevice, DEVICE_LIMITS} from '../utils/deviceLimits';
+import {pushToCrewCardDevices} from './appleWallet/push.server';
 
 /**
  * CrewCards (docs/crew-card-holders-plan.md):
@@ -79,7 +81,8 @@ async function findOrCreateHolder(
  * the same type is suspended (`replaced`), as is a live card someone else has
  * on the same serial (`reassigned`), the new card is inserted and the serial's
  * enrollment, if any, is used up. The other card type is left alone: a holder
- * can have a physical card and a wallet pass at once.
+ * can have a physical card and a wallet pass at once. Returns the suspended
+ * wallet cards for `pushVoidedPasses` after the commit.
  */
 async function issue(
   tx: DbTransaction,
@@ -103,8 +106,8 @@ async function issue(
         isNull(crewCard.suspendedAt),
       ),
     )
-    .returning({id: crewCard.id});
-  await tx
+    .returning({id: crewCard.id, cardType: crewCard.cardType});
+  const reassigned = await tx
     .update(crewCard)
     .set({
       suspendedAt: now,
@@ -112,7 +115,8 @@ async function issue(
     })
     .where(
       and(eq(crewCard.serial, values.serial), isNull(crewCard.suspendedAt)),
-    );
+    )
+    .returning({id: crewCard.id, cardType: crewCard.cardType});
   const [card] = await tx
     .insert(crewCard)
     .values({...values, issuedAt: now})
@@ -124,7 +128,63 @@ async function issue(
   await tx
     .delete(crewCardEnrollment)
     .where(eq(crewCardEnrollment.serial, values.serial));
-  return {card, replaced: replaced.length > 0};
+  return {
+    card,
+    replaced: replaced.length > 0,
+    voided: [...replaced, ...reassigned]
+      .filter(({cardType}) => cardType === CrewCardType.APPLE_WALLET)
+      .map(({id}) => id),
+  };
+}
+
+/**
+ * After suspending wallet cards (once committed): pushes to their devices, so
+ * they fetch the pass, now voided (appleWalletWebService.ts). Never throws: the
+ * suspension stands either way, and the terminals reject the card through the
+ * suspended list. Failures go to Sentry.
+ */
+async function pushVoidedPasses(cardIds: string[]) {
+  for (const id of cardIds) {
+    await pushToCrewCardDevices(id).catch((e: unknown) => {
+      console.error('[wallet] voided pass push failed', e);
+      Sentry.captureException(e);
+    });
+  }
+}
+
+/**
+ * Suspends a live card as `lost` (the "Deaktivieren" button in
+ * #crewcards) and rotates its holder's page link, which was shared with the
+ * card. A wallet card's pass is voided on the holder's devices. Returns the
+ * card, or undefined if it wasn't live (already suspended or unknown).
+ */
+export async function suspendLostCard(cardId: string) {
+  const card = await db.transaction(async (tx) => {
+    const [suspended] = await tx
+      .update(crewCard)
+      .set({
+        suspendedAt: new Date(),
+        suspendedReason: CrewCardSuspendedReason.lost,
+      })
+      .where(and(eq(crewCard.id, cardId), isNull(crewCard.suspendedAt)))
+      .returning({
+        id: crewCard.id,
+        serial: crewCard.serial,
+        cardType: crewCard.cardType,
+        holderId: crewCard.holderId,
+      });
+    if (suspended) {
+      await tx
+        .update(crewCardHolder)
+        .set({pageToken: newPageToken()})
+        .where(eq(crewCardHolder.id, suspended.holderId));
+    }
+    return suspended;
+  });
+  if (card?.cardType === CrewCardType.APPLE_WALLET) {
+    await pushVoidedPasses([card.id]);
+  }
+  return card;
 }
 
 /**
@@ -169,6 +229,7 @@ export async function assignPhysicalCard(
       tx.query.crewCard.findFirst({
         where: and(eq(crewCard.serial, serial), isNull(crewCard.suspendedAt)),
         columns: {
+          id: true,
           holderId: true,
           validUntil: true,
           enrolledAt: true,
@@ -177,7 +238,12 @@ export async function assignPhysicalCard(
       }),
     ]);
     if (!enrollment && liveCard?.holderId === holder.id) {
-      return {validUntil: liveCard.validUntil, replaced: false};
+      return {
+        cardId: liveCard.id,
+        validUntil: liveCard.validUntil,
+        replaced: false,
+        voided: [],
+      };
     }
     const source =
       enrollment ??
@@ -188,18 +254,23 @@ export async function assignPhysicalCard(
     if (!source) {
       throw new Error('Crew card not found');
     }
-    const {replaced} = await issue(tx, {
+    const {card, replaced, voided} = await issue(tx, {
       holderId: holder.id,
       serial,
       cardType: CrewCardType.PHYSICAL,
       ...source,
     });
-    return {validUntil: source.validUntil, replaced};
+    return {cardId: card.id, validUntil: source.validUntil, replaced, voided};
   });
+  await pushVoidedPasses(result.voided);
   if ('viewerId' in identity) {
     await applyBonbudeMembership(identity.viewerId, membership);
   }
-  return result;
+  return {
+    cardId: result.cardId,
+    validUntil: result.validUntil,
+    replaced: result.replaced,
+  };
 }
 
 /**
@@ -234,7 +305,7 @@ export async function walletCardFor(viewerId: string, now: Date) {
   const membership = isBonbudeMember(viewerId);
   const result = await db.transaction(async (tx) => {
     const holder = await findOrCreateHolder(tx, {viewerId});
-    const {card, replaced} = await issue(tx, {
+    const {card, replaced, voided} = await issue(tx, {
       holderId: holder.id,
       serial: newWalletCardId(),
       cardType: CrewCardType.APPLE_WALLET,
@@ -242,10 +313,12 @@ export async function walletCardFor(viewerId: string, now: Date) {
       enrolledAt: now,
       walletAuthToken: newWalletAuthToken(),
     });
-    return {pageToken: holder.pageToken, card, issued: {replaced}};
+    return {pageToken: holder.pageToken, card, issued: {replaced}, voided};
   });
+  const {voided, ...issued} = result;
+  await pushVoidedPasses(voided);
   await applyBonbudeMembership(viewerId, membership);
-  return {ok: true as const, ...result};
+  return {ok: true as const, ...issued};
 }
 
 /**
