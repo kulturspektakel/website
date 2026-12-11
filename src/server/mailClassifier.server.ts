@@ -45,13 +45,15 @@ const QUESTIONS = {
       "What is this email to a music festival's general inbox about?",
     criteria: {
       artist_application: `${ARTIST} (or their own management) applies or offers directly to play at the festival, as a first contact, where the right reply is to point them to our online application form.`,
-      artist_other: `Anything else related to ${ARTIST}: follow-ups or reminders on earlier offers, questions about application conditions, problems with the form after applying, booking agencies pitching acts from their roster, custom stage proposals, artist PR and newsletters.`,
+      artist_other: `Anything else related to ${ARTIST}: follow-ups or reminders on earlier offers, questions about application conditions, problems with the form after applying, booking agencies pitching acts from their roster, custom stage proposals, artist PR and newsletters. The sender is the artist or represents them.`,
       equipment_rental:
         'Anything about someone renting or borrowing our equipment (Spülmobil/dishwashing trailer, tableware, tent, crêpe plate, …): requests, reservations, follow-ups, pickup/return, contracts, deposits, rental invoices, our rental listings. Not companies offering their rental equipment to us, not maintenance of our equipment.',
+      music_organisation:
+        'Another cultural or music organisation (association, venue, festival, music office, network) about cooperation, their own program, recommendations, nominations or awards, even if it involves music or musicians in general. Not when they offer a specific act to play at our festival.',
       municipality:
         'The local municipality (Gemeinde) about permits, venues, coordination, or its events.',
       funding:
-        'Grant/funding applications, approvals, reporting (Förderung, Verwendungsnachweis).',
+        'Grant/funding applications, approvals, reporting (Förderung, Verwendungsnachweis), prizes and award nominations for the festival.',
       invoices_admin:
         'Invoices, contracts, insurance, GEMA, hosting, account notifications, form confirmations.',
       invitations:

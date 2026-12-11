@@ -47,7 +47,8 @@ whether reminders get sent. This doc records how it was designed and evaluated
   couples them. For example, "a newsletter never requires action" is
   deliberately *not* enforced.
 - **A choice question beats one yes/no question per topic.** The other
-  categories (municipality, funding, invoices, invitations, vendor, design)
+  categories (music organisations, municipality, funding, invoices, invitations,
+  vendor, design)
   give the model somewhere else to put a mail, which mostly fixed Bewerbung
   and Verleih recall. A separate yes/no question for Verleih did worse.
 - **Explicit `true`/`false` criteria are needed for yes/no questions.** Without
@@ -114,6 +115,13 @@ The main set has only 6 Verleih positives, so one mail moves its recall by
   - misses asks that are only implied, such as a poster submission ending
     with "über eine Rückmeldung freue ich mich", or "OK?";
   - over-flags follow-ups from bands.
+
+**Follow-up (Dec 2026):** other music organisations (a cultural association
+asking for young musicians, a music office nominating us for an award) scored
+as Booking, because there was no topic option for them. Adding
+`music_organisation` raised Booking precision from 84% to 89%, measured on the
+182 info@ mails since August against the hand-made Gmail "Booking" label.
+Recall went from 100% to 98%.
 
 ## Re-running an eval
 
