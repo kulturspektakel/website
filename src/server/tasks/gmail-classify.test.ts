@@ -5,16 +5,12 @@ const {enqueueGcpTask} = vi.hoisted(() => ({enqueueGcpTask: vi.fn()}));
 const {gmailClient} = vi.hoisted(() => ({gmailClient: vi.fn()}));
 const {classifyMessage} = vi.hoisted(() => ({classifyMessage: vi.fn()}));
 const {moves} = vi.hoisted(() => ({moves: {} as Record<string, string>}));
-const {db} = await vi.hoisted(async () =>
-  (await import('../../../test/dbMock')).dbMock(),
-);
 
 const INFO = 'info@kulturspektakel.de';
 const BOOKING = 'booking@kulturspektakel.de';
 
 vi.mock('../../server/slack.server', () => ({slackApiRequest}));
 vi.mock('../../server/enqueueGcpTask.server', () => ({enqueueGcpTask}));
-vi.mock('../../server/db.server', () => ({db}));
 vi.mock('../../server/mailClassifier.server', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   classifyMessage,

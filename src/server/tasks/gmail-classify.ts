@@ -1,8 +1,5 @@
 import {addDays} from 'date-fns';
 import type {gmail_v1} from '@googleapis/gmail';
-import {eq} from 'drizzle-orm';
-import {db} from '../../server/db.server';
-import {gmailReminders} from '../../server/db/schema';
 import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
@@ -96,15 +93,10 @@ export async function handleGmailClassify(request: Request): Promise<Response> {
         {scheduleAt: addDays(new Date(), days)},
       ),
     ),
-    // The dedup row is normally cleaned up by the reminder task.
-    ...(remind
-      ? []
-      : [
-          db
-            .delete(gmailReminders)
-            .where(eq(gmailReminders.messageId, messageId)),
-        ]),
   ]);
+  // Keep the `GmailReminders` dedup row even without a reminder: applying
+  // labels fires the Gmail watch again, and without the row that
+  // notification would look like a new mail (second Slack message).
 
   return new Response(null, {status: 204});
 }

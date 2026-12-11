@@ -89,16 +89,18 @@ export const GMAIL_MOVE_SOURCE = 'info@kulturspektakel.de';
  * trashed in info@), whose own pipeline then labels and notifies. Only the
  * first mail of a thread is ever moved — replies stay where the conversation
  * is. First matching label (in map order) wins. Targets can't be info@ itself
- * and other inboxes never move, so a moved mail can't be moved again. Example:
- *
- *   {bewerbung: 'booking@kulturspektakel.de'}
+ * and other inboxes never move, so a moved mail can't be moved again.
  */
 export const GMAIL_MOVES: Partial<
   Record<
     KultbotLabel,
     'booking@kulturspektakel.de' | 'lager@kulturspektakel.de'
   >
-> = {};
+> = {
+  // Also covers Bewerbung: p(booking) ≥ p(bewerbung), so it's always applied too.
+  booking: 'booking@kulturspektakel.de',
+  verleih: 'lager@kulturspektakel.de',
+};
 
 /** Gmail label name → id for an account. Ids are per mailbox. */
 export async function gmailLabelIds(
