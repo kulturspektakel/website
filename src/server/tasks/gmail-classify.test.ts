@@ -1,3 +1,4 @@
+import {Readable} from 'node:stream';
 import {beforeEach, describe, expect, test, vi} from 'vitest';
 
 const {slackApiRequest} = vi.hoisted(() => ({slackApiRequest: vi.fn()}));
@@ -5,6 +6,9 @@ const {enqueueGcpTask} = vi.hoisted(() => ({enqueueGcpTask: vi.fn()}));
 const {gmailClient} = vi.hoisted(() => ({gmailClient: vi.fn()}));
 const {classifyMessage} = vi.hoisted(() => ({classifyMessage: vi.fn()}));
 const {moves} = vi.hoisted(() => ({moves: {} as Record<string, string>}));
+const {headers} = vi.hoisted(() => ({
+  headers: {} as Record<string, string>,
+}));
 
 const INFO = 'info@kulturspektakel.de';
 const BOOKING = 'booking@kulturspektakel.de';
@@ -40,7 +44,7 @@ vi.mock('../../server/gmail.server', () => ({
       ['Kultbot/Booking', 'L_BOOKING'],
       ['Kultbot/ActionRequired', 'L_ACTION'],
     ]),
-  getHeaderField: () => '<abc@example.com>',
+  getHeaderField: (_: unknown, field: string) => headers[field] ?? null,
   slackAttachment: () => ({}),
 }));
 
@@ -133,6 +137,7 @@ describe('handleGmailClassify', () => {
 
   test('moves a new thread (no Slack here), but never a reply', async () => {
     moves.booking = BOOKING;
+    headers['message-id'] = '<abc@example.com>';
     classifyMessage.mockResolvedValue(probabilities({booking: 0.9}));
 
     const source = fakeGmail(1);
@@ -141,7 +146,11 @@ describe('handleGmailClassify', () => {
       account === BOOKING ? target : source,
     );
     await run();
-    expect(target.users.messages.insert).toHaveBeenCalled();
+    expect(target.users.messages.insert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        media: expect.objectContaining({body: expect.any(Readable)}),
+      }),
+    );
     expect(source.users.messages.trash).toHaveBeenCalledWith({
       userId: 'me',
       id: 'm1',
@@ -155,5 +164,12 @@ describe('handleGmailClassify', () => {
     expect(reply.users.messages.insert).not.toHaveBeenCalled();
     expect(reply.users.messages.trash).not.toHaveBeenCalled();
     expect(slackApiRequest).toHaveBeenCalled();
+
+    // A reply to a conversation this inbox never had: alone in its thread.
+    headers['in-reply-to'] = '<earlier@example.com>';
+    const orphan = fakeGmail(1);
+    gmailClient.mockResolvedValue(orphan);
+    await run();
+    expect(orphan.users.messages.insert).not.toHaveBeenCalled();
   });
 });

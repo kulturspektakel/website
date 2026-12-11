@@ -1,3 +1,4 @@
+import {Readable} from 'node:stream';
 import {addDays} from 'date-fns';
 import type {gmail_v1} from '@googleapis/gmail';
 import {readJsonPayload} from '../../server/readJsonPayload.server';
@@ -152,12 +153,22 @@ async function applyLabels(
   return {raw, applied};
 }
 
-/** Only the first message of a thread may be moved, never a reply. */
+/**
+ * Only the first message of a thread may be moved, never a reply. Reply
+ * headers catch replies to conversations this inbox never had (the thread
+ * here would have just one message).
+ */
 async function isNewThread(
   gmail: gmail_v1.Gmail,
   message: gmail_v1.Schema$Message,
 ): Promise<boolean> {
-  if (!message.threadId) return false;
+  if (
+    !message.threadId ||
+    getHeaderField(message, 'in-reply-to') ||
+    getHeaderField(message, 'references')
+  ) {
+    return false;
+  }
   const {data} = await gmail.users.threads.get({
     userId: 'me',
     id: message.threadId,
@@ -167,10 +178,14 @@ async function isNewThread(
 }
 
 /**
- * Move a mail to another of our inboxes: insert the unmodified raw message
- * there (INBOX + UNREAD, received "now" so its notification pipeline treats it
- * as new), then trash it here. If the target already has it (a retry after the
+ * Move a mail to another of our inboxes: insert the raw message there (INBOX +
+ * UNREAD), then trash it here. If the target already has it (a retry after the
  * insert), only the trash step runs.
+ *
+ * Gmail dates the copy by its `Date` header, i.e. as old as the original. A
+ * move normally happens within seconds; one more than 5 minutes after arrival
+ * (retries, manual re-runs) is skipped by the target's `gmail-notification`,
+ * so it lands unread in the inbox but without Slack/labels/reminder.
  */
 async function moveMessage(
   source: gmail_v1.Gmail,
@@ -193,11 +208,11 @@ async function moveMessage(
   if (!alreadyThere) {
     await target.users.messages.insert({
       userId: 'me',
-      internalDateSource: 'receivedTime',
       requestBody: {labelIds: ['INBOX', 'UNREAD']},
       media: {
         mimeType: 'message/rfc822',
-        body: Buffer.from(raw, 'base64url'),
+        // googleapis uploads need a stream; a Buffer fails at `.pipe`.
+        body: Readable.from(Buffer.from(raw, 'base64url')),
       },
     });
   }
