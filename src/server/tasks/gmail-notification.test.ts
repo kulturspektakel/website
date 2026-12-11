@@ -64,7 +64,7 @@ beforeEach(() => {
 });
 
 describe('handleGmailNotification — happy path', () => {
-  test('sends Slack notif, stores dedup row, and schedules +3d reminder', async () => {
+  test('stores dedup row and hands off to gmail-classify', async () => {
     const recentMs = String(Date.now() - 60 * 1000); // 1 min ago
     gmailClient.mockResolvedValueOnce(
       fakeGmail({
@@ -79,22 +79,16 @@ describe('handleGmailNotification — happy path', () => {
     const res = await handleGmailNotification(pubSubPush(ACCOUNT));
 
     expect(res.status).toBe(204);
-    expect(slackApiRequest).toHaveBeenCalledWith(
-      'chat.postMessage',
-      expect.objectContaining({
-        channel: 'C-TEST',
-        text: `Neue E-Mail für ${ACCOUNT}`,
-      }),
-    );
     expect(inserts).toHaveBeenCalledWith('GmailReminders', {
       messageId: 'm1',
       account: ACCOUNT,
     });
-    expect(enqueueGcpTask).toHaveBeenCalledWith(
-      'gmail-reminder',
-      {account: ACCOUNT, messageId: 'm1'},
-      expect.objectContaining({scheduleAt: expect.any(Date)}),
-    );
+    expect(enqueueGcpTask).toHaveBeenCalledWith('gmail-classify', {
+      account: ACCOUNT,
+      messageId: 'm1',
+    });
+    // Slack is posted by gmail-classify, after labelling/moving.
+    expect(slackApiRequest).not.toHaveBeenCalled();
   });
 });
 

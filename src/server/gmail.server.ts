@@ -12,6 +12,7 @@ import {slackifyMarkdown} from 'slackify-markdown';
 import {ApiError} from './apiError.server';
 import {slackApiRequest} from './slack.server';
 import {escapeSlack} from './slackEscape';
+import type {KultbotLabel} from './mailClassifier.server';
 
 /**
  * Slack channels that receive new-mail + reminder pings, keyed by the Gmail
@@ -20,23 +21,96 @@ import {escapeSlack} from './slackEscape';
  */
 export const GMAIL_REMINDERS: Record<
   string,
-  {channel: string; reminderInDays: number[]}
+  {
+    channel: string;
+    reminderInDays: number[];
+    /**
+     * Only remind about mails the classifier labelled `actionRequired` (and
+     * that still carry that label when the reminder fires). Needs an
+     * `actionRequired` entry in `GMAIL_LABELS` for the account.
+     */
+    remindOnlyIfActionRequired?: boolean;
+  }
 > = {
   'booking@kulturspektakel.de': {
     channel: 'C06M4CM6D99', // bookingmails
     reminderInDays: [3],
+    remindOnlyIfActionRequired: true,
   },
   'info@kulturspektakel.de': {
     channel: 'C08CGJ5BLAF', // infomails
     reminderInDays: [3],
+    remindOnlyIfActionRequired: true,
   },
   'lager@kulturspektakel.de': {
     channel: 'C03LJF6P36E', // lager
     reminderInDays: [3],
+    remindOnlyIfActionRequired: true,
   },
 };
 
 export const GMAIL_ACCOUNTS = Object.keys(GMAIL_REMINDERS);
+
+/**
+ * Opt-in for the Kultbot mail classifier (`tasks/gmail-classify.ts`): per
+ * inbox, which classifier labels to apply and under which Gmail label name.
+ * Labels missing from an inbox's map are never applied there; an inbox without
+ * an entry isn't classified at all. Names, not ids — ids differ per mailbox and
+ * are looked up at runtime. The labels must already exist in the mailbox.
+ */
+export const GMAIL_LABELS: Record<
+  string,
+  Partial<Record<KultbotLabel, string>>
+> = {
+  'info@kulturspektakel.de': {
+    booking: 'Kultbot/Booking',
+    bewerbung: 'Kultbot/Booking/Bewerbung',
+    verleih: 'Kultbot/Verleih',
+    newsletter: 'Kultbot/Newsletter',
+    actionRequired: 'Kultbot/ActionRequired',
+  },
+  'booking@kulturspektakel.de': {
+    bewerbung: 'Kultbot/Booking/Bewerbung',
+    newsletter: 'Kultbot/Newsletter',
+    actionRequired: 'Kultbot/ActionRequired',
+  },
+  'lager@kulturspektakel.de': {
+    newsletter: 'Kultbot/Newsletter',
+    actionRequired: 'Kultbot/ActionRequired',
+  },
+};
+
+/** The only inbox mails are ever moved out of. */
+export const GMAIL_MOVE_SOURCE = 'info@kulturspektakel.de';
+
+/**
+ * Move rules, applied after labelling, for mails in `GMAIL_MOVE_SOURCE` only:
+ * a mail that got `<label>` is moved to the target inbox (inserted there,
+ * trashed in info@), whose own pipeline then labels and notifies. Only the
+ * first mail of a thread is ever moved — replies stay where the conversation
+ * is. First matching label (in map order) wins. Targets can't be info@ itself
+ * and other inboxes never move, so a moved mail can't be moved again. Example:
+ *
+ *   {bewerbung: 'booking@kulturspektakel.de'}
+ */
+export const GMAIL_MOVES: Partial<
+  Record<
+    KultbotLabel,
+    'booking@kulturspektakel.de' | 'lager@kulturspektakel.de'
+  >
+> = {};
+
+/** Gmail label name → id for an account. Ids are per mailbox. */
+export async function gmailLabelIds(
+  gmail: gmail_v1.Gmail,
+): Promise<Map<string, string>> {
+  const {data} = await gmail.users.labels.list({userId: 'me'});
+  return new Map(
+    (data.labels ?? []).flatMap((l) =>
+      l.name && l.id ? [[l.name, l.id]] : [],
+    ),
+  );
+}
 
 /**
  * An authenticated Gmail v1 client that impersonates `account` via the
@@ -128,15 +202,18 @@ export async function sendGmail({
   await gmail.users.messages.send({userId: 'me', requestBody: {raw}});
 }
 
+/** Labels, archive, trash, insert. Must be delegated to the SA. */
+export const GMAIL_MODIFY_SCOPE = [
+  'https://www.googleapis.com/auth/gmail.modify',
+];
+
 /**
  * Archive a message — Gmail's "archive" is simply removing the `INBOX` label.
  * Requires the `gmail.modify` scope to be delegated to the SA (broader than the
  * default `gmail.readonly`).
  */
 export async function archiveGmailMessage(account: string, messageId: string) {
-  const gmail = await gmailClient(account, [
-    'https://www.googleapis.com/auth/gmail.modify',
-  ]);
+  const gmail = await gmailClient(account, GMAIL_MODIFY_SCOPE);
   await gmail.users.messages.modify({
     userId: 'me',
     id: messageId,

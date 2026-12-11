@@ -57,7 +57,12 @@ export async function enqueueGcpTask(
 ): Promise<void>;
 export async function enqueueGcpTask(
   task: 'gmail-reminder',
-  payload: {account: string; messageId: string},
+  payload: import('./tasks/gmail-reminder').GmailReminderPayload,
+  options?: EnqueueOptions,
+): Promise<void>;
+export async function enqueueGcpTask(
+  task: 'gmail-classify',
+  payload: import('./tasks/gmail-classify').GmailClassifyPayload,
   options?: EnqueueOptions,
 ): Promise<void>;
 export async function enqueueGcpTask(

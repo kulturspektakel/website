@@ -42,6 +42,7 @@ declare namespace NodeJS {
     TWILIO_API_SECRET: string;
     TWILIO_AUTH_TOKEN: string;
     TWILIO_DIAL_NUMBERS: string;
+    TYPESAFE_API_KEY: string;
     VITE_SENTRY_DSN: string;
     YOUTUBE_API_KEY: string;
   }

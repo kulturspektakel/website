@@ -1,0 +1,213 @@
+import {addDays} from 'date-fns';
+import type {gmail_v1} from '@googleapis/gmail';
+import {eq} from 'drizzle-orm';
+import {db} from '../../server/db.server';
+import {gmailReminders} from '../../server/db/schema';
+import {readJsonPayload} from '../../server/readJsonPayload.server';
+import {slackApiRequest} from '../../server/slack.server';
+import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
+import {
+  getHeaderField,
+  gmailClient,
+  gmailLabelIds,
+  GMAIL_LABELS,
+  GMAIL_MODIFY_SCOPE,
+  GMAIL_MOVE_SOURCE,
+  GMAIL_MOVES,
+  GMAIL_REMINDERS,
+  slackAttachment,
+} from '../../server/gmail.server';
+import {
+  classifyMessage,
+  decidedLabels,
+  type KultbotLabel,
+} from '../../server/mailClassifier.server';
+
+export type GmailClassifyPayload = {account: string; messageId: string};
+
+/**
+ * Cloud Task, enqueued by `gmail-notification` for every new inbound mail.
+ * Runs in this order:
+ *
+ *   1. Label: if the inbox is opted in via `GMAIL_LABELS`, classify the mail
+ *      with Jev and apply the mapped labels. Labels the inbox doesn't map are
+ *      skipped. If Jev fails we carry on unlabelled (fail open).
+ *   2. Move (info@ only): if a `GMAIL_MOVES` rule matches an applied label and the mail
+ *      starts a new thread, move it to the target inbox and stop — the target
+ *      inbox's own watch picks it up and notifies there.
+ *   3. Notify: Slack message, then schedule reminders (only for
+ *      `actionRequired` mails if `remindOnlyIfActionRequired`).
+ *
+ * Safe to retry without duplicate Slack messages: everything that can fail
+ * (labelling, moving) runs before the notification, which is the last step and
+ * can't fail the task (`allSettled`) — so a retry only happens before anything
+ * was posted. Labelling is idempotent and a move first checks whether the
+ * target already has the mail.
+ */
+export async function handleGmailClassify(request: Request): Promise<Response> {
+  const {account, messageId} =
+    await readJsonPayload<GmailClassifyPayload>(request);
+  const config = GMAIL_REMINDERS[account];
+  if (!config) {
+    return new Response(null, {status: 204});
+  }
+
+  const labelMap = GMAIL_LABELS[account] ?? {};
+  const moves = account === GMAIL_MOVE_SOURCE ? GMAIL_MOVES : {};
+  const gmail = await gmailClient(account, GMAIL_MODIFY_SCOPE);
+  const message = await gmail.users.messages
+    .get({userId: 'me', id: messageId, format: 'full'})
+    .then((r) => r.data)
+    .catch(() => null);
+  if (!message?.id) {
+    return new Response(null, {status: 204});
+  }
+
+  const result = await applyLabels(gmail, account, messageId, labelMap);
+  const applied = result?.applied ?? [];
+
+  const moveLabel = (Object.keys(moves) as KultbotLabel[]).find((label) =>
+    applied.some((a) => a.label === label),
+  );
+  if (result && moveLabel && (await isNewThread(gmail, message))) {
+    await moveMessage(gmail, message, result.raw, moves[moveLabel]!);
+    return new Response(null, {status: 204});
+  }
+
+  const labelNames = applied.map((a) => labelMap[a.label]);
+  const actionLabelId = applied.find((a) => a.label === 'actionRequired')?.id;
+  // Without a working actionRequired decision, remind rather than drop the mail.
+  const remind =
+    !config.remindOnlyIfActionRequired ||
+    !labelMap.actionRequired ||
+    !result ||
+    actionLabelId != null;
+
+  await Promise.allSettled([
+    slackApiRequest('chat.postMessage', {
+      channel: config.channel,
+      text: `Neue E-Mail für ${account}${labelNames.length ? ` · ${labelNames.join(', ')}` : ''}`,
+      attachments: [slackAttachment(message, account)],
+    }),
+    ...(remind ? config.reminderInDays : []).map((days) =>
+      enqueueGcpTask(
+        'gmail-reminder',
+        {account, messageId, requireLabelId: actionLabelId},
+        {scheduleAt: addDays(new Date(), days)},
+      ),
+    ),
+    // The dedup row is normally cleaned up by the reminder task.
+    ...(remind
+      ? []
+      : [
+          db
+            .delete(gmailReminders)
+            .where(eq(gmailReminders.messageId, messageId)),
+        ]),
+  ]);
+
+  return new Response(null, {status: 204});
+}
+
+/**
+ * Classify and apply the labels this inbox maps. Returns `null` when the inbox
+ * isn't opted in or classification failed, else the applied labels (with
+ * their Gmail ids) and the raw message for a possible move.
+ */
+async function applyLabels(
+  gmail: gmail_v1.Gmail,
+  account: string,
+  messageId: string,
+  labelMap: Partial<Record<KultbotLabel, string>>,
+): Promise<{
+  raw: string;
+  applied: Array<{label: KultbotLabel; id: string}>;
+} | null> {
+  if (Object.keys(labelMap).length === 0) {
+    return null;
+  }
+  let raw: string;
+  let ids: Map<string, string>;
+  let decided: KultbotLabel[];
+  try {
+    const [{data}, labelIds] = await Promise.all([
+      gmail.users.messages.get({userId: 'me', id: messageId, format: 'raw'}),
+      gmailLabelIds(gmail),
+    ]);
+    raw = data.raw!;
+    ids = labelIds;
+    decided = decidedLabels(await classifyMessage(raw));
+  } catch (e) {
+    console.error(`[gmail-classify] classification failed for ${account}`, e);
+    return null;
+  }
+
+  const applied = decided.flatMap((label) => {
+    const name = labelMap[label];
+    const id = name && ids.get(name);
+    if (name && !id) {
+      console.warn(`[gmail-classify] label "${name}" missing in ${account}`);
+    }
+    return id ? [{label, id}] : [];
+  });
+  if (applied.length > 0) {
+    await gmail.users.messages.modify({
+      userId: 'me',
+      id: messageId,
+      requestBody: {addLabelIds: applied.map((a) => a.id)},
+    });
+  }
+  return {raw, applied};
+}
+
+/** Only the first message of a thread may be moved, never a reply. */
+async function isNewThread(
+  gmail: gmail_v1.Gmail,
+  message: gmail_v1.Schema$Message,
+): Promise<boolean> {
+  if (!message.threadId) return false;
+  const {data} = await gmail.users.threads.get({
+    userId: 'me',
+    id: message.threadId,
+    format: 'minimal',
+  });
+  return data.messages?.length === 1;
+}
+
+/**
+ * Move a mail to another of our inboxes: insert the unmodified raw message
+ * there (INBOX + UNREAD, received "now" so its notification pipeline treats it
+ * as new), then trash it here. If the target already has it (a retry after the
+ * insert), only the trash step runs.
+ */
+async function moveMessage(
+  source: gmail_v1.Gmail,
+  message: gmail_v1.Schema$Message,
+  raw: string,
+  targetAccount: string,
+) {
+  const target = await gmailClient(targetAccount, GMAIL_MODIFY_SCOPE);
+  const rfcId = getHeaderField(message, 'message-id');
+  const alreadyThere = rfcId
+    ? (
+        await target.users.messages.list({
+          userId: 'me',
+          q: `rfc822msgid:${rfcId}`,
+          maxResults: 1,
+        })
+      ).data.messages?.length
+    : 0;
+
+  if (!alreadyThere) {
+    await target.users.messages.insert({
+      userId: 'me',
+      internalDateSource: 'receivedTime',
+      requestBody: {labelIds: ['INBOX', 'UNREAD']},
+      media: {
+        mimeType: 'message/rfc822',
+        body: Buffer.from(raw, 'base64url'),
+      },
+    });
+  }
+  await source.users.messages.trash({userId: 'me', id: message.id!});
+}

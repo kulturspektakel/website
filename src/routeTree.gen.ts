@@ -75,6 +75,7 @@ import { Route as ApiTasksCreateRentalRequestRouteImport } from './routes/api.ta
 import { Route as ApiTasksCrewCardEnrolledRouteImport } from './routes/api.tasks.crew-card-enrolled'
 import { Route as ApiTasksCrewCardOrderRouteImport } from './routes/api.tasks.crew-card-order'
 import { Route as ApiTasksFacebookLikesRouteImport } from './routes/api.tasks.facebook-likes'
+import { Route as ApiTasksGmailClassifyRouteImport } from './routes/api.tasks.gmail-classify'
 import { Route as ApiTasksGmailNotificationRouteImport } from './routes/api.tasks.gmail-notification'
 import { Route as ApiTasksGmailReminderRouteImport } from './routes/api.tasks.gmail-reminder'
 import { Route as ApiTasksGmailWatchRefreshRouteImport } from './routes/api.tasks.gmail-watch-refresh'
@@ -448,6 +449,11 @@ const ApiTasksFacebookLikesRoute = ApiTasksFacebookLikesRouteImport.update({
   path: '/facebook-likes',
   getParentRoute: () => ApiTasksRoute,
 } as any)
+const ApiTasksGmailClassifyRoute = ApiTasksGmailClassifyRouteImport.update({
+  id: '/gmail-classify',
+  path: '/gmail-classify',
+  getParentRoute: () => ApiTasksRoute,
+} as any)
 const ApiTasksGmailNotificationRoute =
   ApiTasksGmailNotificationRouteImport.update({
     id: '/gmail-notification',
@@ -699,6 +705,7 @@ export interface FileRoutesByFullPath {
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
+  '/api/tasks/gmail-classify': typeof ApiTasksGmailClassifyRoute
   '/api/tasks/gmail-notification': typeof ApiTasksGmailNotificationRoute
   '/api/tasks/gmail-reminder': typeof ApiTasksGmailReminderRoute
   '/api/tasks/gmail-watch-refresh': typeof ApiTasksGmailWatchRefreshRoute
@@ -796,6 +803,7 @@ export interface FileRoutesByTo {
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
+  '/api/tasks/gmail-classify': typeof ApiTasksGmailClassifyRoute
   '/api/tasks/gmail-notification': typeof ApiTasksGmailNotificationRoute
   '/api/tasks/gmail-reminder': typeof ApiTasksGmailReminderRoute
   '/api/tasks/gmail-watch-refresh': typeof ApiTasksGmailWatchRefreshRoute
@@ -898,6 +906,7 @@ export interface FileRoutesById {
   '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
   '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
   '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
+  '/api/tasks/gmail-classify': typeof ApiTasksGmailClassifyRoute
   '/api/tasks/gmail-notification': typeof ApiTasksGmailNotificationRoute
   '/api/tasks/gmail-reminder': typeof ApiTasksGmailReminderRoute
   '/api/tasks/gmail-watch-refresh': typeof ApiTasksGmailWatchRefreshRoute
@@ -1001,6 +1010,7 @@ export interface FileRouteTypes {
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
+    | '/api/tasks/gmail-classify'
     | '/api/tasks/gmail-notification'
     | '/api/tasks/gmail-reminder'
     | '/api/tasks/gmail-watch-refresh'
@@ -1098,6 +1108,7 @@ export interface FileRouteTypes {
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
+    | '/api/tasks/gmail-classify'
     | '/api/tasks/gmail-notification'
     | '/api/tasks/gmail-reminder'
     | '/api/tasks/gmail-watch-refresh'
@@ -1199,6 +1210,7 @@ export interface FileRouteTypes {
     | '/api/tasks/crew-card-enrolled'
     | '/api/tasks/crew-card-order'
     | '/api/tasks/facebook-likes'
+    | '/api/tasks/gmail-classify'
     | '/api/tasks/gmail-notification'
     | '/api/tasks/gmail-reminder'
     | '/api/tasks/gmail-watch-refresh'
@@ -1731,6 +1743,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiTasksFacebookLikesRouteImport
       parentRoute: typeof ApiTasksRoute
     }
+    '/api/tasks/gmail-classify': {
+      id: '/api/tasks/gmail-classify'
+      path: '/gmail-classify'
+      fullPath: '/api/tasks/gmail-classify'
+      preLoaderRoute: typeof ApiTasksGmailClassifyRouteImport
+      parentRoute: typeof ApiTasksRoute
+    }
     '/api/tasks/gmail-notification': {
       id: '/api/tasks/gmail-notification'
       path: '/gmail-notification'
@@ -2205,6 +2224,7 @@ interface ApiTasksRouteChildren {
   ApiTasksCrewCardEnrolledRoute: typeof ApiTasksCrewCardEnrolledRoute
   ApiTasksCrewCardOrderRoute: typeof ApiTasksCrewCardOrderRoute
   ApiTasksFacebookLikesRoute: typeof ApiTasksFacebookLikesRoute
+  ApiTasksGmailClassifyRoute: typeof ApiTasksGmailClassifyRoute
   ApiTasksGmailNotificationRoute: typeof ApiTasksGmailNotificationRoute
   ApiTasksGmailReminderRoute: typeof ApiTasksGmailReminderRoute
   ApiTasksGmailWatchRefreshRoute: typeof ApiTasksGmailWatchRefreshRoute
@@ -2231,6 +2251,7 @@ const ApiTasksRouteChildren: ApiTasksRouteChildren = {
   ApiTasksCrewCardEnrolledRoute: ApiTasksCrewCardEnrolledRoute,
   ApiTasksCrewCardOrderRoute: ApiTasksCrewCardOrderRoute,
   ApiTasksFacebookLikesRoute: ApiTasksFacebookLikesRoute,
+  ApiTasksGmailClassifyRoute: ApiTasksGmailClassifyRoute,
   ApiTasksGmailNotificationRoute: ApiTasksGmailNotificationRoute,
   ApiTasksGmailReminderRoute: ApiTasksGmailReminderRoute,
   ApiTasksGmailWatchRefreshRoute: ApiTasksGmailWatchRefreshRoute,

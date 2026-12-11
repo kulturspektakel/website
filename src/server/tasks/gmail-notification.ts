@@ -1,15 +1,13 @@
-import {addDays, isBefore, subMinutes} from 'date-fns';
+import {isBefore, subMinutes} from 'date-fns';
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {gmailReminders} from '../../server/db/schema';
 import {readJsonPayload} from '../../server/readJsonPayload.server';
-import {slackApiRequest} from '../../server/slack.server';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
 import {
   gmailClient,
   GMAIL_REMINDERS,
   getHeaderField,
-  slackAttachment,
 } from '../../server/gmail.server';
 
 /**
@@ -21,9 +19,9 @@ import {
  *   1. Pull the latest INBOX thread for the account.
  *   2. Skip if it's the SA's own sent/draft, from the account itself, or
  *      already deduped via the `GmailReminders` table.
- *   3. Send an immediate "new email" Slack notification.
- *   4. Insert into `GmailReminders` (unique on messageId — dedupes).
- *   5. Enqueue the delayed reminder task for `+reminderInDays`.
+ *   3. Insert into `GmailReminders` (unique on messageId — dedupes).
+ *   4. Enqueue `gmail-classify`, which labels, moves and then notifies Slack
+ *      and schedules reminders.
  */
 export async function handleGmailNotification(
   request: Request,
@@ -86,21 +84,16 @@ export async function handleGmailNotification(
     return new Response(null, {status: 204});
   }
 
-  await Promise.allSettled([
-    slackApiRequest('chat.postMessage', {
-      channel: config.channel,
-      text: `Neue E-Mail für ${account}`,
-      attachments: [slackAttachment(message, account)],
-    }),
-    db.insert(gmailReminders).values({messageId: message.id, account}),
-    ...config.reminderInDays.map((days) =>
-      enqueueGcpTask(
-        'gmail-reminder',
-        {account, messageId: message.id!},
-        {scheduleAt: addDays(new Date(), days)},
-      ),
-    ),
-  ]);
+  await db.insert(gmailReminders).values({messageId: message.id, account});
+  try {
+    await enqueueGcpTask('gmail-classify', {account, messageId: message.id});
+  } catch (e) {
+    // Let Pub/Sub's retry try again instead of the dedup row swallowing it.
+    await db
+      .delete(gmailReminders)
+      .where(eq(gmailReminders.messageId, message.id));
+    throw e;
+  }
 
   return new Response(null, {status: 204});
 }

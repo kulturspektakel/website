@@ -1,0 +1,163 @@
+import {beforeEach, describe, expect, test, vi} from 'vitest';
+
+const {slackApiRequest} = vi.hoisted(() => ({slackApiRequest: vi.fn()}));
+const {enqueueGcpTask} = vi.hoisted(() => ({enqueueGcpTask: vi.fn()}));
+const {gmailClient} = vi.hoisted(() => ({gmailClient: vi.fn()}));
+const {classifyMessage} = vi.hoisted(() => ({classifyMessage: vi.fn()}));
+const {moves} = vi.hoisted(() => ({moves: {} as Record<string, string>}));
+const {db} = await vi.hoisted(async () =>
+  (await import('../../../test/dbMock')).dbMock(),
+);
+
+const INFO = 'info@kulturspektakel.de';
+const BOOKING = 'booking@kulturspektakel.de';
+
+vi.mock('../../server/slack.server', () => ({slackApiRequest}));
+vi.mock('../../server/enqueueGcpTask.server', () => ({enqueueGcpTask}));
+vi.mock('../../server/db.server', () => ({db}));
+vi.mock('../../server/mailClassifier.server', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  classifyMessage,
+}));
+vi.mock('../../server/gmail.server', () => ({
+  gmailClient,
+  // Only booking + actionRequired are mapped: the other labels must be skipped.
+  GMAIL_LABELS: {
+    [INFO]: {
+      booking: 'Kultbot/Booking',
+      actionRequired: 'Kultbot/ActionRequired',
+    },
+  },
+  GMAIL_MODIFY_SCOPE: [],
+  GMAIL_MOVE_SOURCE: INFO,
+  GMAIL_MOVES: moves,
+  GMAIL_REMINDERS: {
+    [INFO]: {
+      channel: 'C-INFO',
+      reminderInDays: [3],
+      remindOnlyIfActionRequired: true,
+    },
+    [BOOKING]: {channel: 'C-BOOKING', reminderInDays: [3]},
+  },
+  gmailLabelIds: async () =>
+    new Map([
+      ['Kultbot/Booking', 'L_BOOKING'],
+      ['Kultbot/ActionRequired', 'L_ACTION'],
+    ]),
+  getHeaderField: () => '<abc@example.com>',
+  slackAttachment: () => ({}),
+}));
+
+const {handleGmailClassify} = await import('./gmail-classify');
+
+const probabilities = (p: Partial<Record<string, number>>) => ({
+  booking: 0,
+  bewerbung: 0,
+  verleih: 0,
+  newsletter: 0,
+  actionRequired: 0,
+  ...p,
+});
+
+function fakeGmail(threadSize = 1) {
+  return {
+    users: {
+      messages: {
+        get: vi
+          .fn()
+          .mockResolvedValue({data: {id: 'm1', threadId: 't1', raw: 'cmF3'}}),
+        modify: vi.fn(),
+        list: vi.fn().mockResolvedValue({data: {}}),
+        insert: vi.fn(),
+        trash: vi.fn(),
+      },
+      threads: {
+        get: vi.fn().mockResolvedValue({
+          data: {
+            messages: Array.from({length: threadSize}, (_, i) => ({
+              id: `m${i + 1}`,
+            })),
+          },
+        }),
+      },
+    },
+  };
+}
+
+const run = (account = INFO) =>
+  handleGmailClassify(
+    new Request('https://example.test/x', {
+      method: 'POST',
+      body: JSON.stringify({account, messageId: 'm1'}),
+      headers: {'content-type': 'application/json'},
+    }),
+  );
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  for (const key of Object.keys(moves)) delete moves[key];
+});
+
+describe('handleGmailClassify', () => {
+  test('applies only mapped labels, notifies, and reminds for actionRequired', async () => {
+    const gmail = fakeGmail();
+    gmailClient.mockResolvedValue(gmail);
+    // newsletter is decided but not mapped for info@ → not applied.
+    classifyMessage.mockResolvedValue(
+      probabilities({booking: 0.9, actionRequired: 0.8, newsletter: 0.9}),
+    );
+
+    await run();
+
+    expect(gmail.users.messages.modify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        requestBody: {addLabelIds: ['L_BOOKING', 'L_ACTION']},
+      }),
+    );
+    expect(slackApiRequest).toHaveBeenCalledWith(
+      'chat.postMessage',
+      expect.objectContaining({channel: 'C-INFO'}),
+    );
+    expect(enqueueGcpTask).toHaveBeenCalledWith(
+      'gmail-reminder',
+      {account: INFO, messageId: 'm1', requireLabelId: 'L_ACTION'},
+      expect.anything(),
+    );
+  });
+
+  test('no reminder without actionRequired when remindOnlyIfActionRequired', async () => {
+    gmailClient.mockResolvedValue(fakeGmail());
+    classifyMessage.mockResolvedValue(probabilities({booking: 0.9}));
+
+    await run();
+
+    expect(slackApiRequest).toHaveBeenCalled();
+    expect(enqueueGcpTask).not.toHaveBeenCalled();
+  });
+
+  test('moves a new thread (no Slack here), but never a reply', async () => {
+    moves.booking = BOOKING;
+    classifyMessage.mockResolvedValue(probabilities({booking: 0.9}));
+
+    const source = fakeGmail(1);
+    const target = fakeGmail();
+    gmailClient.mockImplementation(async (account: string) =>
+      account === BOOKING ? target : source,
+    );
+    await run();
+    expect(target.users.messages.insert).toHaveBeenCalled();
+    expect(source.users.messages.trash).toHaveBeenCalledWith({
+      userId: 'me',
+      id: 'm1',
+    });
+    expect(slackApiRequest).not.toHaveBeenCalled();
+
+    vi.clearAllMocks();
+    const reply = fakeGmail(2);
+    gmailClient.mockResolvedValue(reply);
+    await run();
+    expect(reply.users.messages.insert).not.toHaveBeenCalled();
+    expect(reply.users.messages.trash).not.toHaveBeenCalled();
+    expect(slackApiRequest).toHaveBeenCalled();
+  });
+});

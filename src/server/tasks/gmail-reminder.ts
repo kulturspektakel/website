@@ -11,9 +11,16 @@ import {
   slackAttachment,
 } from '../../server/gmail.server';
 
+export type GmailReminderPayload = {
+  account: string;
+  messageId: string;
+  /** Skip the reminder if this label (ActionRequired) was removed since. */
+  requireLabelId?: string;
+};
+
 /**
  * Delayed Cloud Task — fires N days after a new email arrived (see
- * `tasks.gmail-notification.ts`). If the message is still sitting unanswered
+ * `tasks/gmail-classify.ts`). If the message is still sitting unanswered
  * in INBOX as the last message in its thread, post a reminder to Slack.
  *
  * The `GmailReminders` row gets deleted unconditionally as a small dedup
@@ -21,10 +28,8 @@ import {
  * around indefinitely.
  */
 export async function handleGmailReminder(request: Request): Promise<Response> {
-  const {account, messageId} = await readJsonPayload<{
-    account: string;
-    messageId: string;
-  }>(request);
+  const {account, messageId, requireLabelId} =
+    await readJsonPayload<GmailReminderPayload>(request);
 
   // A no-op if the row is already gone.
   await db
@@ -45,7 +50,9 @@ export async function handleGmailReminder(request: Request): Promise<Response> {
     !message?.data ||
     !message.data.threadId ||
     !message.data.labelIds?.includes('INBOX') ||
-    message.data.labelIds.includes('SENT')
+    message.data.labelIds.includes('SENT') ||
+    // Someone removed the ActionRequired label since — treat it as handled.
+    (requireLabelId && !message.data.labelIds.includes(requireLabelId))
   ) {
     return new Response(null, {status: 204});
   }

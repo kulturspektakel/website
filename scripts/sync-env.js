@@ -87,6 +87,8 @@ const ENV_VARS = {
   TWILIO_API_SECRET: 'secret',
   TWILIO_AUTH_TOKEN: 'secret',
   TWILIO_DIAL_NUMBERS: 'secret',
+  // TypeSafe Jev decision API (mail classifier, src/server/mailClassifier.server.ts).
+  TYPESAFE_API_KEY: 'secret',
   YOUTUBE_API_KEY: 'secret',
 };
 
