@@ -153,38 +153,81 @@ async function pushVoidedPasses(cardIds: string[]) {
 }
 
 /**
- * Suspends a live card as `lost` (the "Deaktivieren" button in
- * #crewcards) and rotates its holder's page link, which was shared with the
- * card. A wallet card's pass is voided on the holder's devices. Returns the
- * card, or undefined if it wasn't live (already suspended or unknown).
+ * A card with its holder (name) and the holder's live cards, this one
+ * included if it's live: what the "Deaktivieren" modal offers.
  */
-export async function suspendLostCard(cardId: string) {
-  const card = await db.transaction(async (tx) => {
-    const [suspended] = await tx
+export async function cardWithHolderCards(cardId: string) {
+  return db.query.crewCard.findFirst({
+    where: eq(crewCard.id, cardId),
+    columns: {id: true, suspendedAt: true},
+    with: {
+      holder: {
+        columns: {nickname: true},
+        with: {
+          viewer: {columns: {displayName: true}},
+          crewCards: {
+            where: isNull(crewCard.suspendedAt),
+            columns: {id: true, serial: true, cardType: true, validUntil: true},
+            orderBy: crewCard.cardType,
+          },
+        },
+      },
+    },
+  });
+}
+
+/**
+ * Suspends a card as `lost` (the "Deaktivieren" button in #crewcards), or with
+ * `allOfHolder` every live card of its holder, and rotates the holder's page
+ * link, which was shared with the cards. Wallet cards' passes are voided on
+ * the holder's devices. Returns the cards suspended (none if they weren't live
+ * anymore).
+ */
+export async function suspendLostCards(
+  cardId: string,
+  {allOfHolder = false}: {allOfHolder?: boolean} = {},
+) {
+  const cards = await db.transaction(async (tx) => {
+    const [target] = await tx
+      .select({holderId: crewCard.holderId})
+      .from(crewCard)
+      .where(eq(crewCard.id, cardId));
+    if (!target) {
+      return [];
+    }
+    const suspended = await tx
       .update(crewCard)
       .set({
         suspendedAt: new Date(),
         suspendedReason: CrewCardSuspendedReason.lost,
       })
-      .where(and(eq(crewCard.id, cardId), isNull(crewCard.suspendedAt)))
+      .where(
+        and(
+          allOfHolder
+            ? eq(crewCard.holderId, target.holderId)
+            : eq(crewCard.id, cardId),
+          isNull(crewCard.suspendedAt),
+        ),
+      )
       .returning({
         id: crewCard.id,
         serial: crewCard.serial,
         cardType: crewCard.cardType,
-        holderId: crewCard.holderId,
       });
-    if (suspended) {
+    if (suspended.length > 0) {
       await tx
         .update(crewCardHolder)
         .set({pageToken: newPageToken()})
-        .where(eq(crewCardHolder.id, suspended.holderId));
+        .where(eq(crewCardHolder.id, target.holderId));
     }
     return suspended;
   });
-  if (card?.cardType === CrewCardType.APPLE_WALLET) {
-    await pushVoidedPasses([card.id]);
-  }
-  return card;
+  await pushVoidedPasses(
+    cards
+      .filter(({cardType}) => cardType === CrewCardType.APPLE_WALLET)
+      .map(({id}) => id),
+  );
+  return cards;
 }
 
 /**

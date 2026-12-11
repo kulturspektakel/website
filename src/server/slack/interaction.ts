@@ -16,7 +16,12 @@ import {
   showCrewCardAssignmentModal,
 } from './crewCardEnrollment';
 import {openNuclinoLoginModal} from './token';
-import {handleLostCardAction, LOST_CARD_ACTION} from './crewCardLost';
+import {
+  handleLostCardSubmission,
+  LOST_CARD_ACTION,
+  LOST_CARD_VIEW,
+  openLostCardModal,
+} from './crewCardLost';
 
 /**
  * Migrated from `~/api.kulturspektakel.de/src/routes/slack/interaction.ts`.
@@ -73,7 +78,8 @@ type SlackViewSubmissionPayload = SlackInteractionPayload & {
         [block: string]: {
           [action: string]:
             | {type: 'plain_text_input'; value: string}
-            | {type: 'users_select'; selected_user: string};
+            | {type: 'users_select'; selected_user: string}
+            | {type: 'radio_buttons'; selected_option: {value: string} | null};
         };
       };
     };
@@ -171,9 +177,9 @@ export async function handleSlackInteraction(
           if (!action.value) {
             throw new ApiError(400, 'Invalid input');
           }
-          await handleLostCardAction({
+          await openLostCardModal({
             cardId: action.value,
-            userId: payload.user.id,
+            triggerId: payload.trigger_id,
             responseUrl: payload.response_url,
             blocks: payload.message?.blocks,
           });
@@ -271,6 +277,17 @@ export async function handleSlackInteraction(
           payload.user.id,
           payload.view.private_metadata!,
         );
+        return Response.json({response_action: 'clear'});
+      }
+      if (payload.view.callback_id === LOST_CARD_VIEW) {
+        const scope = Object.values(payload.view.state.values)
+          .flatMap(Object.values)
+          .find((v) => v.type === 'radio_buttons')?.selected_option?.value;
+        await handleLostCardSubmission({
+          userId: payload.user.id,
+          privateMetadata: payload.view.private_metadata!,
+          scope,
+        });
         return Response.json({response_action: 'clear'});
       }
       console.error('Unknown view_submission', payload.view.callback_id);
