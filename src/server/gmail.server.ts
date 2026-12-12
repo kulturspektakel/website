@@ -400,13 +400,6 @@ export function slackAttachment(
             url,
           },
           {
-            type: 'button',
-            style: 'danger',
-            text: {type: 'plain_text', text: 'Archivieren'},
-            action_id: 'archive-gmail',
-            value: JSON.stringify({account, messageId: message.id}),
-          },
-          {
             type: 'static_select',
             action_id: 'move-gmail',
             placeholder: {type: 'plain_text', text: 'Verschieben nach …'},
@@ -415,6 +408,13 @@ export function slackAttachment(
               text: {type: 'plain_text', text: to},
               value: JSON.stringify({account, messageId: message.id, to}),
             })),
+          },
+          {
+            type: 'button',
+            style: 'danger',
+            text: {type: 'plain_text', text: 'Archivieren'},
+            action_id: 'archive-gmail',
+            value: JSON.stringify({account, messageId: message.id}),
           },
         ],
       };
