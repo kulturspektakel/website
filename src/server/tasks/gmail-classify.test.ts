@@ -13,6 +13,17 @@ const {headers} = vi.hoisted(() => ({
 const INFO = 'info@kulturspektakel.de';
 const BOOKING = 'booking@kulturspektakel.de';
 
+const {dbInsert} = vi.hoisted(() => ({dbInsert: vi.fn()}));
+vi.mock('../../server/db.server', () => ({
+  db: {
+    insert: () => ({
+      values: (v: unknown) => ({
+        onConflictDoNothing: () => ({returning: async () => dbInsert(v)}),
+      }),
+    }),
+    delete: () => ({where: vi.fn()}),
+  },
+}));
 vi.mock('../../server/slack.server', () => ({slackApiRequest}));
 vi.mock('../../server/enqueueGcpTask.server', () => ({enqueueGcpTask}));
 vi.mock('../../server/mailClassifier.server', async (importOriginal) => ({
@@ -68,7 +79,7 @@ function fakeGmail(threadSize = 1) {
           .mockResolvedValue({data: {id: 'm1', threadId: 't1', raw: 'cmF3'}}),
         modify: vi.fn(),
         list: vi.fn().mockResolvedValue({data: {}}),
-        insert: vi.fn(),
+        insert: vi.fn().mockResolvedValue({data: {id: 'copy1'}}),
         trash: vi.fn(),
       },
       threads: {
@@ -95,6 +106,7 @@ const run = (account = INFO) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  dbInsert.mockImplementation((v) => [v]);
   for (const key of Object.keys(moves)) delete moves[key];
 });
 
@@ -156,6 +168,12 @@ describe('handleGmailClassify', () => {
       id: 'm1',
     });
     expect(slackApiRequest).not.toHaveBeenCalled();
+    // The copy is processed as new mail in the target inbox.
+    expect(enqueueGcpTask).toHaveBeenCalledWith('gmail-classify', {
+      account: BOOKING,
+      messageId: 'copy1',
+      skipMove: true,
+    });
 
     vi.clearAllMocks();
     const reply = fakeGmail(2);

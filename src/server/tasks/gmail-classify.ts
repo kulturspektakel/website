@@ -1,6 +1,9 @@
 import {Readable} from 'node:stream';
 import {addDays} from 'date-fns';
+import {eq} from 'drizzle-orm';
 import type {gmail_v1} from '@googleapis/gmail';
+import {db} from '../../server/db.server';
+import {gmailReminders} from '../../server/db/schema';
 import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
@@ -21,7 +24,12 @@ import {
   type KultbotLabel,
 } from '../../server/mailClassifier.server';
 
-export type GmailClassifyPayload = {account: string; messageId: string};
+export type GmailClassifyPayload = {
+  account: string;
+  messageId: string;
+  /** Set for mails that were moved here — they never move again. */
+  skipMove?: boolean;
+};
 
 /**
  * Cloud Task, enqueued by `gmail-notification` for every new inbound mail.
@@ -43,7 +51,7 @@ export type GmailClassifyPayload = {account: string; messageId: string};
  * target already has the mail.
  */
 export async function handleGmailClassify(request: Request): Promise<Response> {
-  const {account, messageId} =
+  const {account, messageId, skipMove} =
     await readJsonPayload<GmailClassifyPayload>(request);
   const config = GMAIL_REMINDERS[account];
   if (!config) {
@@ -51,7 +59,7 @@ export async function handleGmailClassify(request: Request): Promise<Response> {
   }
 
   const labelMap = GMAIL_LABELS[account] ?? {};
-  const moves = account === GMAIL_MOVE_SOURCE ? GMAIL_MOVES : {};
+  const moves = account === GMAIL_MOVE_SOURCE && !skipMove ? GMAIL_MOVES : {};
   const gmail = await gmailClient(account, GMAIL_MODIFY_SCOPE);
   const message = await gmail.users.messages
     .get({userId: 'me', id: messageId, format: 'full'})
@@ -180,14 +188,17 @@ async function isNewThread(
 /**
  * Move a mail to another of our inboxes: insert the raw message there (INBOX +
  * UNREAD), then trash it here. If the target already has it (a retry after the
- * insert), only the trash step runs.
+ * insert), the insert is skipped.
  *
- * Gmail dates the copy by its `Date` header, i.e. as old as the original. A
- * move normally happens within seconds; one more than 5 minutes after arrival
- * (retries, manual re-runs) is skipped by the target's `gmail-notification`,
- * so it lands unread in the inbox but without Slack/labels/reminder.
+ * The copy is then handled like a newly arrived mail in the target inbox
+ * (labels, Slack, reminders) by enqueueing `gmail-classify` for it directly.
+ * We can't rely on the target's `gmail-notification`: Gmail dates the copy by
+ * its `Date` header, so anything moved more than 5 minutes after arrival
+ * (manual moves from Slack, retries) would be ignored there as old mail. When
+ * the mail is fresh, the watch may pick it up too — the `GmailReminders` row
+ * decides which path wins.
  */
-async function moveMessage(
+export async function moveMessage(
   source: gmail_v1.Gmail,
   message: gmail_v1.Schema$Message,
   raw: string,
@@ -195,18 +206,18 @@ async function moveMessage(
 ) {
   const target = await gmailClient(targetAccount, GMAIL_MODIFY_SCOPE);
   const rfcId = getHeaderField(message, 'message-id');
-  const alreadyThere = rfcId
+  let targetId = rfcId
     ? (
         await target.users.messages.list({
           userId: 'me',
           q: `rfc822msgid:${rfcId}`,
           maxResults: 1,
         })
-      ).data.messages?.length
-    : 0;
+      ).data.messages?.at(0)?.id
+    : null;
 
-  if (!alreadyThere) {
-    await target.users.messages.insert({
+  if (!targetId) {
+    const {data} = await target.users.messages.insert({
       userId: 'me',
       requestBody: {labelIds: ['INBOX', 'UNREAD']},
       media: {
@@ -215,6 +226,30 @@ async function moveMessage(
         body: Readable.from(Buffer.from(raw, 'base64url')),
       },
     });
+    targetId = data.id;
+  }
+
+  if (targetId) {
+    const claimed = await db
+      .insert(gmailReminders)
+      .values({messageId: targetId, account: targetAccount})
+      .onConflictDoNothing()
+      .returning();
+    if (claimed.length > 0) {
+      try {
+        await enqueueGcpTask('gmail-classify', {
+          account: targetAccount,
+          messageId: targetId,
+          skipMove: true,
+        } satisfies GmailClassifyPayload);
+      } catch (e) {
+        // Release the claim so a retry can enqueue again.
+        await db
+          .delete(gmailReminders)
+          .where(eq(gmailReminders.messageId, targetId));
+        throw e;
+      }
+    }
   }
   await source.users.messages.trash({userId: 'me', id: message.id!});
 }

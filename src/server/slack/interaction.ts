@@ -6,10 +6,12 @@ import {postResponseUrl} from '../slack.server';
 import {
   archiveGmailMessage,
   gmailClient,
+  GMAIL_MODIFY_SCOPE,
   GMAIL_REMINDERS,
   showGmailModal,
   slackAttachment,
 } from '../gmail.server';
+import {moveMessage} from '../tasks/gmail-classify';
 import {generateTwoFactorCodeResponse} from './twofactor';
 import {
   assignCrewCard,
@@ -57,9 +59,17 @@ type SlackUserSelectAction = {
   selected_user: string;
 };
 
+type SlackStaticSelectAction = {
+  type: 'static_select';
+  action_id: 'move-gmail';
+  selected_option: {value: string};
+};
+
 type SlackBlockActionPayload = SlackInteractionPayload & {
   type: 'block_actions';
-  actions: Array<SlackButtonAction | SlackUserSelectAction>;
+  actions: Array<
+    SlackButtonAction | SlackUserSelectAction | SlackStaticSelectAction
+  >;
   response_url: string;
   // Present when the action fired from a channel message …
   container?: {type: string; message_ts?: string; channel_id?: string};
@@ -246,6 +256,42 @@ export async function handleSlackInteraction(
             replace_original: 'true',
             text: '',
             attachments,
+          });
+          return ok();
+        }
+        case 'move-gmail': {
+          const {account, messageId, to} = JSON.parse(
+            action.selected_option.value,
+          ) as {account: string; messageId: string; to: string};
+          // Both become delegation subjects — gate them to our known inboxes
+          // (the interaction endpoint is unsigned).
+          if (
+            !(account in GMAIL_REMINDERS) ||
+            !(to in GMAIL_REMINDERS) ||
+            account === to
+          ) {
+            throw new ApiError(400, 'Unknown account');
+          }
+          const gmail = await gmailClient(account, GMAIL_MODIFY_SCOPE);
+          const [{data: message}, {data: raw}] = await Promise.all([
+            gmail.users.messages.get({userId: 'me', id: messageId}),
+            gmail.users.messages.get({
+              userId: 'me',
+              id: messageId,
+              format: 'raw',
+            }),
+          ]);
+          // Move first, so the Slack note only appears once it really happened.
+          await moveMessage(gmail, message, raw.raw!, to);
+
+          await postResponseUrl(payload.response_url, {
+            replace_original: 'true',
+            text: '',
+            attachments: [
+              slackAttachment(message, account, {
+                movedTo: {account: to, by: payload.user.id},
+              }),
+            ],
           });
           return ok();
         }

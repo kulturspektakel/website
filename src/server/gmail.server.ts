@@ -352,13 +352,22 @@ export function parseInternalDate(message: gmail_v1.Schema$Message): Date {
  * (rather than legacy attachment `actions`) so the "Archivieren" button arrives
  * as a `block_actions` interaction — see `slack/interaction.ts`.
  *
- * Once the mail has been archived, pass `archivedBy` (a Slack user id) to swap
- * the buttons for a "Archiviert von …" note when re-rendering the message.
+ * Once the mail has been archived or moved, pass `archivedBy` / `movedTo`
+ * (with Slack user ids) to swap the actions for an "Archiviert von …" /
+ * "Verschoben nach … von …" note when re-rendering the message.
  */
 export function slackAttachment(
   message: gmail_v1.Schema$Message,
   account: string,
-  {color, archivedBy}: {color?: string; archivedBy?: string} = {},
+  {
+    color,
+    archivedBy,
+    movedTo,
+  }: {
+    color?: string;
+    archivedBy?: string;
+    movedTo?: {account: string; by: string};
+  } = {},
 ) {
   const url = `https://mail.google.com/mail/u/${account}/#inbox/${message.threadId}`;
   // The header/snippet values are attacker-controlled (they come straight from
@@ -369,13 +378,13 @@ export function slackAttachment(
   const subject = escapeSlack(getHeaderField(message, 'subject'));
   const snippet = escapeSlack(message.snippet ?? null);
 
-  const footerBlock = archivedBy
-    ? {
-        type: 'context',
-        elements: [
-          {type: 'mrkdwn', text: `🗄️ Archiviert von <@${archivedBy}>`},
-        ],
-      }
+  const doneNote = movedTo
+    ? `📤 Verschoben nach ${movedTo.account} von <@${movedTo.by}>`
+    : archivedBy && `🗄️ Archiviert von <@${archivedBy}>`;
+  const moveTargets = GMAIL_ACCOUNTS.filter((a) => a !== account);
+
+  const footerBlock = doneNote
+    ? {type: 'context', elements: [{type: 'mrkdwn', text: doneNote}]}
     : {
         type: 'actions',
         elements: [
@@ -396,6 +405,16 @@ export function slackAttachment(
             text: {type: 'plain_text', text: 'Archivieren'},
             action_id: 'archive-gmail',
             value: JSON.stringify({account, messageId: message.id}),
+          },
+          {
+            type: 'static_select',
+            action_id: 'move-gmail',
+            placeholder: {type: 'plain_text', text: 'Verschieben nach …'},
+            // Option values cap at 150 chars — the JSON stays well below.
+            options: moveTargets.map((to) => ({
+              text: {type: 'plain_text', text: to},
+              value: JSON.stringify({account, messageId: message.id, to}),
+            })),
           },
         ],
       };
