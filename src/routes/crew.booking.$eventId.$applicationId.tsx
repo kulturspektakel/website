@@ -1433,12 +1433,25 @@ const DEMO_EMBEDS: Partial<
   [DemoEmbedType.SoundcloudUrl]: {
     provider: 'SoundCloud',
     height: '166px',
-    src: (id) =>
-      `https://w.soundcloud.com/player/?url=${encodeURIComponent(
-        id,
-      )}&auto_play=false`,
+    src: soundcloudEmbedUrl,
   },
 };
+
+// `demoEmbed` is the link's path (`/band/sets/album`), or for older rows the
+// whole URL. A private link ends in its secret token (`/band/sets/album/s-AbC1`),
+// which the widget rejects as part of the URL ("You have not provided a valid
+// SoundCloud URL"): it has to be passed as `secret_token` instead.
+function soundcloudEmbedUrl(demoEmbed: string) {
+  const url = new URL(demoEmbed, 'https://soundcloud.com');
+  const params = new URLSearchParams({auto_play: 'false'});
+  const secret = url.pathname.match(/\/(s-[A-Za-z0-9]+)\/?$/);
+  if (secret) {
+    url.pathname = url.pathname.slice(0, secret.index);
+    params.set('secret_token', secret[1]);
+  }
+  params.set('url', `${url.origin}${url.pathname}`);
+  return `https://w.soundcloud.com/player/?${params}`;
+}
 
 // Which player the Demo/Spotify toggle shows, remembered per browser: it's how
 // you like to listen, not a fact about the band. Remembered rather than state,
