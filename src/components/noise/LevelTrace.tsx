@@ -1,10 +1,14 @@
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useMemo,
   useRef,
   useState,
+  type Dispatch,
   type PointerEvent,
+  type Ref,
+  type SetStateAction,
 } from 'react';
 import {Box, HStack, Text} from '@chakra-ui/react';
 import uPlot from 'uplot';
@@ -1060,24 +1064,13 @@ export function LevelTrace({
   // tear the plot down for a card that had merely re-rendered. The windows are in the
   // key as well as the names — retiming an assignment changes what is plotted without
   // changing who is plotted.
-  //
-  // Memoized because this component re-renders on every frame of a hover — `tip` is
-  // state — and `lines` is untouched by that, so without it a walk of every window of
-  // every monitor would run sixty times a second to produce the same string.
   const linesRef = useLatest(lines);
-  const linesKey = useMemo(
-    () =>
-      lines
-        .map(
-          (l) => `${l.deviceId}:${l.windows.map((w) => `${w.start}-${w.end}`)}`,
-        )
-        .join(' '),
-    [lines],
-  );
-  // The pick the same way, and for the same reason: this component re-renders on every
-  // frame of a hover, and everything below derived from the set — the colours, the buffer
-  // columns, the effect that builds the plot — would otherwise be recomputed or torn down
-  // for a set that had not changed.
+  const linesKey = lines
+    .map((l) => `${l.deviceId}:${l.windows.map((w) => `${w.start}-${w.end}`)}`)
+    .join(' ');
+  // The pick the same way, and for the same reason: the array is new on every render of
+  // the card above, and what is derived from the set that feeds the plot — the colours,
+  // the projection — would otherwise tear the plot down for a set that had not changed.
   const pickedKey = picked.join(' ');
   // Everything a limit may be drawn against on this chart: the picked series, and the
   // `Leq,T` of their weightings — a limit appears when what it bounds is being read
@@ -1089,15 +1082,10 @@ export function LevelTrace({
   // for a place permitted only as `LAeq,T` would read as one with no limit at all. Only
   // the rule — the breach wash and the tooltip judge samples against the picked series
   // alone, so a `Leq,T` limit never turns a single second red.
-  const drawnKeysRef = useLatest(
-    useMemo(
-      (): readonly LimitSeries[] => [
-        ...picked,
-        ...pickedWeightings(picked).map(rangeKeyOf),
-      ],
-      [pickedKey],
-    ),
-  );
+  const drawnKeysRef = useLatest<readonly LimitSeries[]>([
+    ...picked,
+    ...pickedWeightings(picked).map(rangeKeyOf),
+  ]);
   // How many monitors the plot has a line for, per series. At least one, so a location with
   // no monitor yet still has a series to be empty in rather than an axis pair uPlot would
   // reject.
@@ -1112,9 +1100,7 @@ export function LevelTrace({
   // columns are plotted. The live projection reruns every second anyway, and a new
   // `series` lands with it when not live. (Ticking a box does rebuild the plot — see the
   // strokes below — but this still has to be right on the frame it is rebuilt on.)
-  const colsRef = useLatest(
-    useMemo(() => picked.map(bufferColumn), [pickedKey]),
-  );
+  const colsRef = useLatest(picked.map(bufferColumn));
   // Each line's colour from the shared table, so the row and the device page draw the same
   // line in the same shade. uPlot bakes a series' stroke in at construction, so unlike the
   // columns these do rebuild the plot; they change only when someone ticks a box, and at
@@ -1156,27 +1142,14 @@ export function LevelTrace({
   // line is one line.
   const currentRef = useRef<number | null>(null);
 
-  // The hovered instant and what every monitor read at it, anchored in container pixels.
-  // The only readout there is: the numbers above a chart are what is arriving now, and
-  // this is what a particular moment of the trace was.
-  //
-  // The readings are here rather than only in the card's header because the header prints
-  // one number per series for the whole location (the loudest monitor's), while this chart
-  // may be drawing a line per monitor per series: what the tooltip answers is which line is
-  // which, which is also what the chart has no legend for.
   // Whether the pointer is over the plot — what the in/out keys are bound to (see below),
   // and not the tooltip, which a chart may not have. Set only when it changes, so a hover
   // renders nothing for it.
   const [hovering, setHovering] = useState(false);
-  const [tip, setTip] = useState<{
-    left: number;
-    top: number;
-    // How far along the card that pixel sits, which is what keeps the readout inside it
-    // (see ChartTooltip). Straight off cursorAnchor with the two coordinates.
-    fraction: number;
-    label: string;
-    readings: TipReading[];
-  } | null>(null);
+  // The tooltip's setter (see TraceTooltip). The tooltip's state is its own, so a frame of
+  // a hover re-renders the tooltip and not the chart.
+  const setTipRef = useRef<Dispatch<SetStateAction<Tip | null>> | null>(null);
+  const setTip = (tip: Tip | null) => setTipRef.current?.(tip);
 
   // The range a sweep has named and not yet done anything with: the crop it would make,
   // in epoch ms, and the pixel the pointer came up on for the menu to open at. Null
@@ -1189,8 +1162,8 @@ export function LevelTrace({
     top: number;
   } | null>(null);
 
-  // The instant the pointer is on, for the keys below to read. A ref and not part of
-  // `tip`: it is rewritten on every frame of a hover, and nothing renders from it.
+  // The instant the pointer is on, for the keys below to read. A ref and not state: it is
+  // rewritten on every frame of a hover, and nothing renders from it.
   const hoverAtRef = useRef<number | null>(null);
   const onCropRef = useLatest(onCrop);
   // Read by the cursor hook, which is a closure the plot keeps for its lifetime and which
@@ -1203,20 +1176,11 @@ export function LevelTrace({
   // rather than here.
   const formatRef = useLatest(instantLabel(live));
 
-  // The stretch the pointer is in, and where its pill stands: along the plot's bottom edge,
-  // centred on the stretch's visible part, so the pill stays put while the pointer moves
-  // through it rather than following it — and overhangs a stretch narrower than itself
-  // rather than moving off it. Null whenever there is no pill.
-  //
-  // Two kinds: an ignored range (`tag` — "Ignored", with the way to take it back on its end),
-  // and a red one (`text` — the limit broken at the pointer, see overLimitText). Ignored wins
-  // where both are, since that is the one with something to do — and a set-aside stretch
-  // counts as over no limit anyway.
-  const [pill, setPill] = useState<
-    | {tag: ChartTag; left: number; top: number}
-    | {text: string; left: number; top: number}
-    | null
-  >(null);
+  // The pill's setter and its node (see TracePill), held here for the hover below to drive.
+  // Its state is its own, like the tooltip's, so moving the pill re-renders only the pill.
+  const setPillRef = useRef<Dispatch<SetStateAction<Pill | null>> | null>(null);
+  const setPill = (next: SetStateAction<Pill | null>) =>
+    setPillRef.current?.(next);
   const pillRef = useRef<HTMLDivElement | null>(null);
 
   // Off the wrapper's own pointer events rather than uPlot's cursor hook: the pill is a
@@ -1433,6 +1397,7 @@ export function LevelTrace({
   // a lie rather than a line — a few seconds of a 1 Hz stream, and a minute and a half
   // of a per-minute one, where a single missing minute is already a 120 s step. Also
   // how long one counts as still standing at its last reading, for the envelope.
+  // Derived from `live` alone, so it is in no dependency list beside it.
   const gapThresholdX = live ? GAP_THRESHOLD_S : STORED_GAP_THRESHOLD_S;
 
   const project = useCallback((): uPlot.AlignedData => {
@@ -1489,7 +1454,6 @@ export function LevelTrace({
     envelope,
     tracesRef,
     colsRef,
-    gapThresholdX,
   ]);
 
   // Epoch seconds, uPlot's x unit. Live is a window on the clock rather than on
@@ -1736,7 +1700,7 @@ export function LevelTrace({
                 readings: readingsAt(
                   u,
                   linesRef.current,
-                  picked,
+                  pickedRef.current,
                   envelope,
                   gapThresholdX,
                   limitsRef.current ?? [],
@@ -1944,18 +1908,16 @@ export function LevelTrace({
     // size, and it keeps the two from sharing one stale threshold. Ticking three boxes in
     // the open menu pays for it three times, which is human-paced and not worth batching.
     //
-    // `live` is listed rather than left to the several dependencies derived from it: the
-    // cursor hook reads it directly to decide whether the line is the page's or its own,
-    // and a closure holding the wrong one would draw a line nothing moves.
+    // `live` is listed directly — the cursor hook reads it to decide whether the line is the
+    // page's or its own, and a closure holding the wrong one would draw a line nothing
+    // moves — which also covers `cropped` and the gap threshold, both derived from it.
   }, [
     project,
     xRange,
     live,
-    gapThresholdX,
     lineCount,
     envelope,
     strokes,
-    cropped,
     boundsRef,
     rangeRef,
     pendingRef,
@@ -2282,67 +2244,149 @@ export function LevelTrace({
           onClose={clearSelection}
         />
       )}
-      {pill && (
-        <ChartPill
-          ref={pillRef}
-          left={pill.left}
-          top={pill.top}
-          {...('tag' in pill
-            ? {
-                action: {
-                  label: 'Un-ignore range',
-                  onClick: () => {
-                    onUntag?.(pill.tag);
-                    setPill(null);
-                  },
-                },
-              }
-            : {
-                tone: 'limit' as const,
-                onClick:
-                  onOpenLimits &&
-                  (() => {
-                    setPill(null);
-                    onOpenLimits();
-                  }),
-              })}
-        >
-          {'tag' in pill ? 'Ignored' : pill.text}
-        </ChartPill>
-      )}
-      {tip && (
-        <ChartTooltip left={tip.left} top={tip.top} fraction={tip.fraction}>
-          <Text fontSize="xs" lineHeight="1.2" fontWeight="semibold">
-            {tip.label}
-          </Text>
-          {/* A row per series with something to say at that instant, named in full —
-              `LCeq,5m`, not `5m`, because that is the only thing here that distinguishes a
-              series from its twin in the other weighting: the two share a colour. Grouped
-              under each monitor's name where the place has had several (see
-              ChartTooltipReadings); the readings already arrive monitor by monitor. */}
-          <ChartTooltipReadings
-            headed={lines.length > 1}
-            groups={[
-              ...lines.flatMap(({deviceId}) => {
-                const rows = tip.readings
-                  .filter((r) => r.deviceId === deviceId)
-                  .map(({series, db, ignored, limit}) => ({
-                    key: series,
-                    label: seriesLabel(series, live),
-                    value: formatDb(db, 'dB'),
-                    limit,
-                    color: tokens[picked.indexOf(series)],
-                    struck: ignored,
-                    over: exceedsLimit(db, limit),
-                  }));
-                return rows.length === 0
-                  ? []
-                  : [{key: deviceId, heading: deviceId, rows}];
-              }),
-            ]}
-          />
-        </ChartTooltip>
-      )}
+      <TracePill
+        ref={setPillRef}
+        nodeRef={pillRef}
+        onUntag={onUntag}
+        onOpenLimits={onOpenLimits}
+      />
+      <TraceTooltip
+        ref={setTipRef}
+        lines={lines}
+        live={live}
+        picked={picked}
+        tokens={tokens}
+      />
     </Box>
+  );
+}
+
+// The hovered instant and what every monitor read at it, anchored in container pixels.
+// The only readout there is: the numbers above a chart are what is arriving now, and
+// this is what a particular moment of the trace was.
+//
+// The readings are here rather than only in the card's header because the header prints
+// one number per series for the whole location (the loudest monitor's), while this chart
+// may be drawing a line per monitor per series: what the tooltip answers is which line is
+// which, which is also what the chart has no legend for.
+type Tip = {
+  left: number;
+  top: number;
+  // How far along the card that pixel sits, which is what keeps the readout inside it
+  // (see ChartTooltip). Straight off cursorAnchor with the two coordinates.
+  fraction: number;
+  label: string;
+  readings: TipReading[];
+};
+
+// Its own component with its own state, handing its setter up through `ref` for the
+// plot's cursor hook to call: the tip changes on every frame of a hover, and only this
+// subtree has anything to render for it.
+function TraceTooltip({
+  ref,
+  lines,
+  live,
+  picked,
+  tokens,
+}: {
+  ref: Ref<Dispatch<SetStateAction<Tip | null>>>;
+  lines: readonly DeviceWindows[];
+  live: boolean;
+  picked: readonly SeriesKey[];
+  tokens: readonly string[];
+}) {
+  const [tip, setTip] = useState<Tip | null>(null);
+  useImperativeHandle(ref, () => setTip, []);
+  if (!tip) return null;
+  return (
+    <ChartTooltip left={tip.left} top={tip.top} fraction={tip.fraction}>
+      <Text fontSize="xs" lineHeight="1.2" fontWeight="semibold">
+        {tip.label}
+      </Text>
+      {/* A row per series with something to say at that instant, named in full —
+          `LCeq,5m`, not `5m`, because that is the only thing here that distinguishes a
+          series from its twin in the other weighting: the two share a colour. Grouped
+          under each monitor's name where the place has had several (see
+          ChartTooltipReadings); the readings already arrive monitor by monitor. */}
+      <ChartTooltipReadings
+        headed={lines.length > 1}
+        groups={[
+          ...lines.flatMap(({deviceId}) => {
+            const rows = tip.readings
+              .filter((r) => r.deviceId === deviceId)
+              .map(({series, db, ignored, limit}) => ({
+                key: series,
+                label: seriesLabel(series, live),
+                value: formatDb(db, 'dB'),
+                limit,
+                color: tokens[picked.indexOf(series)],
+                struck: ignored,
+                over: exceedsLimit(db, limit),
+              }));
+            return rows.length === 0
+              ? []
+              : [{key: deviceId, heading: deviceId, rows}];
+          }),
+        ]}
+      />
+    </ChartTooltip>
+  );
+}
+
+// The stretch the pointer is in, and where its pill stands: along the plot's bottom edge,
+// centred on the stretch's visible part, so the pill stays put while the pointer moves
+// through it rather than following it — and overhangs a stretch narrower than itself
+// rather than moving off it.
+//
+// Two kinds: an ignored range (`tag` — "Ignored", with the way to take it back on its end),
+// and a red one (`text` — the limit broken at the pointer, see overLimitText). Ignored wins
+// where both are, since that is the one with something to do — and a set-aside stretch
+// counts as over no limit anyway.
+type Pill =
+  | {tag: ChartTag; left: number; top: number}
+  | {text: string; left: number; top: number};
+
+// Owns its state for the same reason as TraceTooltip, driven by the chart's hoverPill.
+function TracePill({
+  ref,
+  nodeRef,
+  onUntag,
+  onOpenLimits,
+}: {
+  ref: Ref<Dispatch<SetStateAction<Pill | null>>>;
+  nodeRef: Ref<HTMLDivElement>;
+  onUntag?: (tag: ChartTag) => void;
+  onOpenLimits?: () => void;
+}) {
+  const [pill, setPill] = useState<Pill | null>(null);
+  useImperativeHandle(ref, () => setPill, []);
+  if (!pill) return null;
+  return (
+    <ChartPill
+      ref={nodeRef}
+      left={pill.left}
+      top={pill.top}
+      {...('tag' in pill
+        ? {
+            action: {
+              label: 'Un-ignore range',
+              onClick: () => {
+                onUntag?.(pill.tag);
+                setPill(null);
+              },
+            },
+          }
+        : {
+            tone: 'limit' as const,
+            onClick:
+              onOpenLimits &&
+              (() => {
+                setPill(null);
+                onOpenLimits();
+              }),
+          })}
+    >
+      {'tag' in pill ? 'Ignored' : pill.text}
+    </ChartPill>
   );
 }

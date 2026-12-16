@@ -11,7 +11,8 @@ type EnqueueOptions = {
    *
    * Cloud Tasks deduplicates by name: after a task is deleted or completed,
    * the same key is rejected with `ALREADY_EXISTS` for up to ~1 hour
-   * (deleted) / ~9 days (executed). For debounce-style "schedule every N
+   * (deleted) / ~9 days (executed); `enqueueGcpTask` treats that as success,
+   * so a retried task can safely re-enqueue its follow-ups with stable keys. For debounce-style "schedule every N
    * seconds, cancel previous", embed a fresh timestamp/counter in the key
    * (e.g. `${userId}-${Date.now()}`) so each scheduling cycle uses a new name
    * — track that name in your own storage to cancel it next time.
@@ -151,28 +152,37 @@ export async function enqueueGcpTask(
 
   const ctx = await gcpContext();
   const queuePath = queuePathForTask(ctx, task);
-  await ctx.client.createTask({
-    parent: queuePath,
-    task: {
-      name: options?.key ? `${queuePath}/tasks/${options.key}` : undefined,
-      // Defer execution until `scheduleAt` if given (up to 30 days out, per
-      // Cloud Tasks). Without it the task runs as soon as the queue can
-      // dispatch it.
-      scheduleTime: options?.scheduleAt
-        ? {seconds: Math.floor(options.scheduleAt.getTime() / 1000)}
-        : undefined,
-      httpRequest: {
-        url: `${ctx.siteUrl}/api/tasks/${task}`,
-        httpMethod: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: Buffer.from(JSON.stringify(payload)).toString('base64'),
-        oidcToken: {
-          serviceAccountEmail: ctx.serviceAccountEmail,
-          audience: task,
+  try {
+    await ctx.client.createTask({
+      parent: queuePath,
+      task: {
+        name: options?.key ? `${queuePath}/tasks/${options.key}` : undefined,
+        // Defer execution until `scheduleAt` if given (up to 30 days out, per
+        // Cloud Tasks). Without it the task runs as soon as the queue can
+        // dispatch it.
+        scheduleTime: options?.scheduleAt
+          ? {seconds: Math.floor(options.scheduleAt.getTime() / 1000)}
+          : undefined,
+        httpRequest: {
+          url: `${ctx.siteUrl}/api/tasks/${task}`,
+          httpMethod: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: Buffer.from(JSON.stringify(payload)).toString('base64'),
+          oidcToken: {
+            serviceAccountEmail: ctx.serviceAccountEmail,
+            audience: task,
+          },
         },
       },
-    },
-  });
+    });
+  } catch (e) {
+    // gRPC ALREADY_EXISTS (code 6): a task with this key was already created,
+    // e.g. by an earlier attempt of a retried task. That's what the key is for.
+    if (options?.key && (e as {code?: number}).code === 6) {
+      return;
+    }
+    throw e;
+  }
 }
 
 /**

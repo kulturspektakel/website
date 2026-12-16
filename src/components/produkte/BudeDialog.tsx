@@ -1,7 +1,7 @@
 import {Box, Button, HStack, Input, Stack} from '@chakra-ui/react';
 import {useMutation} from '@tanstack/react-query';
 import {Field as FormikField, Form, Formik, useField} from 'formik';
-import {toFormikValidate} from 'zod-formik-adapter';
+import {toFormikValidate} from '../../utils/formikZod';
 import {z} from 'zod';
 import {DEVICE_LIMITS, deviceName} from '../../utils/deviceLimits';
 import {createProductList, updateProductList} from '../../routes/crew.produkte';

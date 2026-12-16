@@ -33,7 +33,7 @@ import {
   check,
   real,
 } from 'drizzle-orm/pg-core';
-import {sql} from 'drizzle-orm';
+import {sql, type SQL} from 'drizzle-orm';
 import * as enums from '../../utils/enums';
 
 // Case-insensitive text (the `citext` extension), read and written as string.
@@ -255,8 +255,19 @@ export const bandApplication = pgTable(
     imageUrl: text(),
     stageColumn: integer(),
     stageRow: integer(),
+    // `normalize_band_name` (migrations 0014, 0015): what a band is matched by
+    // across events, since it has no stable id. Accents, apostrophes,
+    // punctuation, spaces and the connecting words and/und/n are dropped.
+    // Maintained by Postgres, so rows edited in Directus stay correct.
+    normalizedName: text().generatedAlwaysAs(
+      (): SQL => sql`normalize_band_name(${bandApplication.bandname})`,
+    ),
   },
   (table) => [
+    index('BandApplication_normalizedName_idx').using(
+      'btree',
+      table.normalizedName,
+    ),
     foreignKey({
       columns: [table.contactedByViewerId],
       foreignColumns: [viewer.id],
@@ -373,8 +384,16 @@ export const bandPlaying = pgTable(
     photo: uuid(),
     id: uuid().defaultRandom().primaryKey().notNull(),
     spotifyPreviewUrl: text(),
+    // See `BandApplication.normalizedName`.
+    normalizedName: text().generatedAlwaysAs(
+      (): SQL => sql`normalize_band_name(${bandPlaying.name})`,
+    ),
   },
   (table) => [
+    index('BandPlaying_normalizedName_idx').using(
+      'btree',
+      table.normalizedName,
+    ),
     uniqueIndex('BandPlaying_areaId_startTime_key').using(
       'btree',
       table.areaId,

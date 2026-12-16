@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto';
 import {createMiddleware} from '@tanstack/react-start';
+import {isNull, lt, or, sql} from 'drizzle-orm';
 import {db} from './db.server';
 import {device} from './db/schema';
 import type {DeviceType} from '../utils/enums';
@@ -102,7 +103,22 @@ async function touchDevice(
     .insert(device)
     .values({id: deviceId, lastSeen, softwareVersion, type})
     // An unknown software version (`undefined`) leaves the stored one alone.
-    .onConflictDoUpdate({target: device.id, set: {lastSeen, softwareVersion}});
+    .onConflictDoUpdate({
+      target: device.id,
+      set: {lastSeen, softwareVersion},
+      // Skip the write while `lastSeen` is under 3 s old (unless the version
+      // changed): noise monitors upload more often than that. Must stay below
+      // the noise UI's 5 s online window (`ACTIVE_WINDOW_MS`), which reads
+      // this column on page load. Still awaited before the handler, which may
+      // need the row on first contact.
+      setWhere: or(
+        isNull(device.lastSeen),
+        lt(device.lastSeen, new Date(lastSeen.getTime() - 3_000)),
+        softwareVersion
+          ? sql`${device.softwareVersion} is distinct from ${softwareVersion}`
+          : undefined,
+      ),
+    });
 }
 
 /**

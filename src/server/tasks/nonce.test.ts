@@ -46,6 +46,8 @@ describe('handleCreateNonceRequest', () => {
     expect(slackApiRequest).toHaveBeenNthCalledWith(
       1,
       `users.lookupByEmail?email=${encodeURIComponent(email)}`,
+      undefined,
+      {allowError: true},
     );
     expect(upsertViewer).toHaveBeenCalledWith(slackUser);
     expect(updates).toHaveBeenCalledWith(
@@ -79,17 +81,6 @@ describe('handleCreateNonceRequest', () => {
     expect(upsertViewer).not.toHaveBeenCalled();
     expect(updates).not.toHaveBeenCalled();
     expect(slackApiRequest).toHaveBeenCalledTimes(1); // no DM sent
-  });
-
-  test('throws ApiError(502) when chat.postMessage fails', async () => {
-    slackApiRequest
-      .mockResolvedValueOnce({ok: true, user: {id: slackId}})
-      .mockResolvedValueOnce({ok: false, error: 'channel_not_found'});
-    upsertViewer.mockResolvedValueOnce({id: slackId});
-
-    await expect(
-      handleCreateNonceRequest(postJson({id, email})),
-    ).rejects.toThrow(ApiError);
   });
 });
 

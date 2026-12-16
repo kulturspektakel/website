@@ -46,50 +46,51 @@ function productFilter(
 const loader = createServerFn()
   .validator((data: {filter?: DietFilter}) => data)
   .handler(async ({data}) => {
-    const additives = await db
-      .select({
-        id: productAdditives.id,
-        displayName: productAdditives.displayName,
-      })
-      .from(productAdditives)
-      .orderBy(asc(productAdditives.id));
-
-    const rows = await db.query.productList.findMany({
-      where: (l) =>
-        and(
-          eq(l.active, true),
-          // Hide lists that have no matching product under the active filter.
-          data.filter
-            ? exists(
-                db
-                  .select({id: product.id})
-                  .from(product)
-                  .where(
-                    and(
-                      eq(product.productListId, l.id),
-                      productFilter(data.filter, product),
+    const [additives, rows] = await Promise.all([
+      db
+        .select({
+          id: productAdditives.id,
+          displayName: productAdditives.displayName,
+        })
+        .from(productAdditives)
+        .orderBy(asc(productAdditives.id)),
+      db.query.productList.findMany({
+        where: (l) =>
+          and(
+            eq(l.active, true),
+            // Hide lists that have no matching product under the active filter.
+            data.filter
+              ? exists(
+                  db
+                    .select({id: product.id})
+                    .from(product)
+                    .where(
+                      and(
+                        eq(product.productListId, l.id),
+                        productFilter(data.filter, product),
+                      ),
                     ),
-                  ),
-              )
-            : undefined,
-        ),
-      orderBy: asc(productList.name),
-      columns: {id: true, name: true, emoji: true, description: true},
-      with: {
-        products: {
-          where: (p) => productFilter(data.filter, p),
-          columns: {id: true, name: true, price: true, requiresDeposit: true},
-          with: {
-            additiveLinks: {
-              columns: {},
-              with: {
-                productAdditive: {columns: {id: true, displayName: true}},
+                )
+              : undefined,
+          ),
+        orderBy: asc(productList.name),
+        columns: {id: true, name: true, emoji: true, description: true},
+        with: {
+          products: {
+            where: (p) => productFilter(data.filter, p),
+            columns: {id: true, name: true, price: true, requiresDeposit: true},
+            with: {
+              additiveLinks: {
+                columns: {},
+                with: {
+                  productAdditive: {columns: {id: true, displayName: true}},
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+    ]);
     // Each product with its additives rather than the link rows.
     const lists = rows.map(({products, ...list}) => ({
       ...list,

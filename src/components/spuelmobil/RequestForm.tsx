@@ -17,7 +17,7 @@ import {
   useField,
   useFormikContext,
 } from 'formik';
-import {toFormikValidate} from 'zod-formik-adapter';
+import {toFormikValidate} from '../../utils/formikZod';
 import {useMutation} from '@tanstack/react-query';
 import {LuCircleCheck} from 'react-icons/lu';
 import {Alert} from '../chakra-snippets/alert';

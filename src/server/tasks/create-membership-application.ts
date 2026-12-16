@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {printFormat} from 'iban-ts';
 import type {schema} from '../../routes/_main.mitgliedsantrag';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
@@ -68,16 +69,21 @@ export async function handleCreateMembershipApplication(
           .join(', ')
       : undefined;
 
+  // The payload has no id; its hash is stable across retries of this task, so
+  // a retry (e.g. after Slack failed) doesn't send either email twice.
+  const key = createHash('sha256')
+    .update(JSON.stringify(data))
+    .digest('hex')
+    .slice(0, 32);
+
   await Promise.all([
-    slackApiRequest('chat.postMessage', {
-      channel: SlackChannel.zuschuesse,
-      text: `${data.name} ist jetzt Mitglied im ${getLegalName(data.membership)}${supporter}`,
-    }),
-    enqueueGcpTask('send-email', {
-      from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
-      to: sender,
-      subject: `Mitgliedsantrag ${data.name}`,
-      text: `Verein: ${getLegalName(data.membership)}
+    enqueueGcpTask(
+      'send-email',
+      {
+        from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
+        to: sender,
+        subject: `Mitgliedsantrag ${data.name}`,
+        text: `Verein: ${getLegalName(data.membership)}
 Datum des Antrags: ${new Date().toLocaleDateString(locale, {timeZone})}
 Mitgliedsbeitrag: ${membershipFee}
 Name: ${data.name}
@@ -87,19 +93,30 @@ E-Mail: ${data.email}
 IBAN: ${data.iban}
 ${accountHolder ? `Kontoinhaber: ${accountHolder}` : ''}
 `,
-    }),
-    enqueueGcpTask('send-email', {
-      from: sender,
-      to: data.email,
-      template: 'confirmMembership',
-      variables: {
-        iban: ibanMasked,
-        senderEmail,
-        membership: getLegalName(data.membership),
-        membershipFee,
       },
-    }),
+      {key: `${key}-internal`},
+    ),
+    enqueueGcpTask(
+      'send-email',
+      {
+        from: sender,
+        to: data.email,
+        template: 'confirmMembership',
+        variables: {
+          iban: ibanMasked,
+          senderEmail,
+          membership: getLegalName(data.membership),
+          membershipFee,
+        },
+      },
+      {key: `${key}-confirmation`},
+    ),
   ]);
+  // Last: the only step that isn't deduplicated.
+  await slackApiRequest('chat.postMessage', {
+    channel: SlackChannel.zuschuesse,
+    text: `${data.name} ist jetzt Mitglied im ${getLegalName(data.membership)}${supporter}`,
+  });
 
   return new Response(null, {status: 204});
 }

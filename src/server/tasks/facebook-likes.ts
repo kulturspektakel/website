@@ -29,7 +29,10 @@ export async function handleFacebookLikes(request: Request): Promise<Response> {
     `https://graph.facebook.com/v24.0/${fbid}?fields=followers_count&access_token=${process.env.FACEBOOK_ACCESS_TOKEN}`,
   );
 
-  const data:
+  // Read once as text: a body can only be consumed once, and the raw text is
+  // what we want in the error when it isn't JSON.
+  const text = await res.text();
+  let data:
     | {followers_count?: number}
     | {
         error: {
@@ -38,11 +41,11 @@ export async function handleFacebookLikes(request: Request): Promise<Response> {
           code: number;
           error_subcode: number;
         };
-      } = await res.json().catch(() => null);
-
-  if (!data) {
-    const text = await res.text();
-    throw new Error(`Facebook API error: ${text}`);
+      };
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error(`Facebook API error (${res.status}): ${text}`);
   }
 
   if (res.ok && 'followers_count' in data) {

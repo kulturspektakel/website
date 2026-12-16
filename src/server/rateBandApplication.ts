@@ -9,7 +9,7 @@ import {withTxid} from './withTxid.server';
 // crewAuth resolves the Slack-keyed Viewer onto context.viewer; ratings are
 // keyed on that Viewer.id (the BandApplicationRating compound PK is
 // [viewerId, bandApplicationId]).
-export const rateBandApplication = createServerFn()
+export const rateBandApplication = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({

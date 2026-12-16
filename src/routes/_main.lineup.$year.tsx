@@ -12,28 +12,29 @@ import {seo} from '../utils/seo';
 const loader = createServerFn()
   .validator((data: {year: string}) => data)
   .handler(async ({data}) => {
-    const bands = await db
-      .select({
-        name: bandPlaying.name,
-        slug: bandPlaying.slug,
-        photo: bandPlaying.photo,
-        startTime: bandPlaying.startTime,
-        genre: bandPlaying.genre,
-        areaId: bandPlaying.areaId,
-        spotifyPreviewUrl: bandPlaying.spotifyPreviewUrl,
-      })
-      .from(bandPlaying)
-      .where(eq(bandPlaying.eventId, `kult${data.year}`))
-      .orderBy(asc(bandPlaying.startTime));
-
-    const areas = await db
-      .select({
-        id: area.id,
-        displayName: area.displayName,
-        themeColor: area.themeColor,
-        order: area.order,
-      })
-      .from(area);
+    const [bands, areas] = await Promise.all([
+      db
+        .select({
+          name: bandPlaying.name,
+          slug: bandPlaying.slug,
+          photo: bandPlaying.photo,
+          startTime: bandPlaying.startTime,
+          genre: bandPlaying.genre,
+          areaId: bandPlaying.areaId,
+          spotifyPreviewUrl: bandPlaying.spotifyPreviewUrl,
+        })
+        .from(bandPlaying)
+        .where(eq(bandPlaying.eventId, `kult${data.year}`))
+        .orderBy(asc(bandPlaying.startTime)),
+      db
+        .select({
+          id: area.id,
+          displayName: area.displayName,
+          themeColor: area.themeColor,
+          order: area.order,
+        })
+        .from(area),
+    ]);
 
     return {
       bands,

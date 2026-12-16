@@ -1,4 +1,3 @@
-import {ApiError} from '../../server/apiError.server';
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {nonceRequest} from '../../server/db/schema';
@@ -25,6 +24,8 @@ export async function handleCreateNonceRequest(
 
   const slackUser = await slackApiRequest<{user: SlackApiUser}>(
     `users.lookupByEmail?email=${encodeURIComponent(email)}`,
+    undefined,
+    {allowError: true},
   );
   if (!slackUser.ok) {
     console.warn(`[createNonceRequest] no Slack user for ${email}`);
@@ -37,7 +38,7 @@ export async function handleCreateNonceRequest(
     .set({createdForId: viewer.id})
     .where(eq(nonceRequest.id, id));
 
-  const post = await slackApiRequest('chat.postMessage', {
+  await slackApiRequest('chat.postMessage', {
     channel: slackUser.user.id,
     text: 'Nuclino Login-Anfrage bestätigen',
     blocks: [
@@ -69,12 +70,5 @@ export async function handleCreateNonceRequest(
       },
     ],
   });
-  if (!post.ok) {
-    throw new ApiError(
-      502,
-      'Slack chat.postMessage failed',
-      new Error(JSON.stringify(post)),
-    );
-  }
   return new Response(null, {status: 204});
 }

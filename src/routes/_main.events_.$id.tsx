@@ -8,10 +8,7 @@ import {createFileRoute, notFound} from '@tanstack/react-router';
 import {seo} from '../utils/seo';
 import {markdownToTxt} from 'markdown-to-txt';
 import {createServerFn} from '@tanstack/react-start';
-import {findEvent} from '../server/eventQuery.server';
-import {directusImage} from '../server/directusImage.server';
-import {markdownText} from '../server/markdownText.server';
-import {immichAlbumAssets} from '../server/immich.server';
+import {findEvent, withEventMedia} from '../server/eventQuery.server';
 
 const loader = createServerFn()
   .validator((eventId: string) => eventId)
@@ -22,21 +19,13 @@ const loader = createServerFn()
       throw notFound();
     }
 
-    const lineupAnnounced =
-      !data.lineupAnnouncementTime || data.lineupAnnouncementTime <= new Date();
+    const [event] = await withEventMedia([data]);
 
     return {
-      event: {
-        ...data,
-        bandPlayings: lineupAnnounced ? data.bandPlayings : [],
-        description: data.description
-          ? await markdownText(data.description)
-          : null,
-        poster: await directusImage(data.poster),
-        immich: data.immichAlbumShareUrl
-          ? await immichAlbumAssets(data.immichAlbumShareUrl)
-          : null,
-      },
+      event,
+      metaDescription: event.description
+        ? markdownToTxt(event.description.markdown)
+        : undefined,
       apiKey: process.env.GOOGLE_MAPS_API_KEY,
     };
   });
@@ -63,9 +52,7 @@ export const Route = createFileRoute('/_main/events_/$id')({
               to: loaderData?.event.end,
             }).to
           }`,
-          description: loaderData?.event.description
-            ? markdownToTxt(loaderData.event.description.markdown)
-            : undefined,
+          description: loaderData.metaDescription,
           imageId: loaderData?.event.poster?.id,
         })
       : {},

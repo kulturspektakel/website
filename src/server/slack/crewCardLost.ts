@@ -102,7 +102,7 @@ export async function openLostCardModal({
     metadata = JSON.stringify({cardId, responseUrl});
   }
 
-  const response = await slackApiRequest('views.open', {
+  await slackApiRequest('views.open', {
     trigger_id: triggerId,
     view: {
       type: 'modal',
@@ -143,10 +143,6 @@ export async function openLostCardModal({
       ],
     },
   });
-  if (!response.ok) {
-    console.error(response);
-    throw new Error(response.error);
-  }
 }
 
 function scopeOption(scope: 'this' | 'all', self: {cardType: string}) {

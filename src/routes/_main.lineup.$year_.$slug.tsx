@@ -63,7 +63,7 @@ const loader = createServerFn()
       eq(bandPlaying.areaId, band.area.id),
     );
 
-    const [previous, next] = await Promise.all([
+    const [previous, next, photo] = await Promise.all([
       db.query.bandPlaying.findFirst({
         where: and(onSameStage, lt(bandPlaying.startTime, band.startTime)),
         orderBy: desc(bandPlaying.startTime),
@@ -74,11 +74,12 @@ const loader = createServerFn()
         orderBy: asc(bandPlaying.startTime),
         columns: neighborColumns,
       }),
+      directusImage(band.photo),
     ]);
 
     return {
       ...band,
-      photo: await directusImage(band.photo),
+      photo,
       previous:
         previous && isSameDay(previous.startTime, band.startTime)
           ? previous

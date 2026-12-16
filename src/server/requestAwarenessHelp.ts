@@ -8,7 +8,7 @@ import {enqueueGcpTask} from './enqueueGcpTask.server';
  * reads the request out to the on-call phone — so one failing (and retrying)
  * never blocks the other.
  */
-export const requestAwarenessHelp = createServerFn()
+export const requestAwarenessHelp = createServerFn({method: 'POST'})
   .validator(
     z.object({
       name: z.string().trim().min(1),

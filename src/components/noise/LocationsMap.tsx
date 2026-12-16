@@ -3,7 +3,6 @@ import {Box, Button, HStack, Span, Text} from '@chakra-ui/react';
 import {memo, useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {LuPlus, LuX} from 'react-icons/lu';
 import {SegmentedControl} from '../chakra-snippets/segmented-control';
-import {KULT_LOCATION} from '../../utils/kultLocation';
 import {useLatest} from './chartUtils';
 import {exceedsLimit} from './limitLines';
 import {ChartTooltip} from './ChartTooltip';
@@ -20,7 +19,7 @@ import {seriesByKey, type SeriesKey} from './series';
 import {darkMapStyle, mapBackground} from './mapStyle';
 import {NO_LEVEL_LABEL, pinIcon, pinLabel} from './mapPin';
 import {LEVEL_BANDS, levelBand} from './pinScale';
-import {glowOverlay, type Glow} from './mapGlow';
+import {glowOverlay, type Glow, type GlowBlend} from './mapGlow';
 import {pulseOverlay} from './mapPulse';
 
 export type MapLocation = {
@@ -183,7 +182,7 @@ type MapCanvasProps = {
   onSelect?: (locationId: string) => void;
 };
 
-// One pin, as the effects in MapCanvas draw it (see `pins` there).
+// What one pin says and how it is drawn, as LocationPin draws it (see `pins` in MapCanvas).
 type Pin = {
   // What is printed in the pill: a level, the placeholder for none, or the place's name.
   label: string;
@@ -258,11 +257,6 @@ const namePin = ({locationName}: MapLocation): Pin => ({
   named: true,
 });
 
-// Everything the pill is drawn from, in one key: the band and not the level, which is
-// exactly the difference between a redraw per boundary crossed and one per second.
-const pillLook = ({db, stale, over}: Pin) =>
-  `${db == null ? '' : levelBand(db)}${stale ? 's' : ''}${over ? 'o' : ''}`;
-
 function LocationsMap({apiKey, ...canvas}: MapCanvasProps & {apiKey: string}) {
   // Wrapper renders its children only once the Maps JS API has loaded, which is
   // what lets MapCanvas reach for window.google.maps directly. The key is the only
@@ -288,7 +282,10 @@ function MapCanvas({
   onSelect,
 }: MapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // The guard against building a second map (an effect re-run under StrictMode); `map` is
+  // the same instance as state, so the pins and effects below re-run once it exists.
   const mapRef = useRef<google.maps.Map | null>(null);
+  const [map, setMap] = useState<google.maps.Map | null>(null);
   // An OverlayView that draws nothing, kept only for its projection: it is the
   // one way to turn a pin's lat/lng into a pixel inside the container, which is
   // where the tooltip has to be anchored.
@@ -302,44 +299,7 @@ function MapCanvas({
     x: number;
     y: number;
   } | null>(null);
-  const markersRef = useRef<google.maps.Marker[]>([]);
-  // The comments under the pins, one overlay each (see commentOverlay).
-  const commentsRef = useRef<google.maps.OverlayView[]>([]);
   const [mapTypeId, setMapTypeId] = useState<MapTypeId>('roadmap');
-
-  // What each place's comment says, under its pin — rebuilt only when one of them changes,
-  // which on a scrub is when the instant read crosses into or out of a comment. Not while the
-  // map is being edited, when the pins name their places instead.
-  const commentKey = placing
-    ? ''
-    : locations.map((l) => `${l.id}:${l.comment ?? ''}`).join('|');
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const maps = window.google.maps;
-    for (const overlay of commentsRef.current) overlay.setMap(null);
-    commentsRef.current = placing
-      ? []
-      : locations.flatMap((l) =>
-          l.comment
-            ? [
-                commentOverlay(
-                  maps,
-                  new maps.LatLng({lat: l.latitude, lng: l.longitude}),
-                  l.comment,
-                ),
-              ]
-            : [],
-        );
-    for (const overlay of commentsRef.current) overlay.setMap(map);
-    // `locations` is read through `commentKey`, which says everything about it this uses.
-  }, [commentKey]);
-  useEffect(
-    () => () => {
-      for (const overlay of commentsRef.current) overlay.setMap(null);
-    },
-    [],
-  );
 
   // The map itself is created once. Rebuilding it on every project refetch would
   // reset the viewport and flash.
@@ -376,27 +336,31 @@ function MapCanvas({
     projection.setMap(mapRef.current);
     projectionRef.current = projection;
     mapRef.current.overlayMapTypes.push(shadeMapType(maps));
+    setMap(mapRef.current);
   }, []);
 
   // A layout effect, so the switch lands in the same frame as the container's
   // `data-imagery` — otherwise a frame of unshaded photo shows on the way back.
   useLayoutEffect(() => {
-    mapRef.current?.setOptions({
+    map?.setOptions({
       mapTypeId,
       // The custom palette describes the roadmap base. Left applied over imagery
       // it would repaint the road overlay in mid-greys on a bright photo, so
       // imagery gets its own style, which only thins out the labels.
       styles: mapTypeId === 'roadmap' ? darkMapStyle() : SATELLITE_STYLE,
     });
-  }, [mapTypeId]);
+  }, [map, mapTypeId]);
 
   // Armed: the pointer says the next click lands somewhere. Undefined puts it back
   // to Google's hand, which is what says the map is there to be moved around.
   useEffect(() => {
-    mapRef.current?.setOptions({
+    map?.setOptions({
       draggableCursor: placing ? 'crosshair' : undefined,
     });
-  }, [placing]);
+    // An unclickable marker fires no mouseout, so a tooltip open at the moment the tool
+    // was armed would hang there for good (see LocationPin's clickable effect).
+    if (placing) setHovered(null);
+  }, [map, placing]);
 
   // The pin being placed, following the pointer while armed: the same badge the others are
   // wearing, in white, so what the next click adds is on the map before it is added, among
@@ -408,7 +372,6 @@ function MapCanvas({
   // pin simply stays where it was dropped for as long as the dialog is up, and follows again
   // after a cancel.
   useEffect(() => {
-    const map = mapRef.current;
     if (!map || !placing) return;
     const maps = window.google.maps;
     const pin = new maps.Marker({
@@ -431,12 +394,11 @@ function MapCanvas({
       for (const listener of listeners) listener.remove();
       pin.setMap(null);
     };
-  }, [placing, placingLabel]);
+  }, [map, placing, placingLabel]);
 
   // Click to place — and only while armed, so the listener is simply not registered
   // the rest of the time.
   useEffect(() => {
-    const map = mapRef.current;
     if (!map || !placing || !onCreateAt) return;
     const listener = map.addListener(
       'click',
@@ -449,13 +411,12 @@ function MapCanvas({
       },
     );
     return () => listener.remove();
-  }, [placing, onCreateAt]);
+  }, [map, placing, onCreateAt]);
 
   // The pointer stays over a marker while the world moves under it, so panning or
   // zooming fires no mouseout and the tooltip would hang at a stale pixel. On the
-  // map itself, not per marker: the map outlives every marker rebuild.
+  // map itself, not per marker: the map outlives every pin.
   useEffect(() => {
-    const map = mapRef.current;
     if (!map) return;
     const dismiss = () => setHovered(null);
     const listeners = [
@@ -465,58 +426,41 @@ function MapCanvas({
     return () => {
       for (const listener of listeners) listener.remove();
     };
-  }, []);
+  }, [map]);
 
-  // Through a ref, because the markers are built once per set of locations and the
-  // handler they close over would otherwise be the one from that render — a stale
-  // navigate for as long as the pins stand.
-  const selectRef = useLatest(onSelect);
+  // The tooltip for a hovered pin, parked at its pixel (see the render below).
+  const hover = (location: MapLocation | null) => {
+    if (!location) return setHovered(null);
+    const point = projectionRef.current
+      ?.getProjection()
+      ?.fromLatLngToContainerPixel(
+        new window.google.maps.LatLng({
+          lat: location.latitude,
+          lng: location.longitude,
+        }),
+      );
+    if (!point) return;
+    setHovered({
+      id: location.id,
+      name: location.locationName,
+      x: point.x,
+      y: point.y,
+    });
+  };
 
-  // Markers and viewport follow the data — but only when the data actually
-  // changed. Refetching after an assignment hands back an equal-but-new array,
-  // and re-fitting on that would throw away any panning the user just did.
+  // The viewport follows the data — but only when the data actually changed.
+  // Refetching after an assignment hands back an equal-but-new array, and re-fitting
+  // on that would throw away any panning the user just did. The pins themselves don't
+  // need this: each one updates in place (see LocationPin).
   const signature = locations
     .map((l) => `${l.id}@${l.latitude},${l.longitude}:${l.locationName}`)
     .join('|');
 
   useEffect(() => {
-    const map = mapRef.current;
     if (!map) return;
     const maps = window.google.maps;
     // `locations` is captured from the same render that produced `signature`, so
     // reading it here can't go stale.
-    for (const marker of markersRef.current) marker.setMap(null);
-    markersRef.current = locations.map((location) => {
-      const marker = new maps.Marker({
-        map,
-        position: {lat: location.latitude, lng: location.longitude},
-      });
-      // The pin shows a level, not a name, so the name lives in a tooltip — the
-      // charts' readout, driven from here. Deliberately no `title`: the native
-      // tooltip would sit under the styled one on the same hover.
-      marker.addListener('mouseover', () => {
-        const point = projectionRef.current
-          ?.getProjection()
-          ?.fromLatLngToContainerPixel(
-            new maps.LatLng({lat: location.latitude, lng: location.longitude}),
-          );
-        if (!point) return;
-        setHovered({
-          id: location.id,
-          name: location.locationName,
-          x: point.x,
-          y: point.y,
-        });
-      });
-      marker.addListener('mouseout', () => setHovered(null));
-      // The pin is the way to the place: pressing one asks for that stage's readings,
-      // which the map can only show as a number in a badge. While the create tool is
-      // armed no pin is clickable at all, so this cannot fire then — the click goes to
-      // the map underneath, which is where an armed one belongs.
-      marker.addListener('click', () => selectRef.current?.(location.id));
-      return marker;
-    });
-
     // Nothing to frame yet: ask where this is, and stay on the festival site the map
     // opened with if the answer is no. Abandoned if a location arrives first — framing
     // the pins wins over a position that turned up late.
@@ -556,28 +500,7 @@ function MapCanvas({
       if (zoom != null && zoom > MAX_FIT_ZOOM) map.setZoom(MAX_FIT_ZOOM);
     });
     return () => clamp.remove();
-  }, [signature]);
-
-  // Armed, the pins step out of the way: a marker swallows the click that lands on it, so
-  // leaving them clickable would make the one spot you most want a second mic at — beside
-  // the first — the one spot you cannot drop it. Unclickable they pass it down to the map,
-  // and they carry the crosshair while they do, since the pointer they'd otherwise show
-  // promises a navigation that isn't going to happen.
-  //
-  // `signature` is a dependency because the markers are rebuilt on it, and a set built
-  // while armed would arrive clickable.
-  useEffect(() => {
-    for (const marker of markersRef.current) {
-      marker.setOptions({
-        clickable: !placing,
-        cursor: placing ? 'crosshair' : undefined,
-      });
-    }
-    // An unclickable marker fires no mouseout either, so a tooltip open at the moment the
-    // tool was armed would hang there for good. Dismissed here rather than by the pin,
-    // which has just stopped being able to say anything.
-    if (placing) setHovered(null);
-  }, [placing, signature]);
+  }, [map, signature]);
 
   // The level each pin shows, decided by the same function the list rows use. Every
   // pin is redrawn together, so one subscription across the monitors actually on the
@@ -597,8 +520,7 @@ function MapCanvas({
       historyDb: history?.[deviceId],
     });
   // What every pin says, and every property of how it is drawn that follows from that — one
-  // record per location, so the effects below each read the part they draw rather than a
-  // parallel array apiece.
+  // record per location, handed to its LocationPin.
   //
   // Two kinds of pin, and the map is only ever showing one kind. Reading, a pin is a level
   // (see levelPin). Armed to place a location, the page is being edited rather than read
@@ -608,117 +530,6 @@ function MapCanvas({
   const pins: Pin[] = placing
     ? locations.map(namePin)
     : locations.map((location) => levelPin(location, levelOf));
-
-  // Two effects, because the two change at very different rates: the number moves
-  // roughly once a second per monitor, while the pin's *pill* only changes when a location
-  // crosses a band boundary, stops reading now, or crosses its limit. Rebuilding an icon
-  // object per marker per second would be pure churn.
-  const labelKey = pins
-    .map(
-      (pin) => `${pin.label}${pin.ignored ? 'i' : ''}${pin.named ? 'n' : ''}`,
-    )
-    .join('|');
-  const pillKey = pins.map(pillLook).join('|');
-  useEffect(() => {
-    markersRef.current.forEach((marker, i) => {
-      const pin = pins[i];
-      if (pin) marker.setLabel(pinLabel(pin.label, pin));
-    });
-  }, [labelKey, pillKey, signature]);
-
-  useEffect(() => {
-    if (!mapRef.current) return;
-    const maps = window.google.maps;
-    // One icon object per look actually on the map rather than per pin: a dozen stages in
-    // the same band are a dozen markers pointing at one Symbol.
-    const icons = new Map<string, google.maps.Symbol>();
-    markersRef.current.forEach((marker, i) => {
-      const pin = pins[i];
-      if (!pin) return;
-      const key = pillLook(pin);
-      let icon = icons.get(key);
-      if (!icon) {
-        icon = pinIcon(maps, {...pin, db: pin.db ?? undefined});
-        icons.set(key, icon);
-      }
-      marker.setIcon(icon);
-      // A warned pin comes forward with its sign; null puts it back in Google's own
-      // stacking, which is what every other pin is in.
-      marker.setZIndex(pin.over ? OVER_PIN_Z_INDEX : null);
-    });
-  }, [pillKey, signature]);
-
-  // The halo under each pin, in that pin's own colour and as wide as its level reaches (see
-  // mapGlow) — the ramp spread over enough ground to be read from across the map rather than
-  // only inside a 56px pill.
-  //
-  // One per location, standing whether or not there is a level to show: they are made and
-  // unmade with the *set of places*, which is `signature`, and told what to show below. The
-  // alternative — creating them with the levels — meant a div, a gradient and a pane
-  // insertion per pin per second in live mode, all to arrive at the same element again.
-  const glowsRef = useRef<Map<string, Glow>>(new Map());
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const Glow = glowOverlay(window.google.maps);
-    // Light on the dark basemap, ink on the photograph (see GlowBlend). Switching the view
-    // rebuilds the washes, which is a handful of divs and only on a press of the control.
-    const blend = mapTypeId === 'roadmap' ? 'screen' : 'multiply';
-    const glows = new Map(
-      locations.map((location) => [
-        location.id,
-        new Glow({lat: location.latitude, lng: location.longitude}, blend),
-      ]),
-    );
-    for (const glow of glows.values()) glow.setMap(map);
-    glowsRef.current = glows;
-    return () => {
-      for (const glow of glows.values()) glow.setMap(null);
-      glowsRef.current = new Map();
-    };
-  }, [signature, mapTypeId]);
-
-  // What each of them shows. The level and not the band, because the halo's *size* is read
-  // off the decibel itself — so this follows the number rather than the colour, and a stage
-  // getting louder inside its band grows without changing hue.
-  //
-  // Nothing under a pin with no reading, and nothing under a remembered one: those are grey
-  // for a reason, and a grey wash would be the map's largest mark spent on saying "not this".
-  // A pin's `db` is already null for both (and for a named one), and mapGlow draws no halo
-  // for a null.
-  useEffect(() => {
-    locations.forEach((location, i) => {
-      glowsRef.current.get(location.id)?.setLevel(pins[i]?.db ?? null);
-    });
-  }, [labelKey, signature, mapTypeId]);
-
-  // A pulse behind every pin currently fed by the live stream. Keyed on which pins
-  // those are, so it only churns when liveness actually changes — not on every
-  // level update.
-  const liveKey = pins.map((pin) => (pin.live ? '1' : '0')).join('');
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    const Pulse = pulseOverlay(window.google.maps);
-    const pulses = locations.flatMap((location, i) =>
-      pins[i]?.live
-        ? [new Pulse({lat: location.latitude, lng: location.longitude})]
-        : [],
-    );
-    for (const pulse of pulses) pulse.setMap(map);
-    return () => {
-      for (const pulse of pulses) pulse.setMap(null);
-    };
-  }, [liveKey, signature]);
-
-  // Drop every marker when the page unmounts; the map goes with the container.
-  useEffect(
-    () => () => {
-      for (const marker of markersRef.current) marker.setMap(null);
-      markersRef.current = [];
-    },
-    [],
-  );
 
   // The plus button's accessible name, which is also what its words say where they are
   // shown — spelled out in full here, since below `sm` the button is only an icon.
@@ -735,6 +546,20 @@ function MapCanvas({
       css={{[`&[data-imagery] .${SHADE_TILE_CLASS}`]: SATELLITE_SHADE}}
     >
       <div ref={containerRef} style={{height: '100%', width: '100%'}} />
+      {map &&
+        locations.map((location, i) => (
+          <LocationPin
+            key={location.id}
+            map={map}
+            location={location}
+            pin={pins[i]!}
+            // Light on the dark basemap, ink on the photograph (see GlowBlend).
+            blend={mapTypeId === 'roadmap' ? 'screen' : 'multiply'}
+            placing={placing}
+            onHover={hover}
+            onSelect={onSelect}
+          />
+        ))}
       {/* The tool, said at the edge of the map: a glow from the frame inwards while it
           is armed, in the accent the plus is lit in — so the mode is on the thing the
           next click lands on, not only on the button that armed it, and it reads at a
@@ -844,6 +669,149 @@ function MapCanvas({
       )}
     </Box>
   );
+}
+
+/**
+ * One location on the map: its marker, the halo under it, the pulse behind it while live
+ * and the comment hung below it. Renders nothing — everything it draws belongs to the map.
+ *
+ * Each of those is made when the pin mounts and unmade when it unmounts, and in between
+ * only told what changed: effects keyed on the primitives they draw from, so a pin's
+ * number moving once a second rewrites its label and nothing else, and a refetch that
+ * hands back an equal location touches nothing at all.
+ */
+function LocationPin({
+  map,
+  location,
+  pin,
+  blend,
+  placing,
+  onHover,
+  onSelect,
+}: {
+  map: google.maps.Map;
+  location: MapLocation;
+  pin: Pin;
+  blend: GlowBlend;
+  placing: boolean;
+  onHover: (location: MapLocation | null) => void;
+  onSelect?: (locationId: string) => void;
+}) {
+  const {id, latitude: lat, longitude: lng} = location;
+  // A Marker without a map is an inert object, so it is made once with the component and
+  // only put on and taken off the map by the effect below. The marker is drawn by the
+  // Maps API and has no DOM node of its own, which is why the tooltip is the parent's.
+  const [marker] = useState(() => new window.google.maps.Marker());
+  // Through refs, so the listeners are bound once per marker rather than once per render
+  // — and still reach the latest name, position and handlers.
+  const locationRef = useLatest(location);
+  const hoverRef = useLatest(onHover);
+  const selectRef = useLatest(onSelect);
+
+  useEffect(() => {
+    marker.setPosition({lat, lng});
+  }, [marker, lat, lng]);
+
+  useEffect(() => {
+    marker.setMap(map);
+    const listeners = [
+      // The pin shows a level, not a name, so the name lives in a tooltip — the charts'
+      // readout. Deliberately no `title`: the native tooltip would sit under the styled one.
+      marker.addListener('mouseover', () =>
+        hoverRef.current(locationRef.current),
+      ),
+      marker.addListener('mouseout', () => hoverRef.current(null)),
+      // The pin is the way to the place. While the create tool is armed no pin is
+      // clickable at all, so this cannot fire then — the click goes to the map underneath.
+      marker.addListener('click', () => selectRef.current?.(id)),
+    ];
+    return () => {
+      for (const listener of listeners) listener.remove();
+      marker.setMap(null);
+    };
+  }, [marker, map, id]);
+
+  // Armed, the pins step out of the way: a marker swallows the click that lands on it, so
+  // leaving them clickable would make the one spot you most want a second mic at — beside
+  // the first — the one spot you cannot drop it. Unclickable they pass it down to the map,
+  // and they carry the crosshair while they do, since the pointer they'd otherwise show
+  // promises a navigation that isn't going to happen.
+  useEffect(() => {
+    marker.setOptions({
+      clickable: !placing,
+      cursor: placing ? 'crosshair' : undefined,
+    });
+  }, [marker, placing]);
+
+  // The label follows the number, roughly once a second per monitor in live mode.
+  const {label, stale, over, ignored, named, db, live} = pin;
+  useEffect(() => {
+    marker.setLabel(pinLabel(label, {stale, over, ignored, named}));
+  }, [marker, label, stale, over, ignored, named]);
+
+  // The pill only changes when the level crosses a band boundary, stops reading now, or
+  // crosses its limit — keyed on the band and not the level, which is the difference
+  // between a redraw per boundary crossed and one per second. `db` is read from the render
+  // the band changed in, and everything inside one band is filled alike.
+  const band = db == null ? null : levelBand(db);
+  useEffect(() => {
+    marker.setIcon(
+      pinIcon(window.google.maps, {db: db ?? undefined, stale, over}),
+    );
+    // A warned pin comes forward with its sign; null puts it back in Google's own
+    // stacking, which is what every other pin is in.
+    marker.setZIndex(over ? OVER_PIN_Z_INDEX : null);
+  }, [marker, band, stale, over]);
+
+  // The halo under the pin, in its own colour and as wide as its level reaches (see
+  // mapGlow). Standing whether or not there is a level to show, and told what to show by
+  // the effect after: creating it with the level meant a div, a gradient and a pane
+  // insertion per second in live mode. Rebuilt on a switch of view, which changes how it
+  // blends, and only on a press of the control.
+  const glowRef = useRef<Glow | null>(null);
+  const dbRef = useLatest(db);
+  useEffect(() => {
+    const Glow = glowOverlay(window.google.maps);
+    const glow = new Glow({lat, lng}, blend);
+    glow.setLevel(dbRef.current);
+    glow.setMap(map);
+    glowRef.current = glow;
+    return () => {
+      glow.setMap(null);
+      glowRef.current = null;
+    };
+  }, [map, lat, lng, blend]);
+
+  // The level and not the band, because the halo's size is read off the decibel itself.
+  // Null — no halo — for a pin with no reading, a remembered one, an ignored one or a
+  // named one: those are grey for a reason, and a grey wash would be the map's largest
+  // mark spent on saying "not this".
+  useEffect(() => {
+    glowRef.current?.setLevel(db);
+  }, [db]);
+
+  // A pulse behind the pin while the live stream feeds it — made and unmade only when
+  // that changes, not on every level update.
+  useEffect(() => {
+    if (!live) return;
+    const pulse = new (pulseOverlay(window.google.maps))({lat, lng});
+    pulse.setMap(map);
+    return () => pulse.setMap(null);
+  }, [map, lat, lng, live]);
+
+  // What the place's comment says, under its pin — on a scrub, made when the instant read
+  // crosses into a comment and unmade when it leaves. Not while the map is being edited,
+  // when the pins name their places instead.
+  const comment = placing ? undefined : location.comment;
+  useEffect(() => {
+    if (!comment) return;
+    const maps = window.google.maps;
+    const overlay = commentOverlay(maps, new maps.LatLng({lat, lng}), comment);
+    overlay.setMap(map);
+    return () => overlay.setMap(null);
+  }, [map, lat, lng, comment]);
+
+  return null;
 }
 
 /**

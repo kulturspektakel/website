@@ -15,7 +15,9 @@ import {
 import {Link, useLocation, useNavigate} from '@tanstack/react-router';
 import {useEffect, useState} from 'react';
 import logo from './logo.svg';
-import videoSrc from './Header.mp4';
+import videoAv1 from './Header.av1.mp4';
+import videoH264 from './Header.h264.mp4';
+import videoPoster from './Header.poster.webp';
 import DateString from '../DateString';
 import {FaXmark, FaBars} from 'react-icons/fa6';
 
@@ -84,8 +86,10 @@ export default function Header({
           bottom={0}
           flexDirection="column"
         >
+          {/* AV1 where supported (~3.5 MB), H.264 everywhere else (~5 MB). The
+              old HEVC file didn't play in Firefox or most Chrome on Windows. */}
           <video
-            src={videoSrc}
+            poster={videoPoster}
             autoPlay
             loop
             muted
@@ -98,7 +102,10 @@ export default function Header({
               objectFit: 'cover',
               position: 'absolute',
             }}
-          />
+          >
+            <source src={videoAv1} type='video/mp4; codecs="av01.0.08M.10"' />
+            <source src={videoH264} type='video/mp4; codecs="avc1.640028"' />
+          </video>
 
           <Image
             src={logo}

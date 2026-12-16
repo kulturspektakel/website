@@ -3,7 +3,6 @@ import {db} from '../../server/db.server';
 import {crewCardHolder} from '../../server/db/schema';
 import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest} from '../../server/slack.server';
-import {ApiError} from '../../server/apiError.server';
 import {SlackChannel} from '../../utils/slackChannels';
 import {
   byteArrayToString,
@@ -56,7 +55,7 @@ export async function handleCrewCardEnrolled(
         button: 'Karte zuordnen',
       };
 
-  const res = await slackApiRequest('chat.postMessage', {
+  await slackApiRequest('chat.postMessage', {
     channel: SlackChannel.crewcards,
     text: message.text,
     blocks: [
@@ -77,13 +76,6 @@ export async function handleCrewCardEnrolled(
       },
     ],
   });
-  if (!res.ok) {
-    throw new ApiError(
-      502,
-      'Slack chat.postMessage failed',
-      new Error(JSON.stringify(res)),
-    );
-  }
 
   return new Response(null, {status: 204});
 }

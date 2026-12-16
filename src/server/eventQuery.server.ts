@@ -12,6 +12,11 @@ import {
 import type {EventType} from '../utils/enums';
 import {db} from './db.server';
 import {bandPlaying, event} from './db/schema';
+import {directusImages} from './directusImage.server';
+import {immichAlbumAssets} from './immich.server';
+import {markdownText} from './markdownText.server';
+import {imageIDsFromMarkdown, type Markdown} from '../utils/markdownText';
+import type {DirectusImage} from '../utils/directusImage';
 
 // What an event card shows: the event and the names of the bands that played.
 const eventColumns = {
@@ -85,3 +90,58 @@ export const lineupPublished = () =>
       isNull(event.lineupAnnouncementTime),
     ),
   );
+
+/**
+ * What an event card needs on top of the row: the lineup only once announced,
+ * the description as markdown with its images, the poster image and the Immich
+ * album. All posters and description images are resolved in one query, and the
+ * Immich lookups run in parallel with it.
+ */
+export async function withEventMedia<
+  E extends {
+    description: string | null;
+    poster: string | null;
+    immichAlbumShareUrl: string | null;
+    lineupAnnouncementTime: Date | null;
+    bandPlayings: unknown[];
+  },
+>(events: E[], immichLimit?: number) {
+  const now = new Date();
+  const [images, immich] = await Promise.all([
+    directusImages(
+      events.flatMap((e) => [e.poster, ...imageIDsFromMarkdown(e.description)]),
+    ),
+    Promise.all(
+      events.map((e) =>
+        e.immichAlbumShareUrl
+          ? immichAlbumAssets(e.immichAlbumShareUrl, immichLimit)
+          : null,
+      ),
+    ),
+  ]);
+  return Promise.all(
+    events.map(
+      async (
+        e,
+        i,
+      ): Promise<
+        Omit<E, 'description' | 'poster'> & {
+          description: Markdown | null;
+          poster: DirectusImage | null;
+          immich: Awaited<ReturnType<typeof immichAlbumAssets>>;
+        }
+      > => ({
+        ...e,
+        bandPlayings:
+          !e.lineupAnnouncementTime || e.lineupAnnouncementTime <= now
+            ? e.bandPlayings
+            : [],
+        description: e.description
+          ? await markdownText(e.description, images)
+          : null,
+        poster: (e.poster && images[e.poster]) || null,
+        immich: immich[i],
+      }),
+    ),
+  );
+}

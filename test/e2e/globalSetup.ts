@@ -85,7 +85,10 @@ export default async function setup({
   const serverPort = await freePort();
   const server = spawn(
     'node_modules/.bin/vite',
-    ['dev', '--port', String(serverPort), '--strictPort'],
+    // `--bypass-lock`: Vite 8 refuses a second dev server for the project
+    // while one is running (e.g. `yarn dev` on :3000); this one has its own
+    // port and database.
+    ['dev', '--port', String(serverPort), '--strictPort', '--bypass-lock'],
     {
       env: {
         ...process.env,

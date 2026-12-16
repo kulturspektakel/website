@@ -1,7 +1,7 @@
 import {Button, Stack, Text} from '@chakra-ui/react';
 import {useMutation} from '@tanstack/react-query';
 import {Form, Formik} from 'formik';
-import {toFormikValidate} from 'zod-formik-adapter';
+import {toFormikValidate} from '../../utils/formikZod';
 import {z} from 'zod';
 import {createNoiseProject, noiseName} from '../../routes/crew.noise';
 import {ConnectedField} from '../forms/ConnectedField';

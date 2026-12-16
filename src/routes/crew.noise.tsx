@@ -104,7 +104,7 @@ export const createNoiseProjectInput = z
     path: ['end'],
   });
 
-export const createNoiseProject = createServerFn()
+export const createNoiseProject = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(createNoiseProjectInput)
   .handler(async ({data}) =>
@@ -267,7 +267,7 @@ export const createNoiseLocationInput = z.object({
   longitude: z.number().min(-180).max(180),
 });
 
-export const createNoiseLocation = createServerFn()
+export const createNoiseLocation = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(createNoiseLocationInput)
   .handler(async ({data}) => {
@@ -293,7 +293,7 @@ export const createNoiseLocation = createServerFn()
 // The monitors themselves are untouched, and so is what they recorded: a placement is only
 // the claim that a device stood here, and its logs belong to the device. deleteMany
 // throughout, so a double press or a stale page deletes nothing twice.
-export const deleteNoiseLocation = createServerFn()
+export const deleteNoiseLocation = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(z.object({locationId: z.string().min(1)}))
   .handler(async ({data: {locationId}}) => {
@@ -421,7 +421,7 @@ export type NoiseMonitorDevice = Awaited<
 const instantOrNull = (ms: number | null | undefined): Date | null =>
   ms == null ? null : new Date(ms);
 
-export const assignNoiseDevice = createServerFn()
+export const assignNoiseDevice = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({
@@ -465,7 +465,7 @@ export const assignNoiseDevice = createServerFn()
 // One row's window, as typed. Times are taken at face value — including ones in the
 // future and ones that overlap another placement — because this is a record of where
 // a monitor stood, and the person filling it in knows better than a clamp would.
-export const updateNoiseAssignment = createServerFn()
+export const updateNoiseAssignment = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({
@@ -493,7 +493,7 @@ export const updateNoiseAssignment = createServerFn()
 //
 // deleteMany, so a double-tap or a stale list deletes nothing twice rather than
 // throwing on a row that has already gone.
-export const deleteNoiseAssignment = createServerFn()
+export const deleteNoiseAssignment = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(z.object({assignmentId: z.string().min(1)}))
   .handler(async ({data}) => {
@@ -532,7 +532,7 @@ const noiseLimitSeries = z.custom<LimitSeries>(
   'Unknown series',
 );
 
-export const createNoiseLimit = createServerFn()
+export const createNoiseLimit = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({
@@ -569,7 +569,7 @@ export const createNoiseLimit = createServerFn()
 //
 // Nullable and not nullish on the bounds: an update says what the row now is in full, so
 // clearing one is a stated null rather than an omission.
-export const updateNoiseLimit = createServerFn()
+export const updateNoiseLimit = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({
@@ -596,7 +596,7 @@ export const updateNoiseLimit = createServerFn()
   });
 
 // deleteMany, so a double-tap or a stale list deletes nothing twice.
-export const deleteNoiseLimit = createServerFn()
+export const deleteNoiseLimit = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(z.object({limitId: z.string().min(1)}))
   .handler(async ({data}) => {
@@ -622,7 +622,7 @@ export type NoiseTagScope = z.infer<typeof noiseTagScope>;
 const eqOrNull = (column: AnyPgColumn, value: string | null): SQL =>
   value == null ? isNull(column) : eq(column, value);
 
-export const createNoiseTag = createServerFn()
+export const createNoiseTag = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z
@@ -735,7 +735,7 @@ export const createNoiseTag = createServerFn()
 // comment: an ignored range is retimed by taking it back and sweeping again. Its key follows
 // the words and the times (see noiseTagDedupeKey), so an edit that makes it the twin of another
 // comment is refused rather than leaving two of the same. A null end is a marker.
-export const updateNoiseTag = createServerFn()
+export const updateNoiseTag = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z
@@ -781,7 +781,7 @@ export const updateNoiseTag = createServerFn()
 
 // Takes a tag back — what the chart's "Un-ignore" confirms. deleteMany, so a double press
 // or a stale page deletes nothing twice.
-export const deleteNoiseTag = createServerFn()
+export const deleteNoiseTag = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(z.object({tagId: z.string().min(1)}))
   .handler(async ({data: {tagId}}) => {
@@ -839,7 +839,7 @@ export const noiseLineupAreas = createServerFn()
 // band and spanning its set. Pinned to the location, since that is the card it was asked
 // from. A band already there — a comment at this place with its name over the same set — is
 // skipped by the tags' unique key, so importing the same stage twice adds nothing.
-export const importNoiseLineup = createServerFn()
+export const importNoiseLineup = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({

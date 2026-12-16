@@ -86,10 +86,14 @@ describe('handleStripeWebhook', () => {
       source: 'Stripe',
     });
 
-    expect(slackApiRequest).toHaveBeenCalledWith('chat.postMessage', {
-      channel: SlackChannel.zuschuesse,
-      text: `💰 ${eur(5000)} Spende von *Erika Musterfrau*`,
-    });
+    expect(slackApiRequest).toHaveBeenCalledWith(
+      'chat.postMessage',
+      {
+        channel: SlackChannel.zuschuesse,
+        text: `💰 ${eur(5000)} Spende von *Erika Musterfrau*`,
+      },
+      {allowError: true},
+    );
 
     expect(enqueueGcpTask).toHaveBeenCalledWith('send-email', {
       from: 'Kulturspektakel Gauting Kasse <kasse@kulturspektakel.de>',
@@ -119,10 +123,14 @@ describe('handleStripeWebhook', () => {
         name: undefined,
       }),
     );
-    expect(slackApiRequest).toHaveBeenCalledWith('chat.postMessage', {
-      channel: SlackChannel.zuschuesse,
-      text: `💰 ${eur(5000)} Spende von *Unbekannt*`,
-    });
+    expect(slackApiRequest).toHaveBeenCalledWith(
+      'chat.postMessage',
+      {
+        channel: SlackChannel.zuschuesse,
+        text: `💰 ${eur(5000)} Spende von *Unbekannt*`,
+      },
+      {allowError: true},
+    );
   });
 
   test('uses the billing name for the receipt when the custom field is blank', async () => {
@@ -150,10 +158,14 @@ describe('handleStripeWebhook', () => {
       }),
     );
     // Slack still shows the best available name (billing as fallback).
-    expect(slackApiRequest).toHaveBeenCalledWith('chat.postMessage', {
-      channel: SlackChannel.zuschuesse,
-      text: `💰 ${eur(5000)} Spende von *Barbara Thomas*`,
-    });
+    expect(slackApiRequest).toHaveBeenCalledWith(
+      'chat.postMessage',
+      {
+        channel: SlackChannel.zuschuesse,
+        text: `💰 ${eur(5000)} Spende von *Barbara Thomas*`,
+      },
+      {allowError: true},
+    );
   });
 
   test('prefills the receipt name and address from the billing details', async () => {

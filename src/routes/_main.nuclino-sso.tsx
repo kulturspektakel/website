@@ -50,7 +50,7 @@ const resolveRedirect = createServerFn()
     return null;
   });
 
-const createNonceRequest = createServerFn()
+const createNonceRequest = createServerFn({method: 'POST'})
   .validator((data: {email: string}) => data)
   .handler(async ({data}) => {
     const expiresAt = addMinutes(new Date(), NONCE_LIFETIME_MINUTES);

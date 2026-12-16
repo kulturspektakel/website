@@ -23,9 +23,15 @@ import {
   useListCollection,
   useTagsInput,
 } from '@chakra-ui/react';
-import {useMutation, useQuery, useQueryClient} from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import {Form, Formik, useField} from 'formik';
-import {toFormikValidate} from 'zod-formik-adapter';
+import {toFormikValidate} from '../utils/formikZod';
 import {z} from 'zod';
 import {
   DEVICE_LIMITS,
@@ -50,14 +56,20 @@ import {
 import {CSS} from '@dnd-kit/utilities';
 import {FaChevronLeft} from 'react-icons/fa6';
 import {LuPencil} from 'react-icons/lu';
-import {asc, eq, inArray} from 'drizzle-orm';
+import {asc, eq, inArray, sql} from 'drizzle-orm';
 import {db, type DbTransaction} from '../server/db.server';
-import {product, productList, productAdditiveLink} from '../server/db/schema';
+import {
+  dietType,
+  minimumAge,
+  product,
+  productList,
+  productAdditiveLink,
+} from '../server/db/schema';
 import {createServerFn} from '@tanstack/react-start';
 import {crewAuth} from '../server/crewAuth';
 import {seo} from '../utils/seo';
 import {formatCents, parseEuroToCents} from '../utils/currency';
-import {listAdditives} from './crew.produkte';
+import {listAdditives, productListsQuery} from './crew.produkte';
 import {ConnectedField} from '../components/forms/ConnectedField';
 import {ConnectedCheckbox} from '../components/forms/ConnectedCheckbox';
 import {Field} from '../components/chakra-snippets/field';
@@ -162,22 +174,12 @@ const productFields = z.object({
   additiveIds: z.array(z.string()),
 });
 
-// A product's additives, replaced by exactly these. Duplicate ids collapse.
-async function setAdditives(
-  tx: DbTransaction,
-  productId: number,
-  additiveIds: string[],
-) {
-  await tx
-    .delete(productAdditiveLink)
-    .where(eq(productAdditiveLink.productId, productId));
-  const ids = [...new Set(additiveIds)];
-  if (ids.length) {
-    await tx
-      .insert(productAdditiveLink)
-      .values(ids.map((productAdditiveId) => ({productId, productAdditiveId})));
-  }
-}
+const saveProductsInput = z.object({
+  productListId: z.number().int(),
+  products: z
+    .array(productFields.extend({id: z.number().int().nullable()}))
+    .max(DEVICE_LIMITS.productsPerList),
+});
 
 /**
  * Persist the whole desired product list in one transaction: products with an
@@ -185,80 +187,161 @@ async function setAdditives(
  * from the payload is deleted. `order` is taken from the array position, so a
  * reorder is just a different array order. This mirrors the deferred-edit UI,
  * where add/edit/delete/reorder are staged client-side and committed at once.
+ *
+ * A constant number of queries regardless of list size: read, delete removed,
+ * insert new, one UPDATE for the products whose fields changed, replace all
+ * additive links, touch the list.
  */
-const saveProducts = createServerFn()
+async function persistProducts(
+  tx: DbTransaction,
+  data: z.infer<typeof saveProductsInput>,
+  lastUpdatedBy: string | null,
+) {
+  const existing = new Map(
+    (
+      await tx
+        .select({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          order: product.order,
+          requiresDeposit: product.requiresDeposit,
+          diet: product.diet,
+          minimumAge: product.minimumAge,
+        })
+        .from(product)
+        .where(eq(product.productListId, data.productListId))
+    ).map((row) => [row.id, row]),
+  );
+
+  const rows = data.products.map((p, order) => ({
+    id: p.id,
+    additiveIds: [...new Set(p.additiveIds)],
+    fields: {
+      name: p.name,
+      price: p.price,
+      order,
+      requiresDeposit: p.requiresDeposit,
+      diet: p.diet,
+      minimumAge: p.minimumAge,
+    },
+  }));
+
+  const keep = new Set<number>();
+  for (const {id} of rows) {
+    if (id == null) continue;
+    // Only this list's products can be edited, each at most once.
+    if (!existing.has(id)) {
+      throw new Error(`Product ${id} not found`);
+    }
+    if (keep.has(id)) {
+      throw new Error(`Product ${id} listed twice`);
+    }
+    keep.add(id);
+  }
+
+  // Their additive links go with them (the join table cascades).
+  const toDelete = [...existing.keys()].filter((id) => !keep.has(id));
+  if (toDelete.length) {
+    await tx.delete(product).where(inArray(product.id, toDelete));
+  }
+
+  const changed = rows.flatMap(({id, fields}) => {
+    if (id == null) return [];
+    const cur = existing.get(id)!;
+    const same = (Object.keys(fields) as (keyof typeof fields)[]).every(
+      (k) => cur[k] === fields[k],
+    );
+    return same ? [] : [{id, ...fields}];
+  });
+  if (changed.length) {
+    const values = sql.join(
+      changed.map(
+        (c) =>
+          sql`(${c.id}::int, ${c.name}::varchar, ${c.price}::int, ${c.order}::int, ${c.requiresDeposit}::boolean, ${c.diet}::${sql.identifier(dietType.enumName)}, ${c.minimumAge}::${sql.identifier(minimumAge.enumName)})`,
+      ),
+      sql`, `,
+    );
+    await tx.execute(sql`
+      update ${product} set
+        "name" = v.name,
+        "price" = v.price,
+        "order" = v.ord,
+        "requiresDeposit" = v.deposit,
+        "diet" = v.diet,
+        "minimumAge" = v.age
+      from (values ${values}) as v(id, name, price, ord, deposit, diet, age)
+      where ${product.id} = v.id
+    `);
+  }
+
+  const created = rows.filter((r) => r.id == null);
+  const createdIds = new Map<number, number>();
+  if (created.length) {
+    const inserted = await tx
+      .insert(product)
+      .values(
+        created.map(({fields}) => ({
+          productListId: data.productListId,
+          ...fields,
+        })),
+      )
+      .returning({id: product.id, order: product.order});
+    // Matched up by `order` (the payload index), which is unique per save.
+    for (const r of inserted) createdIds.set(r.order, r.id);
+  }
+
+  // Replace the additive links of every product in the list at once.
+  const productIds = [...keep, ...createdIds.values()];
+  if (productIds.length) {
+    await tx
+      .delete(productAdditiveLink)
+      .where(inArray(productAdditiveLink.productId, productIds));
+  }
+  const links = rows.flatMap(({id, fields, additiveIds}) => {
+    const productId = id ?? createdIds.get(fields.order)!;
+    return additiveIds.map((productAdditiveId) => ({
+      productId,
+      productAdditiveId,
+    }));
+  });
+  if (links.length) {
+    await tx.insert(productAdditiveLink).values(links);
+  }
+
+  // Adding/editing/deleting/reordering products counts as editing the bude.
+  const touched = await tx
+    .update(productList)
+    .set({updatedAt: new Date(), lastUpdatedBy})
+    .where(eq(productList.id, data.productListId))
+    .returning({id: productList.id});
+  if (touched.length === 0) {
+    throw new Error(`ProductList ${data.productListId} not found`);
+  }
+}
+
+const saveProducts = createServerFn({method: 'POST'})
   .middleware([crewAuth])
-  .validator(
-    z.object({
-      productListId: z.number().int(),
-      products: z
-        .array(productFields.extend({id: z.number().int().nullable()}))
-        .max(DEVICE_LIMITS.productsPerList),
-    }),
-  )
+  .validator(saveProductsInput)
   .handler(async ({data, context}) => {
     const lastUpdatedBy = context.viewer?.id ?? null;
-    const existing = await db
-      .select({id: product.id})
-      .from(product)
-      .where(eq(product.productListId, data.productListId));
-    const keep = new Set(
-      data.products.flatMap((p) => (p.id == null ? [] : [p.id])),
-    );
-    const toDelete = existing.filter((e) => !keep.has(e.id)).map((e) => e.id);
-
-    await db.transaction(async (tx) => {
-      // Their additive links go with them (the join table cascades).
-      if (toDelete.length) {
-        await tx.delete(product).where(inArray(product.id, toDelete));
-      }
-      for (const [index, p] of data.products.entries()) {
-        const fields = {
-          name: p.name,
-          price: p.price,
-          order: index,
-          requiresDeposit: p.requiresDeposit,
-          diet: p.diet,
-          minimumAge: p.minimumAge,
-        };
-        let productId: number;
-        if (p.id == null) {
-          [{id: productId}] = await tx
-            .insert(product)
-            .values({productListId: data.productListId, ...fields})
-            .returning({id: product.id});
-        } else {
-          const updated = await tx
-            .update(product)
-            .set(fields)
-            .where(eq(product.id, p.id))
-            .returning({id: product.id});
-          if (updated.length === 0) {
-            throw new Error(`Product ${p.id} not found`);
-          }
-          productId = p.id;
-        }
-        await setAdditives(tx, productId, p.additiveIds);
-      }
-      // Adding/editing/deleting/reordering products counts as editing the bude.
-      const touched = await tx
-        .update(productList)
-        .set({updatedAt: new Date(), lastUpdatedBy})
-        .where(eq(productList.id, data.productListId))
-        .returning({id: productList.id});
-      if (touched.length === 0) {
-        throw new Error(`ProductList ${data.productListId} not found`);
-      }
-    });
+    await db.transaction((tx) => persistProducts(tx, data, lastUpdatedBy));
   });
 
 // ---------------------------------------------------------------------------
 // Route
 // ---------------------------------------------------------------------------
 
+const productListQuery = (listId: string) =>
+  queryOptions({
+    queryKey: ['productList', listId],
+    queryFn: () => getProductList({data: listId}),
+  });
+
 export const Route = createFileRoute('/crew/produkte/$listId')({
   component: ProductListEditor,
-  loader: async ({params}) => await getProductList({data: params.listId}),
+  loader: ({params, context}) =>
+    context.queryClient.ensureQueryData(productListQuery(params.listId)),
   head: ({loaderData}) =>
     seo({
       title: loaderData
@@ -272,27 +355,46 @@ type ProductData = ListData['products'][number];
 
 function ProductListEditor() {
   const {listId} = Route.useParams();
-  const initial = Route.useLoaderData();
   const queryClient = useQueryClient();
 
-  const {data: list} = useQuery({
-    queryKey: ['productList', listId],
-    queryFn: () => getProductList({data: listId}),
-    initialData: initial,
+  // The loader fills the cache on client navigations. After SSR the client
+  // cache starts empty (there's no query dehydration), so seed it from the
+  // dehydrated loader data instead of suspending and fetching again.
+  const {data: list} = useSuspenseQuery({
+    ...productListQuery(listId),
+    initialData: Route.useLoaderData(),
   });
 
+  // Fingerprint of the saved products. Keying `Products` on it resets the
+  // draft whenever the saved products actually change (after a save, or a
+  // refetch that brings someone else's edits), while a refetch that returns
+  // the same products (e.g. after editing the bude) keeps unsaved edits.
+  const saved = useMemo(
+    () => fingerprint(list.products.map(toDraft)),
+    [list.products],
+  );
+
   const invalidate = async () => {
-    await queryClient.invalidateQueries({queryKey: ['productList', listId]});
+    await queryClient.invalidateQueries({
+      queryKey: productListQuery(listId).queryKey,
+    });
     // The bude's updatedAt/editor changed too, so refresh the overview list.
     // refetchType 'all' is needed because the overview query is inactive while
     // we're on the detail page, and refetchOnMount is disabled globally.
     await queryClient.invalidateQueries({
-      queryKey: ['productLists'],
+      queryKey: productListsQuery.queryKey,
       refetchType: 'all',
     });
   };
 
-  return <Products key={list.id} list={list} onSaved={invalidate} />;
+  return (
+    <Products
+      key={`${list.id}:${saved}`}
+      list={list}
+      saved={saved}
+      onSaved={invalidate}
+    />
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -345,15 +447,18 @@ function fingerprint(draft: DraftProduct[]): string {
 
 function Products({
   list,
+  saved,
   onSaved,
 }: {
   list: ListData;
+  saved: string;
   onSaved: () => Promise<void> | void;
 }) {
   const listId = list.id;
-  const products = list.products;
+  // Initialised once per mount; the parent remounts this when the saved
+  // products change.
   const [draft, setDraft] = useState<DraftProduct[]>(() =>
-    products.map(toDraft),
+    list.products.map(toDraft),
   );
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingKey, setEditingKey] = useState<string | null>(null);
@@ -361,11 +466,6 @@ function Products({
   const tempSeq = useRef(0);
   const justDragged = useRef(false);
 
-  useEffect(() => {
-    setDraft(products.map(toDraft));
-  }, [products]);
-
-  const saved = useMemo(() => fingerprint(products.map(toDraft)), [products]);
   const dirty = useMemo(() => fingerprint(draft), [draft]) !== saved;
 
   // Warn before navigating away (incl. switching lists) or unloading with

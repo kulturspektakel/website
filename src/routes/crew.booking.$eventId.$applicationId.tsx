@@ -53,7 +53,11 @@ import {
 } from '../utils/enums';
 import {and, desc, eq, gte, ne} from 'drizzle-orm';
 import {db} from '../server/db.server';
-import {bandApplication, bandApplicationSimilarity} from '../server/db/schema';
+import {
+  bandApplication,
+  bandApplicationSimilarity,
+  bandPlaying,
+} from '../server/db/schema';
 import {Avatar} from '../components/chakra-snippets/avatar';
 import {BandName} from '../components/booking/BandName';
 import {BandApplicationRating} from '../components/booking/BandApplicationRating';
@@ -107,7 +111,6 @@ import {
 } from '../components/booking/stageMatrixShared';
 import {KULT_LOCATION} from '../utils/kultLocation';
 import {meanRating} from '../utils/meanRating';
-import {normalizeBandName} from '../utils/normalizeBandName';
 import {
   isValidSpotifyArtistId,
   spotifyArtistUrl,
@@ -174,6 +177,7 @@ const loadBandApplicationDetail = createServerFn()
         hasPreviouslyPlayed: true,
         repertoire: true,
         imageUrl: true,
+        normalizedName: true,
         // Rating, tags, stage and comments aren't loaded here: they come
         // live from the booking page's collections.
       },
@@ -182,17 +186,18 @@ const loadBandApplicationDetail = createServerFn()
       throw notFound();
     }
 
-    // Build the band's history timeline. A band has no stable id — it's matched
-    // across events by its normalized name (same approach as the booking
-    // table's `playedLastYear`). Fetch all applications + performances with a
-    // lean select and filter in JS so the exact normalization is reused.
-    const norm = normalizeBandName(a.bandname);
-    const [allApplications, allPerformances, similar] = await Promise.all([
+    // Build the band's history timeline. A band has no stable id: it's matched
+    // across events by its normalized name, a generated, indexed column on
+    // both tables (`normalize_band_name`, migrations 0014 and 0015). Never null: it's
+    // derived from a NOT NULL column by a STRICT function.
+    const {normalizedName, ...application} = a;
+    const sameBand = normalizedName ?? '';
+    const [applications, performances, similar] = await Promise.all([
       db.query.bandApplication
         .findMany({
+          where: eq(bandApplication.normalizedName, sameBand),
           columns: {
             id: true,
-            bandname: true,
             createdAt: true,
             lastContactedAt: true,
           },
@@ -210,7 +215,8 @@ const loadBandApplicationDetail = createServerFn()
           })),
         ),
       db.query.bandPlaying.findMany({
-        columns: {name: true, startTime: true, endTime: true},
+        where: eq(bandPlaying.normalizedName, sameBand),
+        columns: {startTime: true, endTime: true},
         with: {
           area: {columns: {displayName: true}},
           event: {columns: {name: true}},
@@ -241,10 +247,7 @@ const loadBandApplicationDetail = createServerFn()
     ]);
 
     const timeline: TimelineEntry[] = [];
-    for (const x of allApplications) {
-      if (normalizeBandName(x.bandname) !== norm) {
-        continue;
-      }
+    for (const x of applications) {
       // The current application is already the subject of the dialog — only
       // show applications from other events in the history.
       if (x.id !== id) {
@@ -273,10 +276,7 @@ const loadBandApplicationDetail = createServerFn()
         });
       }
     }
-    for (const x of allPerformances) {
-      if (normalizeBandName(x.name) !== norm) {
-        continue;
-      }
+    for (const x of performances) {
       timeline.push({
         kind: 'performance',
         date: x.startTime,
@@ -297,7 +297,7 @@ const loadBandApplicationDetail = createServerFn()
     );
 
     return {
-      ...a,
+      ...application,
       timeline,
       similar,
       apiKey: process.env.GOOGLE_MAPS_API_KEY,

@@ -10,7 +10,7 @@ import {withTxid} from './withTxid.server';
 // "between", 0–4) — stored as two nullable columns. `null` on either clears both
 // (mirrors rateBandApplication's "rating 0 = clear" branch). crewAuth gates the
 // call; the assignment itself isn't viewer-attributed.
-export const setBandApplicationStage = createServerFn()
+export const setBandApplicationStage = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({

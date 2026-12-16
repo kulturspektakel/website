@@ -1,4 +1,5 @@
 import {List, ListItem, Center, Spinner} from '@chakra-ui/react';
+import type {ListRootProps} from '@chakra-ui/react';
 import type {UseComboboxPropGetters} from 'downshift';
 
 export default function DropdownMenu<T>({
@@ -10,6 +11,7 @@ export default function DropdownMenu<T>({
   highlightedIndex,
   itemRenderer,
   keyExtractor,
+  menuProps,
 }: {
   getItemProps: UseComboboxPropGetters<T>['getItemProps'];
   getMenuProps: UseComboboxPropGetters<T>['getMenuProps'];
@@ -19,6 +21,7 @@ export default function DropdownMenu<T>({
   loading: boolean;
   data: T[];
   highlightedIndex: number;
+  menuProps?: ListRootProps;
 }) {
   return (
     <List.Root
@@ -32,6 +35,7 @@ export default function DropdownMenu<T>({
       w="100%"
       visibility={isOpen ? 'visible' : 'hidden'}
       listStyle="none"
+      {...menuProps}
       {...getMenuProps()}
     >
       {data.map((band, index) => (

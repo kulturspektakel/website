@@ -5,7 +5,7 @@ import {and, eq} from 'drizzle-orm';
 import {bandApplicationTag} from './db/schema';
 import {withTxid} from './withTxid.server';
 
-export const removeBandApplicationTag = createServerFn()
+export const removeBandApplicationTag = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(z.object({applicationId: z.string(), tag: z.string()}))
   .handler(async ({data, context}) => {

@@ -409,6 +409,16 @@ export type AudioInputOption = {deviceId: string; label: string};
 // signature saying `AudioInputOption[]` for a list of speakers reads as a mistake.
 export type AudioOutputOption = AudioInputOption;
 
+// Whether two device lists say the same thing, so a refresh can keep the previous array
+// when nothing changed — a new array every time would be a new slice and a re-render that
+// asks again, which is a loop rather than a refresh.
+export const sameOptions = (
+  a: readonly AudioInputOption[],
+  b: readonly AudioInputOption[],
+): boolean =>
+  a.length === b.length &&
+  a.every((o, i) => o.deviceId === b[i]!.deviceId && o.label === b[i]!.label);
+
 // One addressable output of the chosen device. Its own type rather than a number, because
 // what the panel puts in front of a reader is the name and what the audio graph wants is the
 // index, and the two are only related by the table in outputChannelOptions.

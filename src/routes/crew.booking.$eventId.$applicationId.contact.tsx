@@ -87,7 +87,7 @@ const loadContactData = createServerFn()
 
 // Enqueues a Cloud Task that sends the email via the Gmail API (impersonating
 // booking@kulturspektakel.de) so it shows up in that account's Sent folder.
-const sendBandContactEmail = createServerFn()
+const sendBandContactEmail = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({

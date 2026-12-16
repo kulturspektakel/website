@@ -10,22 +10,23 @@ import {multiPage} from '../server/markdownText.server';
 import {seo} from '../utils/seo';
 
 const loader = createServerFn().handler(async () => {
-  const pages = await multiPage([
-    'speisen-getraenke',
-    'sport',
-    'kinderkult',
-    'workshops',
-  ] as const);
-
-  const productLists = await db
-    .select({
-      id: productList.id,
-      name: productList.name,
-      emoji: productList.emoji,
-      description: productList.description,
-    })
-    .from(productList)
-    .where(eq(productList.active, true));
+  const [pages, productLists] = await Promise.all([
+    multiPage([
+      'speisen-getraenke',
+      'sport',
+      'kinderkult',
+      'workshops',
+    ] as const),
+    db
+      .select({
+        id: productList.id,
+        name: productList.name,
+        emoji: productList.emoji,
+        description: productList.description,
+      })
+      .from(productList)
+      .where(eq(productList.active, true)),
+  ]);
 
   return {
     ...pages,

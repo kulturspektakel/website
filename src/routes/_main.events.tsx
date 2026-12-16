@@ -18,10 +18,7 @@ import {EventType} from '../utils/enums';
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {seo} from '../utils/seo';
-import {listEvents} from '../server/eventQuery.server';
-import {directusImage} from '../server/directusImage.server';
-import {markdownText} from '../server/markdownText.server';
-import {immichAlbumAssets} from '../server/immich.server';
+import {listEvents, withEventMedia} from '../server/eventQuery.server';
 
 const loader = createServerFn()
   .validator(
@@ -34,21 +31,7 @@ const loader = createServerFn()
       limit: 10,
     });
 
-    return Promise.all(
-      res.map(async (e) => {
-        const lineupAnnounced =
-          !e.lineupAnnouncementTime || e.lineupAnnouncementTime <= new Date();
-        return {
-          ...e,
-          bandPlayings: lineupAnnounced ? e.bandPlayings : [],
-          description: e.description ? await markdownText(e.description) : null,
-          poster: await directusImage(e.poster),
-          immich: e.immichAlbumShareUrl
-            ? await immichAlbumAssets(e.immichAlbumShareUrl, 20)
-            : null,
-        };
-      }),
-    );
+    return withEventMedia(res, 20);
   });
 
 const PAGE_SIZE = 10;
@@ -82,14 +65,12 @@ export default function Events() {
       getNextPageParam: (lastPage) =>
         lastPage.length ? lastPage[lastPage.length - 1].id : undefined,
       initialPageParam: undefined as string | undefined,
-      initialData: {
-        pages: [
-          initialData.filter(
-            (e) => eventType === 'ALL' || e.eventType === eventType,
-          ),
-        ],
-        pageParams: [],
-      },
+      // The loader only fetched the unfiltered first page; other types must
+      // fetch their own (a client-side filter of it would miss older events).
+      initialData:
+        eventType === 'ALL'
+          ? {pages: [initialData], pageParams: [undefined]}
+          : undefined,
     });
 
   const hasNextPage = data?.pages[data.pages.length - 1].length === PAGE_SIZE;

@@ -42,16 +42,4 @@ describe('handleCrewCardEnrolled', () => {
       value: 'AB:01:FF',
     });
   });
-
-  test('throws when Slack rejects the post', async () => {
-    slackApiRequest.mockResolvedValue({ok: false, error: 'channel_not_found'});
-    await expect(
-      handleCrewCardEnrolled(
-        enrolledRequest({
-          crewCardId: [0x01],
-          validUntil: '2026-08-15T00:00:00.000Z',
-        }),
-      ),
-    ).rejects.toThrow();
-  });
 });

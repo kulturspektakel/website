@@ -49,15 +49,23 @@ describe('handleCreateBandApplication', () => {
     const res = await handleCreateBandApplication(request('app1'));
     expect(res.status).toBe(204);
 
-    expect(enqueueGcpTask).toHaveBeenCalledWith('send-email', {
-      template: 'confirmBandApplication',
-      variables: {bandname: 'The Testers', eventYear: '2026'},
-      to: 'band@example.test',
-      from: 'Kulturspektakel Gauting Booking <booking@kulturspektakel.de>',
-    });
-    expect(enqueueGcpTask).toHaveBeenCalledWith('band-application-distance', {
-      id: 'app1',
-    });
+    expect(enqueueGcpTask).toHaveBeenCalledWith(
+      'send-email',
+      {
+        template: 'confirmBandApplication',
+        variables: {bandname: 'The Testers', eventYear: '2026'},
+        to: 'band@example.test',
+        from: 'Kulturspektakel Gauting Booking <booking@kulturspektakel.de>',
+      },
+      {key: expect.any(String)},
+    );
+    expect(enqueueGcpTask).toHaveBeenCalledWith(
+      'band-application-distance',
+      {
+        id: 'app1',
+      },
+      {key: expect.any(String)},
+    );
     expect(slackApiRequest).toHaveBeenCalledWith(
       'chat.postMessage',
       expect.objectContaining({channel: 'C3U99AB54'}),
@@ -87,6 +95,7 @@ describe('handleCreateBandApplication', () => {
       expect.objectContaining({
         from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
       }),
+      {key: expect.any(String)},
     );
   });
 

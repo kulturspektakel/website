@@ -51,11 +51,13 @@ const loadCrewViewer = createServerFn()
   .handler(({context}) => context.viewer);
 
 export const Route = createFileRoute('/crew')({
-  beforeLoad: async ({location, preload}) => {
-    // Not for preloads (hovered links, the booking modal's neighbours): there's
-    // no page to redirect yet, and their loaders are behind `crewAuth` anyway.
-    // The check runs when the navigation actually happens.
-    if (preload) {
+  beforeLoad: async ({location, cause}) => {
+    // Only when /crew is entered (SSR or a client navigation into it), not on
+    // every navigation within it ('stay', e.g. each step through the booking
+    // modal) or on preloads: every crew RPC is behind `crewAuth` anyway, so
+    // this is only about redirecting to login instead of showing an error.
+    // A session that expires mid-visit therefore shows `CrewError`.
+    if (cause !== 'enter') {
       return;
     }
     const login = await crewLoginUrl({data: location.href});

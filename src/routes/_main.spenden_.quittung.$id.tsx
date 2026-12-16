@@ -10,7 +10,7 @@ import DateString from '../components/DateString';
 import {useMutation} from '@tanstack/react-query';
 import z from 'zod';
 import {FormikProvider, useFormik} from 'formik';
-import {toFormikValidationSchema} from 'zod-formik-adapter';
+import {toFormikValidationSchema} from '../utils/formikZod';
 import {ConnectedField} from '../components/forms/ConnectedField';
 
 const FormSchema = z.object({
@@ -59,7 +59,7 @@ const loader = createServerFn()
     return data;
   });
 
-const setData = createServerFn()
+const setData = createServerFn({method: 'POST'})
   .validator(FormSchemaWithId)
   .handler(async ({data: {id, ...data}}) => {
     // Only once: a receipt that was already issued isn't rewritten.

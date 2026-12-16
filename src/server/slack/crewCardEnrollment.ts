@@ -15,7 +15,7 @@ export async function showCrewCardAssignmentModal(
   triggerId: string,
   responseUrl: string,
 ) {
-  const response = await slackApiRequest('views.open', {
+  await slackApiRequest('views.open', {
     trigger_id: triggerId,
     view: {
       callback_id: 'assign-crew-card',
@@ -62,11 +62,6 @@ export async function showCrewCardAssignmentModal(
       ],
     },
   });
-
-  if (!response.ok) {
-    console.error(response);
-    throw new Error(response.error);
-  }
 }
 
 export async function assignCrewCard(

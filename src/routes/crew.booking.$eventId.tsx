@@ -49,9 +49,13 @@ import {useVirtualizer} from '@tanstack/react-virtual';
 import type {WithVirtualProps} from '@tanstack/react-db';
 
 import {BAND_GENRE_CATEGORY_OPTIONS} from '../utils/genreCategories';
-import {eq} from 'drizzle-orm';
+import {and, eq, inArray} from 'drizzle-orm';
 import {db} from '../server/db.server';
-import {bandPlaying, event as eventTable} from '../server/db/schema';
+import {
+  bandApplication,
+  bandPlaying,
+  event as eventTable,
+} from '../server/db/schema';
 import {sealBookingQueries} from '../server/realtime.server';
 import {Tooltip} from '../components/chakra-snippets/tooltip';
 import {BandName} from '../components/booking/BandName';
@@ -63,6 +67,7 @@ import {
   bookingCollections,
   useLiveRows,
 } from '../components/booking/bookingCollections';
+import {type RowCache, reuseRows} from '../components/booking/reuseRows';
 import {StageMatrixReadonly} from '../components/booking/StageMatrixReadonly';
 import {StageMatrix} from '../components/booking/StageMatrix';
 import {
@@ -85,7 +90,6 @@ import {
   MenuTrigger,
 } from '../components/chakra-snippets/menu';
 import {seo} from '../utils/seo';
-import {normalizeBandName} from '../utils/normalizeBandName';
 import {meanRating} from '../utils/meanRating';
 import {BandSearch} from '../components/booking/BandSearch';
 import {BookingRowsContext} from '../components/booking/bookingRowsContext';
@@ -109,25 +113,39 @@ const loadBookingPage = createServerFn()
   .validator((eventId: string) => eventId)
   .handler(async ({data: eventId}) => {
     const prevId = previousEventId(eventId);
-    const [event, lastYearBands] = await Promise.all([
+    const [event, playedLastYear] = await Promise.all([
       db.query.event.findFirst({
         where: eq(eventTable.id, eventId),
         columns: {id: true},
       }),
+      // This event's applications from a band that played the previous one,
+      // matched by `normalizedName` (see `normalize_band_name`). Computed on
+      // load, so an application that arrives or is renamed while the page is
+      // open gets the tag on the next load.
       prevId
         ? db
-            .select({name: bandPlaying.name})
-            .from(bandPlaying)
-            .where(eq(bandPlaying.eventId, prevId))
+            .select({id: bandApplication.id})
+            .from(bandApplication)
+            .where(
+              and(
+                eq(bandApplication.eventId, eventId),
+                inArray(
+                  bandApplication.normalizedName,
+                  db
+                    .select({name: bandPlaying.normalizedName})
+                    .from(bandPlaying)
+                    .where(eq(bandPlaying.eventId, prevId)),
+                ),
+              ),
+            )
+            .then((rows) => rows.map((r) => r.id))
         : [],
     ]);
     if (!event) {
       throw notFound();
     }
     return {
-      // Normalized names, matched against the live band names on the client so
-      // a rename is picked up too.
-      playedLastYear: lastYearBands.map((b) => normalizeBandName(b.name)),
+      playedLastYear,
       sealed: await sealBookingQueries(eventId),
     };
   });
@@ -475,9 +493,19 @@ function channelScore(
   );
 }
 
+// Everything one table row is built from: its application and that
+// application's slices of the other collections.
+type RowInputs = Pick<BandApplicationRow, 'playedLastYear' | 'tags'> & {
+  application: BookingApplication;
+  raters: BandApplicationRow['raters'];
+  comments: BandApplicationRow['comments'];
+};
+
 // The table's rows, joined on the client from the event's live collections and
-// rebuilt whenever any of them changes. Built once by the page and shared with
-// the detail modal through `BookingRowsContext`, so both show the same
+// rejoined whenever any of them changes. A row whose inputs didn't change keeps
+// its object (see `reuseRows`), so the memoized `RowCells` skips it: a remote
+// edit re-renders only the rows it touched. Built once by the page and shared
+// with the detail modal through `BookingRowsContext`, so both show the same
 // (optimistic) state.
 function useBookingRows(eventId: string) {
   const {playedLastYear} = Route.useLoaderData();
@@ -486,6 +514,7 @@ function useBookingRows(eventId: string) {
   const ratings = useLiveRows(live.ratings);
   const tags = useLiveRows(live.tags);
   const comments = useLiveRows(live.comments);
+  const rowCache = useRef<RowCache<RowInputs, BookingRow>>(new Map());
 
   return useMemo(() => {
     const lastYear = new Set(playedLastYear);
@@ -493,39 +522,51 @@ function useBookingRows(eventId: string) {
     const tagsByApplication = groupBy(tags, (t) => t.bandApplicationId);
     const commentsByApplication = groupBy(comments, (c) => c.bandApplicationId);
 
-    return (
-      [...applications]
-        // Oldest first so the newest applications land at the bottom.
-        .sort(
-          (a, b) =>
-            a.createdAt.getTime() - b.createdAt.getTime() ||
-            a.id.localeCompare(b.id),
-        )
-        .map((a) => {
+    const items = [...applications]
+      // Oldest first so the newest applications land at the bottom.
+      .sort(
+        (a, b) =>
+          a.createdAt.getTime() - b.createdAt.getTime() ||
+          a.id.localeCompare(b.id),
+      )
+      .map((a): [string, RowInputs] => [
+        a.id,
+        {
+          application: a,
+          playedLastYear: lastYear.has(a.id),
           // `groupBy` returns fresh arrays, so sorting in place is fine.
-          const raters = (ratersByApplication.get(a.id) ?? []).sort((x, y) =>
+          raters: (ratersByApplication.get(a.id) ?? []).sort((x, y) =>
             x.displayName.localeCompare(y.displayName),
-          );
-          return decorateRow({
-            ...a,
-            numberOfNonMaleArtists: a.numberOfNonMaleArtists ?? 0,
-            instagramFollower: a.instagramFollower ?? 0,
-            facebookLikes: a.facebookLikes ?? 0,
-            spotifyMonthlyListeners: a.spotifyMonthlyListeners ?? 0,
-            tags: (tagsByApplication.get(a.id) ?? [])
-              .map((t) => t.tag)
-              .sort((x, y) => x.localeCompare(y)),
-            playedLastYear: lastYear.has(normalizeBandName(a.bandname)),
-            wasContacted: a.contactedByViewerId != null,
-            raters,
-            averageRating: meanRating(raters),
-            comments: (commentsByApplication.get(a.id) ?? []).sort(
-              (x, y) => x.createdAt.getTime() - y.createdAt.getTime(),
-            ),
-          });
-        })
-    );
+          ),
+          tags: (tagsByApplication.get(a.id) ?? [])
+            .map((t) => t.tag)
+            .sort((x, y) => x.localeCompare(y)),
+          comments: (commentsByApplication.get(a.id) ?? []).sort(
+            (x, y) => x.createdAt.getTime() - y.createdAt.getTime(),
+          ),
+        },
+      ]);
+    // Reading and replacing the cache during render is safe even for a
+    // discarded render: reuse is decided by value, never by which pass built
+    // the cached row.
+    const {rows, cache} = reuseRows(rowCache.current, items, buildRow);
+    rowCache.current = cache;
+    return rows;
   }, [playedLastYear, applications, ratings, tags, comments]);
+}
+
+function buildRow({application: a, raters, ...rest}: RowInputs): BookingRow {
+  return decorateRow({
+    ...a,
+    ...rest,
+    numberOfNonMaleArtists: a.numberOfNonMaleArtists ?? 0,
+    instagramFollower: a.instagramFollower ?? 0,
+    facebookLikes: a.facebookLikes ?? 0,
+    spotifyMonthlyListeners: a.spotifyMonthlyListeners ?? 0,
+    wasContacted: a.contactedByViewerId != null,
+    raters,
+    averageRating: meanRating(raters),
+  });
 }
 
 function groupBy<T>(items: T[], key: (item: T) => string) {
@@ -761,27 +802,34 @@ function SortArrows({sorted}: {sorted: false | 'asc' | 'desc'}) {
   );
 }
 
-// A row's cells are expensive to render (avatars, several tooltips per rating).
-// `row` identity is stable across scroll frames (TanStack memoizes the row
-// model), so memoizing here skips re-rendering rows that stay in view while
-// scrolling — only newly-entering rows do real work.
-const RowCells = memo(function RowCells({row}: {row: TableRow<BookingRow>}) {
-  return (
-    <>
-      {row.getVisibleCells().map((cell) => (
-        <Box
-          key={cell.id}
-          {...cellLayout(cell.column.columnDef.meta)}
-          px="2"
-          py="1"
-          minW="0"
-        >
-          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-        </Box>
-      ))}
-    </>
-  );
-});
+// A row's cells are expensive to render (avatars, several tooltips per rating),
+// so they re-render only when what they show changes. TanStack creates new
+// `Row` objects whenever `data` changes, but the cells read nothing from it
+// except `original` (kept for unchanged applications, see `useBookingRows`)
+// and `index` (the "#" column; also determines `row.id`). Columns and their
+// visibility never change, and the active-row highlight lives on the parent.
+const RowCells = memo(
+  function RowCells({row}: {row: TableRow<BookingRow>}) {
+    return (
+      <>
+        {row.getVisibleCells().map((cell) => (
+          <Box
+            key={cell.id}
+            {...cellLayout(cell.column.columnDef.meta)}
+            px="2"
+            py="1"
+            minW="0"
+          >
+            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+          </Box>
+        ))}
+      </>
+    );
+  },
+  (prev, next) =>
+    prev.row.original === next.row.original &&
+    prev.row.index === next.row.index,
+);
 
 // The visible row Arrow Down/Up would open next, stepping from where the open
 // application last sat (`last`, kept up to date on every render). When its row

@@ -111,10 +111,19 @@ async function checkoutSessionCompleted(session: Stripe.Checkout.Session) {
 
   const formattedAmount = currencyFormat.format(session.amount_total / 100);
 
-  await slackApiRequest('chat.postMessage', {
-    channel: SlackChannel.zuschuesse,
-    text: `💰 ${formattedAmount} Spende von *${name ?? billingName ?? 'Unbekannt'}*`,
-  });
+  // Not thrown: the donation is already recorded, so a Stripe retry would
+  // stop at the `existing` check above and never send the email below.
+  const slack = await slackApiRequest(
+    'chat.postMessage',
+    {
+      channel: SlackChannel.zuschuesse,
+      text: `💰 ${formattedAmount} Spende von *${name ?? billingName ?? 'Unbekannt'}*`,
+    },
+    {allowError: true},
+  );
+  if (!slack.ok) {
+    console.error(`[stripe] Slack donation post failed: ${slack.error}`);
+  }
 
   if (email) {
     await enqueueGcpTask('send-email', {

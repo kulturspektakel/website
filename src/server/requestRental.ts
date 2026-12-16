@@ -7,7 +7,7 @@ import {rentalRequestSchema} from '../utils/verleih';
  * validates and hands off to the `create-rental-request` task, which does
  * the notifying (Slack, lager@, confirmation to the requester) with retries.
  */
-export const requestRental = createServerFn()
+export const requestRental = createServerFn({method: 'POST'})
   .validator(rentalRequestSchema)
   .handler(async ({data}) => {
     await enqueueGcpTask('create-rental-request', data);

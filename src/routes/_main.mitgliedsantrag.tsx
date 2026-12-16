@@ -1,7 +1,7 @@
 import {Heading, Text, Box, VStack, Flex, Button} from '@chakra-ui/react';
 import {Form, Formik} from 'formik';
 import {z} from 'zod';
-import {toFormikValidationSchema} from 'zod-formik-adapter';
+import {toFormikValidationSchema} from '../utils/formikZod';
 import {isValid, printFormat} from 'iban-ts';
 import Steps from '../components/Steps';
 import {useState} from 'react';
@@ -17,12 +17,6 @@ import {seo} from '../utils/seo';
 import {useMutation} from '@tanstack/react-query';
 import {createServerFn} from '@tanstack/react-start';
 import {enqueueGcpTask} from '../server/enqueueGcpTask.server';
-
-const createMembership = createServerFn()
-  .validator((data: any) => data)
-  .handler(async ({data}) => {
-    await enqueueGcpTask('create-membership-application', data);
-  });
 
 const MEMBERSHIP_FEES = {
   kult: {
@@ -116,6 +110,12 @@ const schemaStep2 = z.discriminatedUnion('membership', [
 
 const STEPS = [schemaStep1, schemaStep2] as const;
 export const schema = schemaStep2;
+
+const createMembership = createServerFn({method: 'POST'})
+  .validator(schema)
+  .handler(async ({data}) => {
+    await enqueueGcpTask('create-membership-application', data);
+  });
 
 export const Route = createFileRoute('/_main/mitgliedsantrag')({
   component: Mitgliedsantrag,

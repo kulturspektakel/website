@@ -8,7 +8,7 @@ import {withTxid} from './withTxid.server';
 // optimistic comment and the one that comes back over Realtime share a key.
 // crewAuth resolves the Slack-keyed Viewer onto context.viewer; comments are
 // keyed on that Viewer.id.
-export const postBandApplicationComment = createServerFn()
+export const postBandApplicationComment = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({

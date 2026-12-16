@@ -20,9 +20,12 @@ const loader = createServerFn()
       throw notFound();
     }
 
+    const content = await markdownText(data.content);
     return {
       ...data,
-      content: await markdownText(data.content),
+      content,
+      // Here rather than in `head`, so the converter stays out of the client bundle.
+      metaDescription: markdownToTxt(content.markdown),
     };
   });
 
@@ -33,7 +36,7 @@ export const Route = createFileRoute('/_main/news/$slug')({
     loaderData
       ? seo({
           imageId: loaderData?.content.images[0]?.id,
-          description: markdownToTxt(loaderData.content.markdown),
+          description: loaderData.metaDescription,
           title: loaderData.title,
         })
       : {},

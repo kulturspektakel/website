@@ -9,7 +9,6 @@
 import {auth, gmail, gmail_v1} from '@googleapis/gmail';
 import TurndownService from 'turndown';
 import {slackifyMarkdown} from 'slackify-markdown';
-import {ApiError} from './apiError.server';
 import {slackApiRequest} from './slack.server';
 import {escapeSlack} from './slackEscape';
 import type {KultbotLabel} from './mailClassifier.server';
@@ -530,12 +529,8 @@ export async function showGmailModal(
     userId: 'me',
   });
 
-  const response = await slackApiRequest('views.open', {
+  await slackApiRequest('views.open', {
     trigger_id: triggerId,
     view: gmailModalView(message, account),
   });
-
-  if (!response.ok) {
-    throw new ApiError(502, 'views.open failed', new Error(response.error));
-  }
 }

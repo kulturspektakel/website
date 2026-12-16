@@ -20,9 +20,25 @@ export type SlackApiUser = {
 
 export type SlackApiResponse<T> = ({ok: true} & T) | {ok: false; error: string};
 
+/**
+ * Calls a Slack Web API method. Slack reports failures as HTTP 200 with
+ * `{ok: false}`, so this throws an `ApiError(502)` on those (a Cloud Task then
+ * retries). Pass `{allowError: true}` to get the `{ok: false}` response back
+ * instead, for callers where a failure is an expected outcome.
+ */
+export async function slackApiRequest<T = {}>(
+  endpoint: string,
+  body?: object,
+): Promise<{ok: true} & T>;
+export async function slackApiRequest<T = {}>(
+  endpoint: string,
+  body: object | undefined,
+  options: {allowError: true},
+): Promise<SlackApiResponse<T>>;
 export async function slackApiRequest<T>(
   endpoint: string,
-  body?: Object,
+  body?: object,
+  options?: {allowError: true},
 ): Promise<SlackApiResponse<T>> {
   const token = process.env.SLACK_BOT_TOKEN;
   if (!token) {
@@ -36,7 +52,15 @@ export async function slackApiRequest<T>(
       'Content-type': 'application/json; charset=utf-8',
     },
   });
-  return (await res.json()) as SlackApiResponse<T>;
+  const data = (await res.json()) as SlackApiResponse<T>;
+  if (!data.ok && !options?.allowError) {
+    // Endpoint without its query string, which can carry e.g. an email.
+    throw new ApiError(
+      502,
+      `Slack ${endpoint.split('?')[0]} failed: ${data.error}`,
+    );
+  }
+  return data;
 }
 
 export async function sendMessage(body: {
@@ -48,10 +72,7 @@ export async function sendMessage(body: {
   attachments?: Array<unknown>;
   unfurl_links?: boolean;
 }): Promise<void> {
-  const res = await slackApiRequest('chat.postMessage', body);
-  if (!res.ok) {
-    throw new Error(res.error);
-  }
+  await slackApiRequest('chat.postMessage', body);
 }
 
 export async function fetchUser(
@@ -59,6 +80,8 @@ export async function fetchUser(
 ): Promise<SlackApiUser | undefined> {
   const res = await slackApiRequest<{user: SlackApiUser}>(
     `users.info?user=${user}`,
+    undefined,
+    {allowError: true},
   );
   if (!res.ok) {
     console.error(res);
@@ -90,12 +113,6 @@ export async function conversationMembers(channel: string): Promise<string[]> {
         cursor ? `&cursor=${encodeURIComponent(cursor)}` : ''
       }`,
     );
-    if (!res.ok) {
-      throw new ApiError(
-        502,
-        `Slack conversations.members failed: ${res.error}`,
-      );
-    }
     members.push(...res.members);
     cursor = res.response_metadata?.next_cursor || undefined;
     if (!cursor) {
@@ -116,7 +133,7 @@ export async function unfurl(body: {
   ts: string;
   unfurls: Record<string, unknown>;
 }): Promise<void> {
-  const res = await slackApiRequest('chat.unfurl', body);
+  const res = await slackApiRequest('chat.unfurl', body, {allowError: true});
   if (!res.ok) {
     console.error(res);
   }

@@ -42,7 +42,7 @@ import {db} from '../server/db.server';
 import {bandApplication} from '../server/db/schema';
 import {enqueueGcpTask} from '../server/enqueueGcpTask.server';
 import z from 'zod';
-import {toFormikValidationSchema} from 'zod-formik-adapter';
+import {toFormikValidationSchema} from '../utils/formikZod';
 import {GenreCategory, HeardAboutBookingFrom} from '../utils/enums';
 
 // Server schema validates step3 + eventId and transforms spotifyArtist

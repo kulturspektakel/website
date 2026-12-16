@@ -52,7 +52,7 @@ export async function openNuclinoLoginModal(
   url.searchParams.append('nonce', nonce);
   url.searchParams.append('redirect', nuclinoSsoUrl.toString());
 
-  const response = await slackApiRequest('views.open', {
+  await slackApiRequest('views.open', {
     trigger_id: triggerId,
     view: {
       type: 'modal',
@@ -95,10 +95,6 @@ export async function openNuclinoLoginModal(
       ],
     },
   });
-
-  if (!response.ok) {
-    throw new ApiError(502, 'views.open failed', new Error(response.error));
-  }
 }
 
 /** POST: `/nuclino` slash command → opens the login modal. */

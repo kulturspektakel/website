@@ -24,10 +24,13 @@ export async function immichAlbumAssets(
     return null;
   }
 
+  // Shared by both requests: a slow Immich shouldn't hold up the page.
+  const signal = AbortSignal.timeout(3000);
   try {
     // 1. Resolve the share slug to the underlying album id.
     const linkRes = await fetch(
       `${IMMICH_BASE_URL}/api/shared-links/me?slug=${encodeURIComponent(slug)}`,
+      {signal},
     );
     if (!linkRes.ok) {
       return null;
@@ -44,6 +47,7 @@ export async function immichAlbumAssets(
     // 2. Fetch the album with its assets.
     const albumRes = await fetch(
       `${IMMICH_BASE_URL}/api/albums/${albumId}?slug=${encodeURIComponent(slug)}`,
+      {signal},
     );
     if (!albumRes.ok) {
       return null;

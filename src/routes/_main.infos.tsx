@@ -13,12 +13,29 @@ const loader = createServerFn().handler(async () => {
   const calendarUrl =
     'https://calendar.google.com/calendar/ical/c_d5cfc52054d3dae0761245fee799a7c2c61691fb62554f30ea652adcca183304%40group.calendar.google.com/public/basic.ics';
 
-  const cal = await fetch(calendarUrl).then((res) => res.text());
+  const [cal, pages] = await Promise.all([
+    // The page still renders (without dates) if Google is slow or down.
+    fetch(calendarUrl, {signal: AbortSignal.timeout(3000)})
+      .then((res) => {
+        if (!res.ok) {
+          throw new Error(`Calendar fetch failed: ${res.status}`);
+        }
+        return res.text();
+      })
+      .catch((e) => {
+        console.error(e);
+        return null;
+      }),
+    multiPage(['infos', 'verein']),
+  ]);
 
   return {
     crewCalendar:
-      convertIcsCalendar<IcsCalendar>(undefined, cal)
-        ?.events?.map((e) => ({
+      (cal
+        ? convertIcsCalendar<IcsCalendar>(undefined, cal)
+        : undefined
+      )?.events
+        ?.map((e) => ({
           start: e.start.date,
           end: e.end?.date,
           id: e.uid,
@@ -29,7 +46,7 @@ const loader = createServerFn().handler(async () => {
         .filter((e) => e.start.getTime() > Date.now())
         .sort((a, b) => a.start.getTime() - b.start.getTime()) ?? [],
     calendarUrl,
-    pages: await multiPage(['infos', 'verein']),
+    pages,
   };
 });
 

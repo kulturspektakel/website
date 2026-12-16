@@ -17,7 +17,6 @@ import { Route as SpChar252lmobilRouteImport } from './routes/spülmobil'
 import { Route as VeganRouteImport } from './routes/vegan'
 import { Route as MainIndexRouteImport } from './routes/_main.index'
 import { Route as MainSlugRouteImport } from './routes/_main.$slug'
-import { Route as MainRouteRouteImport } from './routes/_main.Route'
 import { Route as MainAngebotRouteImport } from './routes/_main.angebot'
 import { Route as MainAwarenessRouteImport } from './routes/_main.awareness'
 import { Route as MainBadgesRouteImport } from './routes/_main.badges'
@@ -148,11 +147,6 @@ const MainIndexRoute = MainIndexRouteImport.update({
 const MainSlugRoute = MainSlugRouteImport.update({
   id: '/$slug',
   path: '/$slug',
-  getParentRoute: () => MainRoute,
-} as any)
-const MainRouteRoute = MainRouteRouteImport.update({
-  id: '/Route',
-  path: '/Route',
   getParentRoute: () => MainRoute,
 } as any)
 const MainAngebotRoute = MainAngebotRouteImport.update({
@@ -648,7 +642,6 @@ export interface FileRoutesByFullPath {
   '/spülmobil': typeof SpChar252lmobilRoute
   '/vegan': typeof VeganRoute
   '/$slug': typeof MainSlugRoute
-  '/Route': typeof MainRouteRoute
   '/angebot': typeof MainAngebotRoute
   '/awareness': typeof MainAwarenessRoute
   '/badges': typeof MainBadgesRoute
@@ -748,7 +741,6 @@ export interface FileRoutesByTo {
   '/spülmobil': typeof SpChar252lmobilRoute
   '/vegan': typeof VeganRoute
   '/$slug': typeof MainSlugRoute
-  '/Route': typeof MainRouteRoute
   '/angebot': typeof MainAngebotRoute
   '/awareness': typeof MainAwarenessRoute
   '/badges': typeof MainBadgesRoute
@@ -848,7 +840,6 @@ export interface FileRoutesById {
   '/spülmobil': typeof SpChar252lmobilRoute
   '/vegan': typeof VeganRoute
   '/_main/$slug': typeof MainSlugRoute
-  '/_main/Route': typeof MainRouteRoute
   '/_main/angebot': typeof MainAngebotRoute
   '/_main/awareness': typeof MainAwarenessRoute
   '/_main/badges': typeof MainBadgesRoute
@@ -953,7 +944,6 @@ export interface FileRouteTypes {
     | '/spülmobil'
     | '/vegan'
     | '/$slug'
-    | '/Route'
     | '/angebot'
     | '/awareness'
     | '/badges'
@@ -1053,7 +1043,6 @@ export interface FileRouteTypes {
     | '/spülmobil'
     | '/vegan'
     | '/$slug'
-    | '/Route'
     | '/angebot'
     | '/awareness'
     | '/badges'
@@ -1152,7 +1141,6 @@ export interface FileRouteTypes {
     | '/spülmobil'
     | '/vegan'
     | '/_main/$slug'
-    | '/_main/Route'
     | '/_main/angebot'
     | '/_main/awareness'
     | '/_main/badges'
@@ -1335,13 +1323,6 @@ declare module '@tanstack/react-router' {
       path: '/$slug'
       fullPath: '/$slug'
       preLoaderRoute: typeof MainSlugRouteImport
-      parentRoute: typeof MainRoute
-    }
-    '/_main/Route': {
-      id: '/_main/Route'
-      path: '/Route'
-      fullPath: '/Route'
-      preLoaderRoute: typeof MainRouteRouteImport
       parentRoute: typeof MainRoute
     }
     '/_main/angebot': {
@@ -2023,7 +2004,6 @@ const MainCardHashRouteWithChildren = MainCardHashRoute._addFileChildren(
 
 interface MainRouteChildren {
   MainSlugRoute: typeof MainSlugRoute
-  MainRouteRoute: typeof MainRouteRoute
   MainAngebotRoute: typeof MainAngebotRoute
   MainAwarenessRoute: typeof MainAwarenessRoute
   MainBadgesRoute: typeof MainBadgesRoute
@@ -2052,7 +2032,6 @@ interface MainRouteChildren {
 
 const MainRouteChildren: MainRouteChildren = {
   MainSlugRoute: MainSlugRoute,
-  MainRouteRoute: MainRouteRoute,
   MainAngebotRoute: MainAngebotRoute,
   MainAwarenessRoute: MainAwarenessRoute,
   MainBadgesRoute: MainBadgesRoute,

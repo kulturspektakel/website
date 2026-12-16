@@ -6,6 +6,7 @@ import {asc, eq} from 'drizzle-orm';
 import {db} from '../server/db.server';
 import {productAdditives, productList} from '../server/db/schema';
 import {createServerFn} from '@tanstack/react-start';
+import {queryOptions} from '@tanstack/react-query';
 import {crewAuth} from '../server/crewAuth';
 import {seo} from '../utils/seo';
 
@@ -29,6 +30,13 @@ export const listProductLists = createServerFn()
       updatedByName: viewer?.displayName ?? null,
     }));
   });
+
+// Shared by the overview (which loads it) and the list editor (which
+// invalidates it after a save, since the bude's updatedAt/editor changed).
+export const productListsQuery = queryOptions({
+  queryKey: ['productLists'],
+  queryFn: () => listProductLists(),
+});
 
 export const listAdditives = createServerFn()
   .middleware([crewAuth])
@@ -54,7 +62,7 @@ export const createProductListInput = z.object({
   emoji,
 });
 
-export const createProductList = createServerFn()
+export const createProductList = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(createProductListInput)
   .handler(async ({data}) => {
@@ -72,7 +80,7 @@ export const updateProductListInput = z.object({
   active: z.boolean(),
 });
 
-export const updateProductList = createServerFn()
+export const updateProductList = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(updateProductListInput)
   .handler(async ({data, context}) => {

@@ -4,7 +4,6 @@ import {bandApplication} from '../../server/db/schema';
 import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
 import {slackApiRequest} from '../../server/slack.server';
-import {ApiError} from '../../server/apiError.server';
 import {SlackChannel} from '../../utils/slackChannels';
 
 export type CreateBandApplicationPayload = {id: string};
@@ -31,37 +30,78 @@ export async function handleCreateBandApplication(
   const eventYear = application.event.start.getFullYear();
   const isDJ = application.genreCategory === 'DJ';
 
+  // Keyed by application so a retry (e.g. after Slack failed) doesn't send the
+  // confirmation mail or fan out the enrichment tasks a second time.
+  const key = (task: string) => `${application.id}-${task}`;
   const work: Array<Promise<unknown>> = [
-    enqueueGcpTask('send-email', {
-      template: 'confirmBandApplication',
-      variables: {
-        bandname: application.bandname,
-        eventYear: String(eventYear),
+    enqueueGcpTask(
+      'send-email',
+      {
+        template: 'confirmBandApplication',
+        variables: {
+          bandname: application.bandname,
+          eventYear: String(eventYear),
+        },
+        to: application.email,
+        from: isDJ
+          ? 'Kulturspektakel Gauting <info@kulturspektakel.de>'
+          : 'Kulturspektakel Gauting Booking <booking@kulturspektakel.de>',
       },
-      to: application.email,
-      from: isDJ
-        ? 'Kulturspektakel Gauting <info@kulturspektakel.de>'
-        : 'Kulturspektakel Gauting Booking <booking@kulturspektakel.de>',
-    }),
-    enqueueGcpTask('band-application-distance', {id: application.id}),
-    postSlackAnnouncement(application, isDJ),
+      {key: key('confirmation')},
+    ),
+    enqueueGcpTask(
+      'band-application-distance',
+      {id: application.id},
+      {key: key('distance')},
+    ),
   ];
 
   if (application.demo) {
-    work.push(enqueueGcpTask('band-application-demo', {id: application.id}));
+    work.push(
+      enqueueGcpTask(
+        'band-application-demo',
+        {id: application.id},
+        {key: key('demo')},
+      ),
+    );
   }
   if (application.facebook) {
-    work.push(enqueueGcpTask('facebook-likes', {id: application.id}));
+    work.push(
+      enqueueGcpTask(
+        'facebook-likes',
+        {id: application.id},
+        {key: key('facebook')},
+      ),
+    );
   }
   if (application.instagram) {
-    work.push(enqueueGcpTask('instagram-follower', {id: application.id}));
+    work.push(
+      enqueueGcpTask(
+        'instagram-follower',
+        {id: application.id},
+        {key: key('instagram')},
+      ),
+    );
   }
   if (application.spotifyArtist) {
-    work.push(enqueueGcpTask('spotify-listeners', {id: application.id}));
-    work.push(enqueueGcpTask('spotify-image', {id: application.id}));
+    work.push(
+      enqueueGcpTask(
+        'spotify-listeners',
+        {id: application.id},
+        {key: key('spotify-listeners')},
+      ),
+      enqueueGcpTask(
+        'spotify-image',
+        {id: application.id},
+        {key: key('spotify-image')},
+      ),
+    );
   }
 
   await Promise.all(work);
+  // Last: the only step that isn't deduplicated, so it runs once the rest
+  // has succeeded.
+  await postSlackAnnouncement(application, isDJ);
 
   return new Response(null, {status: 204});
 }
@@ -79,7 +119,7 @@ async function postSlackAnnouncement(
   },
   isDJ: boolean,
 ) {
-  const res = await slackApiRequest('chat.postMessage', {
+  await slackApiRequest('chat.postMessage', {
     channel: isDJ ? SlackChannel.dj : SlackChannel.bandbewerbungen,
     text: `Bewerbung von „${application.bandname}“`,
     blocks: [
@@ -114,11 +154,4 @@ async function postSlackAnnouncement(
       {type: 'divider'},
     ],
   });
-  if (!res.ok) {
-    throw new ApiError(
-      502,
-      'Slack chat.postMessage failed',
-      new Error(JSON.stringify(res)),
-    );
-  }
 }

@@ -8,30 +8,31 @@ import {
   Stack,
   Text,
 } from '@chakra-ui/react';
-import {useQuery, useQueryClient} from '@tanstack/react-query';
+import {useQueryClient, useSuspenseQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {formatDistanceToNow} from 'date-fns';
 import {de} from 'date-fns/locale';
 import {FaChevronRight, FaPlus} from 'react-icons/fa6';
-import {listProductLists} from './crew.produkte';
+import {listProductLists, productListsQuery} from './crew.produkte';
 import {BudeDialog} from '../components/produkte/BudeDialog';
 
 type ProductListItem = Awaited<ReturnType<typeof listProductLists>>[number];
 
 export const Route = createFileRoute('/crew/produkte/')({
-  loader: async () => await listProductLists(),
+  loader: ({context}) => context.queryClient.ensureQueryData(productListsQuery),
   component: ProductListsManager,
 });
 
 function ProductListsManager() {
-  const initial = Route.useLoaderData();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
 
-  const {data: lists} = useQuery({
-    queryKey: ['productLists'],
-    queryFn: () => listProductLists(),
-    initialData: initial,
+  // The loader fills the cache on client navigations. After SSR the client
+  // cache starts empty (there's no query dehydration), so seed it from the
+  // dehydrated loader data instead of suspending and fetching again.
+  const {data: lists} = useSuspenseQuery({
+    ...productListsQuery,
+    initialData: Route.useLoaderData(),
   });
 
   const active = lists.filter((l) => l.active);
@@ -75,7 +76,9 @@ function ProductListsManager() {
         list={null}
         onClose={() => setCreateOpen(false)}
         onSaved={async () => {
-          await queryClient.invalidateQueries({queryKey: ['productLists']});
+          await queryClient.invalidateQueries({
+            queryKey: productListsQuery.queryKey,
+          });
           setCreateOpen(false);
         }}
       />

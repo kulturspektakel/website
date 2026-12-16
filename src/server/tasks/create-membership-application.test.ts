@@ -45,25 +45,33 @@ describe('handleCreateMembershipApplication', () => {
     });
 
     // Internal notification to the Kasse mailbox.
-    expect(enqueueGcpTask).toHaveBeenCalledWith('send-email', {
-      from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
-      to: 'Kulturspektakel Gauting Kasse <kasse@kulturspektakel.de>',
-      subject: 'Mitgliedsantrag Erika Musterfrau',
-      text: expect.stringContaining('Mitgliedsbeitrag: 30,00 €'),
-    });
+    expect(enqueueGcpTask).toHaveBeenCalledWith(
+      'send-email',
+      {
+        from: 'Kulturspektakel Gauting <info@kulturspektakel.de>',
+        to: 'Kulturspektakel Gauting Kasse <kasse@kulturspektakel.de>',
+        subject: 'Mitgliedsantrag Erika Musterfrau',
+        text: expect.stringContaining('Mitgliedsbeitrag: 30,00 €'),
+      },
+      {key: expect.any(String)},
+    );
 
     // Confirmation email to the member, masking the IBAN.
-    expect(enqueueGcpTask).toHaveBeenCalledWith('send-email', {
-      from: 'Kulturspektakel Gauting Kasse <kasse@kulturspektakel.de>',
-      to: 'erika@example.test',
-      template: 'confirmMembership',
-      variables: {
-        iban: 'DE893**************000',
-        senderEmail: 'kasse@kulturspektakel.de',
-        membership: 'Kulturspektakel Gauting e.V.',
-        membershipFee: '30,00 €',
+    expect(enqueueGcpTask).toHaveBeenCalledWith(
+      'send-email',
+      {
+        from: 'Kulturspektakel Gauting Kasse <kasse@kulturspektakel.de>',
+        to: 'erika@example.test',
+        template: 'confirmMembership',
+        variables: {
+          iban: 'DE893**************000',
+          senderEmail: 'kasse@kulturspektakel.de',
+          membership: 'Kulturspektakel Gauting e.V.',
+          membershipFee: '30,00 €',
+        },
       },
-    });
+      {key: expect.any(String)},
+    );
   });
 
   test('foerderverein supporter: uses Förderverein sender and custom fee', async () => {
@@ -95,6 +103,7 @@ describe('handleCreateMembershipApplication', () => {
           membershipFee: '50,00 €',
         }),
       }),
+      {key: expect.any(String)},
     );
   });
 });

@@ -7,7 +7,7 @@ import {withTxid} from './withTxid.server';
 // Add a tag to an application (idempotent — the [bandApplicationId, tag] pair is
 // unique, and `tag` is citext so case-insensitive). Attributed to the crew
 // member via context.viewer.
-export const addBandApplicationTag = createServerFn()
+export const addBandApplicationTag = createServerFn({method: 'POST'})
   .middleware([crewAuth])
   .validator(
     z.object({applicationId: z.string(), tag: z.string().trim().min(1)}),

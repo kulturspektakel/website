@@ -1,5 +1,6 @@
 import type {BoxProps} from '@chakra-ui/react';
 import {Box, Input, Text} from '@chakra-ui/react';
+import DateString from '../DateString';
 import {useTypeahead} from 'tomo-typeahead/react';
 import {FaMagnifyingGlass} from 'react-icons/fa6';
 import {useRef} from 'react';
@@ -7,9 +8,9 @@ import {useCombobox} from 'downshift';
 import DropdownMenu from '../DropdownMenu';
 import {InputGroup} from '../chakra-snippets/input-group';
 import {createServerFn, useServerFn} from '@tanstack/react-start';
-import {desc, sql} from 'drizzle-orm';
+import {desc, eq, or, sql} from 'drizzle-orm';
 import {db} from '../../server/db.server';
-import {bandPlaying} from '../../server/db/schema';
+import {area, bandPlaying} from '../../server/db/schema';
 import {useNavigate} from '@tanstack/react-router';
 
 const serverFn = createServerFn()
@@ -32,11 +33,22 @@ const serverFn = createServerFn()
         name: bandPlaying.name,
         slug: bandPlaying.slug,
         startTime: bandPlaying.startTime,
+        areaName: area.displayName,
       })
       .from(bandPlaying)
+      .innerJoin(area, eq(bandPlaying.areaId, area.id))
       .where(
-        sql`to_tsvector('simple', unaccent(lower(${bandPlaying.name})))
-          @@ to_tsquery('simple', unaccent(lower(${q})))`,
+        or(
+          sql`to_tsvector('simple', unaccent(lower(${bandPlaying.name})))
+            @@ to_tsquery('simple', unaccent(lower(${q})))`,
+          // Word-based search misses names written differently: "mofazz" for
+          // "Mo´fazz", "rustyroad" for "Rusty Road Runners", "days and
+          // decades" for "Days n´ Decades". The stored match key has no
+          // spaces, apostrophes or and/und/n, so also look for the query's key
+          // in it (from 3 characters, so a letter or two doesn't match all).
+          sql`length(normalize_band_name(${query})) >= 3
+            and strpos(${bandPlaying.normalizedName}, normalize_band_name(${query})) > 0`,
+        ),
       )
       .orderBy(desc(bandPlaying.startTime))
       .limit(10);
@@ -98,10 +110,28 @@ export default function Search(props: BoxProps) {
         loading={loading}
         data={data}
         highlightedIndex={highlightedIndex}
+        // Wider than the input (the input is narrow on desktop), anchored to its
+        // right edge since the search sits at the right end of the header.
+        menuProps={{
+          right: '0',
+          w: 'max-content',
+          minW: '100%',
+          maxW: 'min(28rem, calc(100vw - 2rem))',
+        }}
         itemRenderer={(band) => (
-          <Text lineClamp={1}>
-            {band.name} ({band.startTime.getFullYear()})
-          </Text>
+          <>
+            <Text fontWeight="semibold" lineClamp={2}>
+              {band.name}
+            </Text>
+            <Text textStyle="sm" opacity={0.8} lineClamp={1}>
+              {band.startTime.getFullYear()}, {band.areaName}{' '}
+              <DateString
+                date={band.startTime}
+                timeOnly
+                options={{hour: '2-digit', minute: '2-digit'}}
+              />
+            </Text>
+          </>
         )}
         keyExtractor={(band) => band.id}
       />

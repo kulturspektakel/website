@@ -3,7 +3,7 @@ import {Button, Stack, Text, Textarea} from '@chakra-ui/react';
 import {FaWhatsapp} from 'react-icons/fa6';
 import {LuMessageSquare, LuPhone} from 'react-icons/lu';
 import {Formik, Form, Field as FormikField, useFormikContext} from 'formik';
-import {toFormikValidationSchema} from 'zod-formik-adapter';
+import {toFormikValidationSchema} from '../../utils/formikZod';
 import {z} from 'zod';
 import {useMutation} from '@tanstack/react-query';
 import {Alert} from '../chakra-snippets/alert';
