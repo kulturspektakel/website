@@ -3008,14 +3008,6 @@
     fetchdts "^0.2.0"
     seroval "^1.6.7"
 
-"@tanstack/start-static-server-functions@^1.167.45":
-  version "1.167.45"
-  resolved "https://registry.yarnpkg.com/@tanstack/start-static-server-functions/-/start-static-server-functions-1.167.45.tgz#858c10230e42db519fbc6d4634bcb843e558acf4"
-  integrity sha512-KqMiYMjXla5opUrSZ1EezidsbQYyOCmNprbHvLlu59pnmkHSBBBsxSQTomz/1YpHZl0gIb5Xj5li1kO4WeLD/Q==
-  dependencies:
-    "@tanstack/start-client-core" "1.170.40"
-    seroval "^1.6.7"
-
 "@tanstack/start-storage-context@1.167.42":
   version "1.167.42"
   resolved "https://registry.yarnpkg.com/@tanstack/start-storage-context/-/start-storage-context-1.167.42.tgz#ae924d005ef7534eb0a2c43f9bb30e313a61eccf"
@@ -5330,11 +5322,6 @@ cosmiconfig@^7.0.0:
     parse-json "^5.0.0"
     path-type "^4.0.0"
     yaml "^1.10.0"
-
-countup.js@^2.8.0:
-  version "2.10.1"
-  resolved "https://registry.yarnpkg.com/countup.js/-/countup.js-2.10.1.tgz#94b67c994e933e73a551a78ecdf88f434544612a"
-  integrity sha512-UHW/BsPDgVZfN919D4iu2HPv+jJxZUuaR3EhT0ScFZaD446GiQtkMTgOnOyJXdA2AewdlyUk9UvERlTHTbVpcw==
 
 crc-32@^1.2.2:
   version "1.2.2"
@@ -8242,11 +8229,6 @@ netmask@^2.0.2:
   resolved "https://registry.yarnpkg.com/netmask/-/netmask-2.1.2.tgz#9add90fa594a8ac199a21a28ed812bdc5c1abe6c"
   integrity sha512-In/qjEgPWP3EEKRBrATKSHRCcempKN/gUl97rrB1mTreVQfvPGthTJVwNXwbQHtIzzLf1bYyh8M50xpeYk0r6Q==
 
-next-themes@^0.4.6:
-  version "0.4.6"
-  resolved "https://registry.yarnpkg.com/next-themes/-/next-themes-0.4.6.tgz#8d7e92d03b8fea6582892a50a928c9b23502e8b6"
-  integrity sha512-pZvgD5L0IEvX5/9GWyHMf3m8BKiVQwsCMHfoFosXtXBMnaS0ZnIJ9ST4b4NqLVKDEm8QBxoNNGNaBv2JNF6XNA==
-
 nf3@^0.3.24:
   version "0.3.24"
   resolved "https://registry.yarnpkg.com/nf3/-/nf3-0.3.24.tgz#0dd397b032fff24252922ee01fcedc8a0c095134"
@@ -9415,13 +9397,6 @@ react-countdown@^2.3.6:
   integrity sha512-ZfX6S08Hb6x6W6eCn1hMDvxPICI/T30fd+gaeVTCR/2cGZ2WJ3f26e4ImNIMX1fHkopJrUdnRpWXP13/D39+gg==
   dependencies:
     prop-types "^15.7.2"
-
-react-countup@^6.5.3:
-  version "6.5.3"
-  resolved "https://registry.yarnpkg.com/react-countup/-/react-countup-6.5.3.tgz#e892aa3eab2d6ba9c3cdba30bf4ed6764826d848"
-  integrity sha512-udnqVQitxC7QWADSPDOxVWULkLvKUWrDapn5i53HE4DPRVgs+Y5rr4bo25qEl8jSh+0l2cToJgGMx+clxPM3+w==
-  dependencies:
-    countup.js "^2.8.0"
 
 react-dom@^19.3.1:
   version "19.3.1"
