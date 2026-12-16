@@ -108,6 +108,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   dbInsert.mockImplementation((v) => [v]);
   for (const key of Object.keys(moves)) delete moves[key];
+  for (const key of Object.keys(headers)) delete headers[key];
 });
 
 describe('handleGmailClassify', () => {
@@ -183,11 +184,33 @@ describe('handleGmailClassify', () => {
     expect(reply.users.messages.trash).not.toHaveBeenCalled();
     expect(slackApiRequest).toHaveBeenCalled();
 
-    // A reply to a conversation this inbox never had: alone in its thread.
+    // Reply headers pointing at a mail this inbox has: a reply, even if
+    // Gmail didn't thread it.
     headers['in-reply-to'] = '<earlier@example.com>';
-    const orphan = fakeGmail(1);
-    gmailClient.mockResolvedValue(orphan);
+    const known = fakeGmail(1);
+    known.users.messages.list.mockResolvedValue({data: {messages: [{}]}});
+    gmailClient.mockResolvedValue(known);
     await run();
-    expect(orphan.users.messages.insert).not.toHaveBeenCalled();
+    expect(known.users.messages.list).toHaveBeenCalledWith(
+      expect.objectContaining({q: 'rfc822msgid:earlier@example.com'}),
+    );
+    expect(known.users.messages.insert).not.toHaveBeenCalled();
+    expect(known.users.messages.trash).not.toHaveBeenCalled();
+  });
+
+  test('moves a "follow-up" whose referenced mail never reached this inbox', async () => {
+    moves.booking = BOOKING;
+    headers['message-id'] = '<abc@example.com>';
+    headers['in-reply-to'] = '<own-earlier-pitch@example.com>';
+    classifyMessage.mockResolvedValue(probabilities({booking: 0.9}));
+
+    const source = fakeGmail(1);
+    const target = fakeGmail();
+    gmailClient.mockImplementation(async (account: string) =>
+      account === BOOKING ? target : source,
+    );
+    await run();
+    expect(target.users.messages.insert).toHaveBeenCalled();
+    expect(source.users.messages.trash).toHaveBeenCalled();
   });
 });

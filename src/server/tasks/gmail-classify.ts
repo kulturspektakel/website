@@ -162,19 +162,20 @@ async function applyLabels(
 }
 
 /**
- * Only the first message of a thread may be moved, never a reply. Reply
- * headers catch replies to conversations this inbox never had (the thread
- * here would have just one message).
+ * Only the first message of a thread may be moved, never a reply. A mail
+ * counts as a reply if its thread here has other messages, or if a mail its
+ * reply headers reference is in this inbox (received or sent).
+ *
+ * Reply headers alone don't count: cold pitches often "follow up" on the
+ * sender's own earlier mail that never reached us, so they'd never move. The
+ * catch is a genuine reply to a conversation this inbox was never part of —
+ * it looks the same and is moved too (accepted trade-off).
  */
 async function isNewThread(
   gmail: gmail_v1.Gmail,
   message: gmail_v1.Schema$Message,
 ): Promise<boolean> {
-  if (
-    !message.threadId ||
-    getHeaderField(message, 'in-reply-to') ||
-    getHeaderField(message, 'references')
-  ) {
+  if (!message.threadId) {
     return false;
   }
   const {data} = await gmail.users.threads.get({
@@ -182,7 +183,33 @@ async function isNewThread(
     id: message.threadId,
     format: 'minimal',
   });
-  return data.messages?.length === 1;
+  if (data.messages?.length !== 1) {
+    return false;
+  }
+  const known = await Promise.all(
+    referencedMessageIds(message).map((id) =>
+      gmail.users.messages
+        .list({
+          userId: 'me',
+          q: `rfc822msgid:${id}`,
+          maxResults: 1,
+          includeSpamTrash: true,
+        })
+        .then((r) => (r.data.messages?.length ?? 0) > 0),
+    ),
+  );
+  return !known.includes(true);
+}
+
+/** Message-IDs from In-Reply-To and the most recent References (capped). */
+function referencedMessageIds(message: gmail_v1.Schema$Message): string[] {
+  // In-Reply-To last, so the cap below never drops it.
+  const ids = [
+    getHeaderField(message, 'references'),
+    getHeaderField(message, 'in-reply-to'),
+  ].flatMap((h) => h?.match(/<[^<>\s]+>/g) ?? []);
+  // References lists the whole chain oldest-first; the recent end is enough.
+  return [...new Set(ids)].slice(-5).map((id) => id.slice(1, -1));
 }
 
 /**
