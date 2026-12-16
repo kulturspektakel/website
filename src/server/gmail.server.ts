@@ -467,7 +467,7 @@ function chunkBody(body: string): string[] {
  * Build the Block Kit view for the "read email" modal. Read-only — the
  * "Archivieren" and "In GMail öffnen" actions live on the channel message.
  */
-function gmailModalView(message: gmail_v1.Schema$Message, account: string) {
+function gmailModalView(message: gmail_v1.Schema$Message) {
   const subject =
     escapeSlack(getHeaderField(message, 'subject')) ?? '(kein Betreff)';
   const from = escapeSlack(getHeaderField(message, 'from')) ?? '';
@@ -531,6 +531,6 @@ export async function showGmailModal(
 
   await slackApiRequest('views.open', {
     trigger_id: triggerId,
-    view: gmailModalView(message, account),
+    view: gmailModalView(message),
   });
 }

@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {bandApplication} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {getDistanceToKult, getPlace} from '../../server/distanceToKult.server';
 
 export type BandApplicationDistancePayload = {id: string};
@@ -11,11 +10,9 @@ export type BandApplicationDistancePayload = {id: string};
  * Geocodes the applicant's city and stores lat/lng + driving distance to the
  * festival site on the BandApplication row.
  */
-export async function handleBandApplicationDistance(
-  request: Request,
-): Promise<Response> {
-  const {id} = await readJsonPayload<BandApplicationDistancePayload>(request);
-
+export async function handleBandApplicationDistance({
+  id,
+}: BandApplicationDistancePayload): Promise<void> {
   const application = await db.query.bandApplication.findFirst({
     where: eq(bandApplication.id, id),
   });
@@ -31,6 +28,4 @@ export async function handleBandApplicationDistance(
       .set({latitude: data.latitude, longitude: data.longitude, distance})
       .where(eq(bandApplication.id, id));
   }
-
-  return new Response(null, {status: 204});
 }

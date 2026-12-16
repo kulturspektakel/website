@@ -14,6 +14,7 @@ import {coverageGaps, limitBreaches, type LogGap} from './logCoverage';
 import type {LimitLine} from './limitLines';
 import {noiseQueryKeys} from './queries';
 import {logMinuteIndex} from './noise';
+import {decodeProjectLogs} from './projectLogsWire';
 import {pickedWeightings, type PickedSeries} from './level';
 import type {ProjectSelection} from './projectSelection';
 
@@ -90,7 +91,10 @@ export function useProjectLogs({
 } {
   const {data, isFetching} = useQuery({
     queryKey: noiseQueryKeys.projectLogs(projectId),
-    queryFn: () => noiseProjectLogs({data: {projectId}}),
+    // Expanded once here, so the cache holds what every consumer reads (see
+    // projectLogsWire.ts) and no render ever decodes.
+    queryFn: async () =>
+      decodeProjectLogs(await noiseProjectLogs({data: {projectId}})),
     enabled: !live,
     ...LOGS_CACHE,
   });

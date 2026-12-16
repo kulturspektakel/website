@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {bandApplication} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {SlackChannel} from '../../utils/slackChannels';
@@ -14,11 +13,9 @@ export type CreateBandApplicationPayload = {id: string};
  * announces it on Slack, and fans out the enrichment tasks (distance, demo,
  * and — where the applicant provided links — facebook/instagram/spotify).
  */
-export async function handleCreateBandApplication(
-  request: Request,
-): Promise<Response> {
-  const {id} = await readJsonPayload<CreateBandApplicationPayload>(request);
-
+export async function handleCreateBandApplication({
+  id,
+}: CreateBandApplicationPayload): Promise<void> {
   const application = await db.query.bandApplication.findFirst({
     where: eq(bandApplication.id, id),
     with: {event: true},
@@ -102,8 +99,6 @@ export async function handleCreateBandApplication(
   // Last: the only step that isn't deduplicated, so it runs once the rest
   // has succeeded.
   await postSlackAnnouncement(application, isDJ);
-
-  return new Response(null, {status: 204});
 }
 
 async function postSlackAnnouncement(

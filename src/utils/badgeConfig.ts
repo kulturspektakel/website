@@ -6,7 +6,6 @@ import bucket from '@twemoji/svg/1faa3.svg';
 import plane from '@twemoji/svg/2708.svg';
 import moneyBag from '@twemoji/svg/1f4b0.svg';
 import broccoli from '@twemoji/svg/1f966.svg';
-import signOfHorns from '@twemoji/svg/1f918.svg';
 import zap from '@twemoji/svg/26a1.svg';
 import jeans from '@twemoji/svg/1f456.svg';
 import droplet from '@twemoji/svg/1f4a7.svg';

@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {bandApplication} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {runApifyActor} from '../../server/runApifyActor.server';
 import {isInstagramHandle} from '../../utils/instagramHandle';
 
@@ -34,24 +33,22 @@ type ProfileItem = {
  * Unexpected responses throw so Cloud Tasks retries; a handle the actor
  * can't read (error item) is treated as a no-op.
  */
-export async function handleInstagramFollower(
-  request: Request,
-): Promise<Response> {
-  const {id} = await readJsonPayload<InstagramFollowerPayload>(request);
-
+export async function handleInstagramFollower({
+  id,
+}: InstagramFollowerPayload): Promise<void> {
   const application = await db.query.bandApplication.findFirst({
     where: eq(bandApplication.id, id),
   });
   const handle = application?.instagram;
   if (!handle) {
-    return new Response(null, {status: 204});
+    return;
   }
   // Older rows predate the form's handle normalisation and may hold anything.
   // A junk value can't resolve to a profile, and the actor bills per result,
   // so don't pay to find that out.
   if (!isInstagramHandle(handle)) {
     console.error(`Instagram handle ${JSON.stringify(handle)} is not a handle`);
-    return new Response(null, {status: 204});
+    return;
   }
 
   const items = await runApifyActor<ProfileItem>(
@@ -68,7 +65,7 @@ export async function handleInstagramFollower(
     console.error(
       `No Instagram profile for ${handle}: ${item.error} (${item.errorDescription})`,
     );
-    return new Response(null, {status: 204});
+    return;
   }
 
   const count = item?.followersCount;
@@ -82,6 +79,4 @@ export async function handleInstagramFollower(
     .update(bandApplication)
     .set({instagramFollower: count})
     .where(eq(bandApplication.id, id));
-
-  return new Response(null, {status: 204});
 }

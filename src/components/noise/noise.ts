@@ -88,9 +88,10 @@ export type LevelColumn = keyof Omit<HistoryRow, 'minute_epoch'>;
 export type DeviceLog = Partial<Record<LevelColumn, (number | null)[]>>;
 
 // Every monitor of one project over its whole window, from projectLogs — the single
-// payload the project page's map and list read when live mode is off. Sized in the
-// tens of thousands of numbers, which is small enough to hold and slice locally and
-// so replaces what used to be three separate per-view queries.
+// payload the project page's map and list read when live mode is off. Held and sliced
+// locally, so it replaces what used to be three separate per-view queries. A big
+// project runs to millions of values, so it does not travel in this shape: see
+// projectLogsWire.ts.
 export type ProjectLogs = {
   // Epoch ms of index 0, and how far apart neighbouring indices are.
   start: number;

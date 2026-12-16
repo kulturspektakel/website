@@ -13,7 +13,6 @@ import {
   seriesKey,
   traceColumn,
   traceData,
-  type SeriesKind,
 } from './series';
 import {type HistoryRow} from './noise';
 import {LEVEL_METRICS} from './level';

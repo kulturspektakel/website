@@ -52,7 +52,7 @@ export function DeviceMenu({
   }[];
 }) {
   const bluetooth = useBluetooth();
-  const {picked, referenceMic} = useDeviceView();
+  const {picked} = useDeviceView();
   const navigate = useNavigate();
   const [limitsOpen, setLimitsOpen] = useState(false);
   const router = useRouter();

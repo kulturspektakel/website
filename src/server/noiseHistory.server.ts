@@ -21,13 +21,14 @@ import {
   noiseProject,
 } from './db/schema';
 import {
-  decodeDb,
-  logMinuteIndex,
   type DeviceAssignment,
   type LevelColumn,
   type LogGrid,
-  type ProjectLogs,
 } from '../components/noise/noise';
+import {
+  encodeProjectLogs,
+  type ProjectLogsWire,
+} from '../components/noise/projectLogsWire';
 import {limitLine, type LimitLine} from '../components/noise/limitLines';
 import {visibleProjectWindow} from '../components/noise/projectSelection';
 import {MINUTE_MS} from '../components/noise/timeframe';
@@ -304,7 +305,7 @@ const toDeviceAssignment = (row: {
 // index scan on @@unique([deviceId, measuredAt]) and means Postgres never reads a
 // minute the page cannot show. A project holds a handful of assignments, so the
 // branch list stays short.
-export async function projectLogs(projectId: string): Promise<ProjectLogs> {
+export async function projectLogs(projectId: string): Promise<ProjectLogsWire> {
   // The assignments come along with the project rather than in a second round trip:
   // the overlap filter below needs the window this query resolves, and a project holds
   // few enough assignments to filter in memory.
@@ -384,38 +385,7 @@ export async function projectLogs(projectId: string): Promise<ProjectLogs> {
       ),
     );
 
-  // One column per displayable window, filled by index. Every window travels, so the
-  // page's weighting and window pickers change what is shown without another request.
-  const devices: Record<string, Record<LevelColumn, (number | null)[]>> = {};
-  for (const row of rows) {
-    const at = logMinuteIndex(grid, row.measuredAt.getTime());
-    if (at < 0 || at >= minutes) continue;
-    const device = (devices[row.deviceId] ??= Object.fromEntries(
-      LOG_COLUMNS.map(([column]) => [column, new Array(minutes).fill(null)]),
-    ) as Record<LevelColumn, (number | null)[]>);
-    for (const [column, field] of LOG_COLUMNS) {
-      const stored = row[field];
-      // Null on the 5m/30m fields until the device's rolling buffer filled — a window
-      // it cannot yet report, which reads as no level rather than as a zero.
-      if (stored != null) device[column][at] = decodeDb(stored);
-    }
-  }
-
-  return {
-    ...grid,
-    minutes,
-    // A column that stayed null throughout is dropped rather than shipped: the 30m
-    // windows of a short event, and anything predating those columns, would otherwise
-    // be thousands of nulls per device. An absent column reads as "no value" already.
-    devices: Object.fromEntries(
-      Object.entries(devices).map(([deviceId, columns]) => [
-        deviceId,
-        Object.fromEntries(
-          Object.entries(columns).filter(([, values]) =>
-            values.some((v) => v != null),
-          ),
-        ),
-      ]),
-    ),
-  };
+  // Sent as each device's stored codes over the stretch it has rows for, not as
+  // decoded dense columns (see projectLogsWire.ts) — the browser expands it once.
+  return encodeProjectLogs({...grid, minutes}, rows, LOG_COLUMNS);
 }

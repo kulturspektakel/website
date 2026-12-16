@@ -46,6 +46,7 @@
     "drizzle-kit": "0.31.11",
     "pg": "^8.22.0",
     "prettier": "^3.10.3",
+    "seroval": "1.8.2",
     "tailwindcss-email-variants": "^3.0.5",
     "ts-proto": "^2.25.0",
     "tsx": "^4.23.16",

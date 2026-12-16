@@ -10,7 +10,7 @@ import {
   Menu,
 } from '@chakra-ui/react';
 import Search from '../components/lineup/Search';
-import {Suspense, useState} from 'react';
+import {Suspense} from 'react';
 import {Tooltip} from '../components/chakra-snippets/tooltip';
 
 import {Alert, AlertProps} from '../components/chakra-snippets/alert';

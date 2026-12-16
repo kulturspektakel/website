@@ -16,7 +16,6 @@ import {
   refCorrectionBands,
   referenceMicFor,
   sensitivityFromSensFactor,
-  settingsWarnings,
   type BandBin,
 } from './referenceMic';
 

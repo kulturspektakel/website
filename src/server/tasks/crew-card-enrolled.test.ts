@@ -6,14 +6,6 @@ vi.mock('../../server/slack.server', () => ({slackApiRequest}));
 
 const {handleCrewCardEnrolled} = await import('./crew-card-enrolled');
 
-function enrolledRequest(body: unknown) {
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: {'content-type': 'application/json'},
-  });
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   slackApiRequest.mockResolvedValue({ok: true});
@@ -21,14 +13,11 @@ beforeEach(() => {
 
 describe('handleCrewCardEnrolled', () => {
   test('posts an activation message to #crewcards with an assign button', async () => {
-    const res = await handleCrewCardEnrolled(
-      enrolledRequest({
-        crewCardId: [0xab, 0x01, 0xff],
-        // 1 day is subtracted, in Europe/Berlin — should read as the 14th.
-        validUntil: '2026-08-15T00:00:00.000Z',
-      }),
-    );
-    expect(res.status).toBe(204);
+    await handleCrewCardEnrolled({
+      crewCardId: [0xab, 0x01, 0xff],
+      // 1 day is subtracted, in Europe/Berlin — should read as the 14th.
+      validUntil: '2026-08-15T00:00:00.000Z',
+    });
 
     expect(slackApiRequest).toHaveBeenCalledTimes(1);
     const [endpoint, body] = slackApiRequest.mock.calls[0];

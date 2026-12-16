@@ -1,4 +1,3 @@
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {placeAwarenessCall} from '../twilio.server';
 import {parseDialNumbers} from '../twilioRouting';
 
@@ -15,9 +14,9 @@ export type AwarenessCallPayload = {
  * (triggering a Cloud Tasks retry) if no leg could be placed at all — otherwise
  * a retry would re-ring the numbers that already succeeded.
  */
-export async function handleAwarenessCall(request: Request): Promise<Response> {
-  const data = await readJsonPayload<AwarenessCallPayload>(request);
-
+export async function handleAwarenessCall(
+  data: AwarenessCallPayload,
+): Promise<void> {
   const spoken = [
     'Neue Awareness Anfrage über die Website.',
     `Name: ${data.name}.`,
@@ -36,6 +35,4 @@ export async function handleAwarenessCall(request: Request): Promise<Response> {
   if (placed === 0) {
     throw new Error('All awareness call legs failed to place');
   }
-
-  return new Response(null, {status: 204});
 }

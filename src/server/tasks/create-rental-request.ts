@@ -1,5 +1,4 @@
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {sendMessage} from '../../server/slack.server';
 import {SlackChannel} from '../../utils/slackChannels';
 import {locale} from '../../utils/dateUtils';
@@ -41,10 +40,8 @@ const requesterRange = new Intl.DateTimeFormat(locale, {
  * the `send-email` task, so each retries on its own.
  */
 export async function handleCreateRentalRequest(
-  request: Request,
-): Promise<Response> {
-  const data = await readJsonPayload<CreateRentalRequestPayload>(request);
-
+  data: CreateRentalRequestPayload,
+): Promise<void> {
   const start = parseDay(data.range.start);
   const end = parseDay(data.range.end);
   const days = dayCount(data.range);
@@ -104,6 +101,4 @@ ${data.message}
       variables: {range: requesterRange.formatRange(start, end), items},
     }),
   ]);
-
-  return new Response(null, {status: 204});
 }

@@ -40,8 +40,7 @@ describe('handleNuclinoUpdateMessage', () => {
     ]);
     user.mockResolvedValue({firstName: 'A', lastName: 'B'});
 
-    const res = await handleNuclinoUpdateMessage();
-    expect(res.status).toBe(204);
+    await handleNuclinoUpdateMessage();
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -77,13 +76,12 @@ describe('handleNuclinoUpdateMessage', () => {
     );
   });
 
-  test('completes (204) without posting when the Nuclino API is unavailable', async () => {
+  test('completes without posting when the Nuclino API is unavailable', async () => {
     allItems.mockRejectedValueOnce(
       new NuclinoApiError(503, 'Service Unavailable'),
     );
 
-    const res = await handleNuclinoUpdateMessage();
-    expect(res.status).toBe(204);
+    await handleNuclinoUpdateMessage();
     expect(sendMessage).not.toHaveBeenCalled();
   });
 
@@ -108,8 +106,7 @@ describe('handleNuclinoUpdateMessage', () => {
       .mockRejectedValueOnce(new NuclinoApiError(429, 'Too Many Requests'))
       .mockResolvedValueOnce({firstName: 'A', lastName: 'B'});
 
-    const res = await handleNuclinoUpdateMessage();
-    expect(res.status).toBe(204);
+    await handleNuclinoUpdateMessage();
     expect(sendMessage).toHaveBeenCalledTimes(1);
     expect(sendMessage).toHaveBeenCalledWith(
       expect.objectContaining({text: expect.stringContaining('Page B')}),

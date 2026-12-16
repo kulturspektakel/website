@@ -22,12 +22,8 @@ vi.mock('../../server/gmail.server', () => ({
 
 const {handleGmailReminder} = await import('./gmail-reminder');
 
-function reminderRequest(account: string, messageId: string) {
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify({account, messageId}),
-    headers: {'content-type': 'application/json'},
-  });
+function reminderPayload(account: string, messageId: string) {
+  return {account, messageId};
 }
 
 function fakeGmail(
@@ -69,9 +65,7 @@ describe('handleGmailReminder', () => {
       }),
     );
 
-    const res = await handleGmailReminder(reminderRequest(ACCOUNT, MID));
-
-    expect(res.status).toBe(204);
+    await handleGmailReminder(reminderPayload(ACCOUNT, MID));
     expect(deletes).toHaveBeenCalledWith('GmailReminders', [MID]);
     expect(slackApiRequest).toHaveBeenCalledWith(
       'chat.postMessage',
@@ -85,40 +79,34 @@ describe('handleGmailReminder', () => {
   });
 
   test('still cleans up GmailReminders row when account is unknown', async () => {
-    const res = await handleGmailReminder(
-      reminderRequest('unknown@example.test', MID),
-    );
-    expect(res.status).toBe(204);
+    await handleGmailReminder(reminderPayload('unknown@example.test', MID));
     expect(deletes).toHaveBeenCalled();
     expect(gmailClient).not.toHaveBeenCalled();
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 
-  test('message gone (Gmail get returns null) → 204, no Slack', async () => {
+  test('message gone (Gmail get returns null) → no-op, no Slack', async () => {
     gmailClient.mockResolvedValueOnce(fakeGmail({message: null}));
-    const res = await handleGmailReminder(reminderRequest(ACCOUNT, MID));
-    expect(res.status).toBe(204);
+    await handleGmailReminder(reminderPayload(ACCOUNT, MID));
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 
-  test('message no longer in INBOX → 204, no Slack', async () => {
+  test('message no longer in INBOX → no-op, no Slack', async () => {
     gmailClient.mockResolvedValueOnce(
       fakeGmail({message: {labelIds: ['IMPORTANT'], threadId: 't1'}}),
     );
-    const res = await handleGmailReminder(reminderRequest(ACCOUNT, MID));
-    expect(res.status).toBe(204);
+    await handleGmailReminder(reminderPayload(ACCOUNT, MID));
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 
-  test('someone replied (latest in thread != our messageId) → 204, no Slack', async () => {
+  test('someone replied (latest in thread != our messageId) → no-op, no Slack', async () => {
     gmailClient.mockResolvedValueOnce(
       fakeGmail({
         message: {labelIds: ['INBOX'], threadId: 't1'},
         threadLatestMessageId: 'm2-newer-reply',
       }),
     );
-    const res = await handleGmailReminder(reminderRequest(ACCOUNT, MID));
-    expect(res.status).toBe(204);
+    await handleGmailReminder(reminderPayload(ACCOUNT, MID));
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 });

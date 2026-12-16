@@ -5,6 +5,8 @@
     "module": "ESNext",
     "target": "ES2022",
     "skipLibCheck": true,
-    "strict": true
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
   }
 }

@@ -1,4 +1,5 @@
 import {beforeEach, describe, expect, test, vi} from 'vitest';
+import type {CreateRentalRequestPayload} from './create-rental-request';
 
 const {enqueueGcpTask} = vi.hoisted(() => ({enqueueGcpTask: vi.fn()}));
 const {sendMessage} = vi.hoisted(() => ({sendMessage: vi.fn()}));
@@ -8,16 +9,8 @@ vi.mock('../../server/slack.server', () => ({sendMessage}));
 
 const {handleCreateRentalRequest} = await import('./create-rental-request');
 
-function taskRequest(body: unknown) {
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: {'content-type': 'application/json'},
-  });
-}
-
 // ICU sets the dash in a date range between thin spaces (U+2009).
-const payload = {
+const payload: CreateRentalRequestPayload = {
   items: ['zelte', 'spuelmobil'],
   name: 'Erika Musterfrau',
   email: 'erika@example.test',
@@ -34,8 +27,7 @@ beforeEach(() => {
 
 describe('handleCreateRentalRequest', () => {
   test('posts to #spülmobil and sends both emails', async () => {
-    const res = await handleCreateRentalRequest(taskRequest(payload));
-    expect(res.status).toBe(204);
+    await handleCreateRentalRequest(payload);
 
     expect(sendMessage).toHaveBeenCalledWith({
       channel: 'CHEU9SS48',
@@ -71,10 +63,7 @@ describe('handleCreateRentalRequest', () => {
   });
 
   test('without the Spülmobil, only the emails go out', async () => {
-    const res = await handleCreateRentalRequest(
-      taskRequest({...payload, items: ['zelte', 'anderes']}),
-    );
-    expect(res.status).toBe(204);
+    await handleCreateRentalRequest({...payload, items: ['zelte', 'anderes']});
     expect(sendMessage).not.toHaveBeenCalled();
     expect(enqueueGcpTask).toHaveBeenCalledTimes(2);
     expect(enqueueGcpTask).toHaveBeenCalledWith(
@@ -87,21 +76,17 @@ describe('handleCreateRentalRequest', () => {
   });
 
   test('Slack lists no other items when only the Spülmobil is asked for', async () => {
-    await handleCreateRentalRequest(
-      taskRequest({...payload, items: ['spuelmobil']}),
-    );
+    await handleCreateRentalRequest({...payload, items: ['spuelmobil']});
     const text: string = sendMessage.mock.calls[0][0].text;
     expect(text.startsWith('*Neue Spülmobil-Anfrage*\n*Zeitraum:*')).toBe(true);
     expect(text).not.toContain('Außerdem');
   });
 
   test('a single day has no day count', async () => {
-    await handleCreateRentalRequest(
-      taskRequest({
-        ...payload,
-        range: {start: '2026-12-05', end: '2026-12-05'},
-      }),
-    );
+    await handleCreateRentalRequest({
+      ...payload,
+      range: {start: '2026-12-05', end: '2026-12-05'},
+    });
     expect(sendMessage.mock.calls[0][0].text).toContain(
       '*Zeitraum:* Sa., 5. Dezember 2026\n',
     );
@@ -109,9 +94,9 @@ describe('handleCreateRentalRequest', () => {
 
   test('queues no email when Slack fails, so a retry sends each once', async () => {
     sendMessage.mockRejectedValue(new Error('channel_not_found'));
-    await expect(
-      handleCreateRentalRequest(taskRequest(payload)),
-    ).rejects.toThrow('channel_not_found');
+    await expect(handleCreateRentalRequest(payload)).rejects.toThrow(
+      'channel_not_found',
+    );
     expect(enqueueGcpTask).not.toHaveBeenCalled();
   });
 });

@@ -6,8 +6,12 @@ const PUBSUB_TOPIC = 'projects/gmail-reminder-api/topics/mail-reminder';
  * Daily cron (Cloud Scheduler) that refreshes the Gmail Pub/Sub watch on each
  * of our 3 accounts. Gmail watches expire after 7 days, so renewing every 24h
  * keeps them healthy. Replaces the legacy `gmailSubscription` task.
+ *
+ * The only task handler with a non-204 result: a partial failure returns a
+ * plain 500 (each failed account is logged) so Cloud Scheduler records the run
+ * as failed.
  */
-export async function handleGmailWatchRefresh(): Promise<Response> {
+export async function handleGmailWatchRefresh(): Promise<Response | void> {
   const results = await Promise.allSettled(
     GMAIL_ACCOUNTS.map(async (account) => {
       const gmail = await gmailClient(account);
@@ -33,5 +37,4 @@ export async function handleGmailWatchRefresh(): Promise<Response> {
     }
     return new Response('partial failure', {status: 500});
   }
-  return new Response(null, {status: 204});
 }

@@ -58,7 +58,6 @@ export function useCalStore({
   // physical capsule. Empty until the effect below reads storage, because this hook renders
   // on the server too.
   const [cals, setCals] = useState<CalStore>(emptyCalStore);
-  const [panelOpen, setPanelOpen] = useState(false);
 
   useEffect(() => {
     try {

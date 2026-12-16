@@ -2,7 +2,6 @@ import {differenceInDays} from 'date-fns';
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {gmailReminders} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {
   gmailClient,
@@ -27,10 +26,11 @@ export type GmailReminderPayload = {
  * cleanup — even if we decide not to remind, we don't want the row hanging
  * around indefinitely.
  */
-export async function handleGmailReminder(request: Request): Promise<Response> {
-  const {account, messageId, requireLabelId} =
-    await readJsonPayload<GmailReminderPayload>(request);
-
+export async function handleGmailReminder({
+  account,
+  messageId,
+  requireLabelId,
+}: GmailReminderPayload): Promise<void> {
   // A no-op if the row is already gone.
   await db
     .delete(gmailReminders)
@@ -38,7 +38,7 @@ export async function handleGmailReminder(request: Request): Promise<Response> {
 
   const config = GMAIL_REMINDERS[account];
   if (!config) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const gmail = await gmailClient(account);
@@ -54,7 +54,7 @@ export async function handleGmailReminder(request: Request): Promise<Response> {
     // Someone removed the ActionRequired label since — treat it as handled.
     (requireLabelId && !message.data.labelIds.includes(requireLabelId))
   ) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const thread = await gmail.users.threads.get({
@@ -64,7 +64,7 @@ export async function handleGmailReminder(request: Request): Promise<Response> {
   });
   if (thread.data.messages?.at(-1)?.id !== messageId) {
     // Someone has since replied to the thread — no reminder needed.
-    return new Response(null, {status: 204});
+    return;
   }
 
   const age = differenceInDays(new Date(), parseInternalDate(message.data));
@@ -73,6 +73,4 @@ export async function handleGmailReminder(request: Request): Promise<Response> {
     text: `Folgende E-Mail ist seit ${age} Tag${age === 1 ? '' : 'en'} unbeantwortet im Posteingang von ${account}. Kann sie bitte jemand beantworten oder sie archivieren, wenn keine Antwort notwendig ist.`,
     attachments: [slackAttachment(message.data, account, {color: 'warning'})],
   });
-
-  return new Response(null, {status: 204});
 }

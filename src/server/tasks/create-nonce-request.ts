@@ -1,9 +1,10 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {nonceRequest} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest, type SlackApiUser} from '../../server/slack.server';
 import {upsertViewer} from '../../server/upsertViewer.server';
+
+export type CreateNonceRequestPayload = {id: string; email: string};
 
 /**
  * Async half of the Nuclino SSO flow: the user has submitted their email on
@@ -15,13 +16,10 @@ import {upsertViewer} from '../../server/upsertViewer.server';
  * which flips `NonceRequest.status` — the website polls `checkNonceRequest`
  * and proceeds when it sees `Approved`.
  */
-export async function handleCreateNonceRequest(
-  request: Request,
-): Promise<Response> {
-  const {id, email} = await readJsonPayload<{id: string; email: string}>(
-    request,
-  );
-
+export async function handleCreateNonceRequest({
+  id,
+  email,
+}: CreateNonceRequestPayload): Promise<void> {
   const slackUser = await slackApiRequest<{user: SlackApiUser}>(
     `users.lookupByEmail?email=${encodeURIComponent(email)}`,
     undefined,
@@ -29,7 +27,7 @@ export async function handleCreateNonceRequest(
   );
   if (!slackUser.ok) {
     console.warn(`[createNonceRequest] no Slack user for ${email}`);
-    return new Response(null, {status: 204});
+    return;
   }
 
   const viewer = await upsertViewer(slackUser.user);
@@ -70,5 +68,4 @@ export async function handleCreateNonceRequest(
       },
     ],
   });
-  return new Response(null, {status: 204});
 }

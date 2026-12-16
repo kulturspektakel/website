@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {bandApplication} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {runApifyActor} from '../../server/runApifyActor.server';
 import {DemoEmbedType} from '../../utils/enums';
 
@@ -13,11 +12,9 @@ export type BandApplicationDemoPayload = {id: string};
  * SoundCloud / Spotify) into an embeddable id + type stored on the
  * BandApplication.
  */
-export async function handleBandApplicationDemo(
-  request: Request,
-): Promise<Response> {
-  const {id} = await readJsonPayload<BandApplicationDemoPayload>(request);
-
+export async function handleBandApplicationDemo({
+  id,
+}: BandApplicationDemoPayload): Promise<void> {
   const application = await db.query.bandApplication.findFirst({
     where: eq(bandApplication.id, id),
   });
@@ -27,7 +24,7 @@ export async function handleBandApplicationDemo(
   const demo = application.demo?.split(' ').shift();
   // The form keeps unparseable input as typed, so this can be free text.
   if (demo == null || !URL.canParse(demo)) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const url = new URL(demo);
@@ -133,8 +130,6 @@ export async function handleBandApplicationDemo(
     .update(bandApplication)
     .set({demoEmbed, demoEmbedType})
     .where(eq(bandApplication.id, id));
-
-  return new Response(null, {status: 204});
 }
 
 type YouTubeChannelListResponse = {

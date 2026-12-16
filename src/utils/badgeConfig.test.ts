@@ -2,7 +2,6 @@ import {afterAll, beforeAll, describe, expect, test, vi} from 'vitest';
 import {badgeConfig, type BadgeKey} from './badgeConfig';
 import {CardTransactionType} from './enums';
 import {CardActivity} from '../components/kultcard/CardActivities';
-import {sub} from 'date-fns';
 
 const event = Object.freeze({
   start: new Date('2025-07-25 16:00:00+02:00'),

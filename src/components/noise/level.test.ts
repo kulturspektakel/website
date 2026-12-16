@@ -18,7 +18,6 @@ import {
 } from './level';
 import {
   LIVE_SERIES,
-  seriesByKey,
   seriesKey,
   SERIES_KEYS,
   type SeriesKey,

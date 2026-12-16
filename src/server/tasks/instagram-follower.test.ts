@@ -8,12 +8,8 @@ vi.mock('../../server/db.server', () => ({db}));
 
 const {handleInstagramFollower} = await import('./instagram-follower');
 
-function request(id: string) {
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify({id}),
-    headers: {'content-type': 'application/json'},
-  });
+function payload(id: string) {
+  return {id};
 }
 
 /** Stub the Apify run-sync call with the dataset items it would return. */
@@ -39,8 +35,7 @@ describe('handleInstagramFollower', () => {
       {username: 'kulturspektakel', followersCount: 2570, private: false},
     ]);
 
-    const res = await handleInstagramFollower(request('app1'));
-    expect(res.status).toBe(204);
+    await handleInstagramFollower(payload('app1'));
 
     const [url, options] = fetchMock.mock.calls[0];
     expect(url).toContain('apify~instagram-profile-scraper');
@@ -61,8 +56,7 @@ describe('handleInstagramFollower', () => {
     });
     const fetchMock = mockApify([]);
 
-    const res = await handleInstagramFollower(request('app1'));
-    expect(res.status).toBe(204);
+    await handleInstagramFollower(payload('app1'));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(updates).not.toHaveBeenCalled();
   });
@@ -74,8 +68,7 @@ describe('handleInstagramFollower', () => {
     });
     const fetchMock = mockApify([]);
 
-    const res = await handleInstagramFollower(request('app1'));
-    expect(res.status).toBe(204);
+    await handleInstagramFollower(payload('app1'));
     expect(fetchMock).not.toHaveBeenCalled();
     expect(updates).not.toHaveBeenCalled();
   });
@@ -93,8 +86,7 @@ describe('handleInstagramFollower', () => {
       },
     ]);
 
-    const res = await handleInstagramFollower(request('app1'));
-    expect(res.status).toBe(204);
+    await handleInstagramFollower(payload('app1'));
     expect(updates).not.toHaveBeenCalled();
   });
 
@@ -110,8 +102,7 @@ describe('handleInstagramFollower', () => {
       },
     ]);
 
-    const res = await handleInstagramFollower(request('app1'));
-    expect(res.status).toBe(204);
+    await handleInstagramFollower(payload('app1'));
     expect(updates).not.toHaveBeenCalled();
   });
 
@@ -122,7 +113,7 @@ describe('handleInstagramFollower', () => {
     });
     mockApify([]);
 
-    await expect(handleInstagramFollower(request('app1'))).rejects.toThrow(
+    await expect(handleInstagramFollower(payload('app1'))).rejects.toThrow(
       /No follower count/,
     );
   });
@@ -134,7 +125,7 @@ describe('handleInstagramFollower', () => {
     });
     mockApify({error: {message: 'nope'}}, {status: 401});
 
-    await expect(handleInstagramFollower(request('app1'))).rejects.toThrow(
+    await expect(handleInstagramFollower(payload('app1'))).rejects.toThrow(
       /Apify HTTP401/,
     );
   });

@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {crewCardHolder} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {SlackChannel} from '../../utils/slackChannels';
 import {
@@ -28,12 +27,11 @@ export type CrewCardEnrolledPayload = {
  * The button (`assign-crew-card-modal`) is still served by the legacy api's
  * Slack interactivity webhook — only the message dispatch has moved here.
  */
-export async function handleCrewCardEnrolled(
-  request: Request,
-): Promise<Response> {
-  const {crewCardId, validUntil, renewedForHolderId} =
-    await readJsonPayload<CrewCardEnrolledPayload>(request);
-
+export async function handleCrewCardEnrolled({
+  crewCardId,
+  validUntil,
+  renewedForHolderId,
+}: CrewCardEnrolledPayload): Promise<void> {
   const cardId = formatSerial(byteArrayToString(Uint8Array.from(crewCardId)));
   const formattedDate = formatLastValidDay(new Date(validUntil));
 
@@ -76,6 +74,4 @@ export async function handleCrewCardEnrolled(
       },
     ],
   });
-
-  return new Response(null, {status: 204});
 }

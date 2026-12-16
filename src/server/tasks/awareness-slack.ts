@@ -1,4 +1,3 @@
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {sendMessage} from '../slack.server';
 import {SlackChannel} from '../../utils/slackChannels';
 
@@ -17,10 +16,8 @@ export type AwarenessSlackPayload = {
  * Throws on failure so Cloud Tasks retries.
  */
 export async function handleAwarenessSlack(
-  request: Request,
-): Promise<Response> {
-  const data = await readJsonPayload<AwarenessSlackPayload>(request);
-
+  data: AwarenessSlackPayload,
+): Promise<void> {
   const mapsLink = data.location
     ? data.location.startsWith('http')
       ? data.location
@@ -41,6 +38,4 @@ export async function handleAwarenessSlack(
       .filter(Boolean)
       .join('\n'),
   });
-
-  return new Response(null, {status: 204});
 }

@@ -15,7 +15,6 @@ import {
   isCurrent,
   loudestLevel,
   rangeKey,
-  rangeLabel,
   seriesLabel,
   type DisplayedLevel,
   type PickedSeries,

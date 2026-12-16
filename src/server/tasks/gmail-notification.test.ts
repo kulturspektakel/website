@@ -30,11 +30,7 @@ function pubSubPush(emailAddress: string | undefined) {
         'base64',
       )
     : undefined;
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify({message: data ? {data} : {}}),
-    headers: {'content-type': 'application/json'},
-  });
+  return {message: data ? {data} : {}};
 }
 
 function fakeGmail(
@@ -76,9 +72,7 @@ describe('handleGmailNotification — happy path', () => {
     );
     query.gmailReminders.findFirst.mockResolvedValueOnce(null);
 
-    const res = await handleGmailNotification(pubSubPush(ACCOUNT));
-
-    expect(res.status).toBe(204);
+    await handleGmailNotification(pubSubPush(ACCOUNT));
     expect(inserts).toHaveBeenCalledWith('GmailReminders', {
       messageId: 'm1',
       account: ACCOUNT,
@@ -93,55 +87,48 @@ describe('handleGmailNotification — happy path', () => {
 });
 
 describe('handleGmailNotification — early returns', () => {
-  test('no data in envelope → 204, no Gmail call', async () => {
-    const res = await handleGmailNotification(pubSubPush(undefined));
-    expect(res.status).toBe(204);
+  test('no data in envelope → no-op, no Gmail call', async () => {
+    await handleGmailNotification(pubSubPush(undefined));
     expect(gmailClient).not.toHaveBeenCalled();
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 
-  test('unknown account → 204, no Gmail call', async () => {
-    const res = await handleGmailNotification(
-      pubSubPush('someone-else@elsewhere.com'),
-    );
-    expect(res.status).toBe(204);
+  test('unknown account → no-op, no Gmail call', async () => {
+    await handleGmailNotification(pubSubPush('someone-else@elsewhere.com'));
     expect(gmailClient).not.toHaveBeenCalled();
   });
 
-  test('no threads in INBOX → 204, no Slack', async () => {
+  test('no threads in INBOX → no-op, no Slack', async () => {
     gmailClient.mockResolvedValueOnce(fakeGmail({threads: []}));
-    const res = await handleGmailNotification(pubSubPush(ACCOUNT));
-    expect(res.status).toBe(204);
+    await handleGmailNotification(pubSubPush(ACCOUNT));
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 
-  test('latest message has SENT label → 204, no Slack', async () => {
+  test('latest message has SENT label → no-op, no Slack', async () => {
     gmailClient.mockResolvedValueOnce(
       fakeGmail({
         threads: [{id: 't1'}],
         threadMessages: [{id: 'm1', labelIds: ['INBOX', 'SENT']}],
       }),
     );
-    const res = await handleGmailNotification(pubSubPush(ACCOUNT));
-    expect(res.status).toBe(204);
+    await handleGmailNotification(pubSubPush(ACCOUNT));
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 
-  test('latest message has DRAFT label → 204, no Slack', async () => {
+  test('latest message has DRAFT label → no-op, no Slack', async () => {
     gmailClient.mockResolvedValueOnce(
       fakeGmail({
         threads: [{id: 't1'}],
         threadMessages: [{id: 'm1', labelIds: ['DRAFT']}],
       }),
     );
-    const res = await handleGmailNotification(pubSubPush(ACCOUNT));
-    expect(res.status).toBe(204);
+    await handleGmailNotification(pubSubPush(ACCOUNT));
     expect(slackApiRequest).not.toHaveBeenCalled();
   });
 });
 
 describe('handleGmailNotification — dedup', () => {
-  test('existing GmailReminders row → 204, no Slack', async () => {
+  test('existing GmailReminders row → no-op, no Slack', async () => {
     gmailClient.mockResolvedValueOnce(
       fakeGmail({
         threads: [{id: 't1'}],
@@ -152,13 +139,12 @@ describe('handleGmailNotification — dedup', () => {
       messageId: 'm1',
     });
 
-    const res = await handleGmailNotification(pubSubPush(ACCOUNT));
-    expect(res.status).toBe(204);
+    await handleGmailNotification(pubSubPush(ACCOUNT));
     expect(slackApiRequest).not.toHaveBeenCalled();
     expect(enqueueGcpTask).not.toHaveBeenCalled();
   });
 
-  test('message older than 5 min (Gmail history replay) → 204, no Slack', async () => {
+  test('message older than 5 min (Gmail history replay) → no-op, no Slack', async () => {
     const sixMinutesAgo = String(Date.now() - 6 * 60 * 1000);
     gmailClient.mockResolvedValueOnce(
       fakeGmail({
@@ -170,8 +156,7 @@ describe('handleGmailNotification — dedup', () => {
     );
     query.gmailReminders.findFirst.mockResolvedValueOnce(null);
 
-    const res = await handleGmailNotification(pubSubPush(ACCOUNT));
-    expect(res.status).toBe(204);
+    await handleGmailNotification(pubSubPush(ACCOUNT));
     expect(slackApiRequest).not.toHaveBeenCalled();
     expect(enqueueGcpTask).not.toHaveBeenCalled();
   });

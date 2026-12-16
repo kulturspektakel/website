@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {bandApplication} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {spotifyArtistUrl} from '../../utils/spotifyArtistId';
 
 export type SpotifyListenersPayload = {id: string};
@@ -12,22 +11,20 @@ export type SpotifyListenersPayload = {id: string};
  * on the BandApplication. Throws (→ Cloud Tasks retry) when the page renders
  * but the count can't be found.
  */
-export async function handleSpotifyListeners(
-  request: Request,
-): Promise<Response> {
-  const {id} = await readJsonPayload<SpotifyListenersPayload>(request);
-
+export async function handleSpotifyListeners({
+  id,
+}: SpotifyListenersPayload): Promise<void> {
   const application = await db.query.bandApplication.findFirst({
     where: eq(bandApplication.id, id),
   });
   if (!application?.spotifyArtist) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const url = spotifyArtistUrl(application.spotifyArtist);
   if (!url) {
     // Unusable id — retrying can't fix it, so don't fail the task.
-    return new Response(null, {status: 204});
+    return;
   }
   const res = await fetch(url);
   if (!res.ok) {
@@ -55,6 +52,4 @@ export async function handleSpotifyListeners(
       `Could not find monthly listeners for ${application.spotifyArtist}`,
     );
   }
-
-  return new Response(null, {status: 204});
 }

@@ -4,7 +4,6 @@ import {eq} from 'drizzle-orm';
 import type {gmail_v1} from '@googleapis/gmail';
 import {db} from '../../server/db.server';
 import {gmailReminders} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
 import {
@@ -50,12 +49,14 @@ export type GmailClassifyPayload = {
  * was posted. Labelling is idempotent and a move first checks whether the
  * target already has the mail.
  */
-export async function handleGmailClassify(request: Request): Promise<Response> {
-  const {account, messageId, skipMove} =
-    await readJsonPayload<GmailClassifyPayload>(request);
+export async function handleGmailClassify({
+  account,
+  messageId,
+  skipMove,
+}: GmailClassifyPayload): Promise<void> {
   const config = GMAIL_REMINDERS[account];
   if (!config) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const labelMap = GMAIL_LABELS[account] ?? {};
@@ -66,7 +67,7 @@ export async function handleGmailClassify(request: Request): Promise<Response> {
     .then((r) => r.data)
     .catch(() => null);
   if (!message?.id) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const result = await applyLabels(gmail, account, messageId, labelMap);
@@ -77,7 +78,7 @@ export async function handleGmailClassify(request: Request): Promise<Response> {
   );
   if (result && moveLabel && (await isNewThread(gmail, message))) {
     await moveMessage(gmail, message, result.raw, moves[moveLabel]!);
-    return new Response(null, {status: 204});
+    return;
   }
 
   const labelNames = applied.map((a) => labelMap[a.label]);
@@ -106,8 +107,6 @@ export async function handleGmailClassify(request: Request): Promise<Response> {
   // Keep the `GmailReminders` dedup row even without a reminder: applying
   // labels fires the Gmail watch again, and without the row that
   // notification would look like a new mail (second Slack message).
-
-  return new Response(null, {status: 204});
 }
 
 /**

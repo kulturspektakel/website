@@ -1,6 +1,5 @@
 import type Mail from 'nodemailer/lib/mailer';
 import mails from '../../../maizzle/generated';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {transport, type From} from '../../server/sendMail.server';
 
 type ExtraFields = Pick<Mail.Options, 'cc' | 'bcc' | 'replyTo'>;
@@ -28,8 +27,7 @@ export type SendEmailPayload = SendEmailTemplatePayload | SendEmailRawPayload;
  *   - `{subject, text}` — plain unformatted email (rare; mostly used for
  *     internal notifications).
  */
-export async function handleSendEmail(request: Request): Promise<Response> {
-  const data = await readJsonPayload<SendEmailPayload>(request);
+export async function handleSendEmail(data: SendEmailPayload): Promise<void> {
   if ('template' in data) {
     const {template, variables, ...rest} = data;
     // The variables type is per-template; once we've discriminated on
@@ -42,5 +40,4 @@ export async function handleSendEmail(request: Request): Promise<Response> {
   } else {
     await transport.sendMail(data);
   }
-  return new Response(null, {status: 204});
 }

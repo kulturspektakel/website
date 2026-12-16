@@ -2,7 +2,6 @@ import {createHash} from 'node:crypto';
 import {printFormat} from 'iban-ts';
 import type {schema} from '../../routes/_main.mitgliedsantrag';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {SlackChannel} from '../../utils/slackChannels';
 import type {z} from 'zod';
@@ -26,11 +25,8 @@ const MEMBERSHIP_FEES = {
  * dispatched via the `send-email` Cloud Task so each retries independently.
  */
 export async function handleCreateMembershipApplication(
-  request: Request,
-): Promise<Response> {
-  const data =
-    await readJsonPayload<CreateMembershipApplicationPayload>(request);
-
+  data: CreateMembershipApplicationPayload,
+): Promise<void> {
   const iban = printFormat(data.iban, '');
   const ibanMasked = `${iban.substring(0, 5)}${'*'.repeat(iban.length - 8)}${iban.slice(-3)}`;
 
@@ -117,8 +113,6 @@ ${accountHolder ? `Kontoinhaber: ${accountHolder}` : ''}
     channel: SlackChannel.zuschuesse,
     text: `${data.name} ist jetzt Mitglied im ${getLegalName(data.membership)}${supporter}`,
   });
-
-  return new Response(null, {status: 204});
 }
 
 function getLegalName(name: CreateMembershipApplicationPayload['membership']) {

@@ -1,6 +1,5 @@
 import {describe, expect, it} from 'vitest';
-import {coverageDetail, energeticMeanDb} from './leq';
-import {type HistoryRow} from './noise';
+import {energeticMeanDb} from './leq';
 
 describe('energeticMeanDb', () => {
   // The load-bearing case: a plain mean would give 65. If this ever reads 65,

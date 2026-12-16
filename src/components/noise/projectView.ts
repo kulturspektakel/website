@@ -9,7 +9,6 @@ import {useTick} from './context';
 import {locale} from '../../utils/dateUtils';
 import type {loadNoiseProject} from '../../routes/crew.noise';
 import type {PickedSeries} from './level';
-import type {SeriesKey} from './series';
 import type {PlayheadLevels, RangeIndex, SeriesTraces} from './projectLogs';
 
 export type NoiseProject = Awaited<ReturnType<typeof loadNoiseProject>>;

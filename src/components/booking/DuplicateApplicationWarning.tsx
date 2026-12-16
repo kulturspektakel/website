@@ -3,7 +3,6 @@ import {useLoaderData} from '@tanstack/react-router';
 import {createServerFn} from '@tanstack/react-start';
 import {and, eq, sql} from 'drizzle-orm';
 import {db} from '../../server/db.server';
-import {bandApplication} from '../../server/db/schema';
 import {useQuery} from '@tanstack/react-query';
 import {locale, timeZone} from '../../utils/dateUtils';
 

@@ -9,14 +9,6 @@ vi.mock('../../server/slack.server', () => ({slackApiRequest}));
 const {handleCreateMembershipApplication} =
   await import('./create-membership-application');
 
-function membershipRequest(body: unknown) {
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify(body),
-    headers: {'content-type': 'application/json'},
-  });
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   enqueueGcpTask.mockResolvedValue(undefined);
@@ -25,19 +17,16 @@ beforeEach(() => {
 
 describe('handleCreateMembershipApplication', () => {
   test('kult regular: announces on Slack and sends both emails', async () => {
-    const res = await handleCreateMembershipApplication(
-      membershipRequest({
-        membership: 'kult',
-        membershipType: 'regular',
-        accountHolder: 'same',
-        name: 'Erika Musterfrau',
-        address: 'Musterstr. 1',
-        city: '82131 Gauting',
-        email: 'erika@example.test',
-        iban: 'DE89370400440532013000',
-      }),
-    );
-    expect(res.status).toBe(204);
+    await handleCreateMembershipApplication({
+      membership: 'kult',
+      membershipType: 'regular',
+      accountHolder: 'same',
+      name: 'Erika Musterfrau',
+      address: 'Musterstr. 1',
+      city: '82131 Gauting',
+      email: 'erika@example.test',
+      iban: 'DE89370400440532013000',
+    });
 
     expect(slackApiRequest).toHaveBeenCalledWith('chat.postMessage', {
       channel: 'C030FV86XKR',
@@ -75,19 +64,17 @@ describe('handleCreateMembershipApplication', () => {
   });
 
   test('foerderverein supporter: uses Förderverein sender and custom fee', async () => {
-    await handleCreateMembershipApplication(
-      membershipRequest({
-        membership: 'foerderverein',
-        membershipType: 'supporter',
-        membershipFee: 5000,
-        accountHolder: 'same',
-        name: 'Max Mustermann',
-        address: 'Musterstr. 2',
-        city: '82131 Gauting',
-        email: 'max@example.test',
-        iban: 'DE89370400440532013000',
-      }),
-    );
+    await handleCreateMembershipApplication({
+      membership: 'foerderverein',
+      membershipType: 'supporter',
+      membershipFee: 5000,
+      accountHolder: 'same',
+      name: 'Max Mustermann',
+      address: 'Musterstr. 2',
+      city: '82131 Gauting',
+      email: 'max@example.test',
+      iban: 'DE89370400440532013000',
+    });
 
     expect(slackApiRequest).toHaveBeenCalledWith('chat.postMessage', {
       channel: 'C030FV86XKR',

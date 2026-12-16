@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {order as orderTable} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {awardedBadges, queryHolder} from '../../server/cardUtils.server';
 import {holderForOrder} from '../../server/crewCards.server';
 import {badgeConfig, type BadgeKey} from '../../utils/badgeConfig';
@@ -9,6 +8,8 @@ import {getCurrentEvent} from '../../server/getCurrentEvent.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {refreshHolderWalletPasses} from '../../server/crewCardPass.server';
 import {formatCents} from '../../utils/currency';
+
+export type CrewCardOrderPayload = {orderId: number};
 
 /**
  * Triggered from `kultcash.ts` whenever a CrewCard order lands. Finds the card
@@ -22,9 +23,9 @@ import {formatCents} from '../../utils/currency';
  * Orders of a chip nobody has been assigned yet have no holder: nothing to do.
  * They count once the chip is assigned.
  */
-export async function handleCrewCardOrder(request: Request): Promise<Response> {
-  const {orderId} = await readJsonPayload<{orderId: number}>(request);
-
+export async function handleCrewCardOrder({
+  orderId,
+}: CrewCardOrderPayload): Promise<void> {
   const [order, event] = await Promise.all([
     db.query.order.findFirst({
       where: eq(orderTable.id, orderId),
@@ -39,19 +40,19 @@ export async function handleCrewCardOrder(request: Request): Promise<Response> {
     getCurrentEvent(),
   ]);
   if (!order?.crewCardSerial) {
-    return new Response(null, {status: 204});
+    return;
   }
   const holderId = await holderForOrder(
     Buffer.from(order.crewCardSerial),
     order.createdAt,
   );
   if (!holderId) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const holder = await queryHolder({id: holderId}, event);
   if (!holder) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const oldBadges = awardedBadges(
@@ -76,7 +77,7 @@ export async function handleCrewCardOrder(request: Request): Promise<Response> {
   // Viewer ids are Slack ids; nickname holders have no Slack to DM.
   const viewerSlackId = holder.viewerId;
   if (!viewerSlackId) {
-    return new Response(null, {status: 204});
+    return;
   }
   await Promise.all(
     newlyAwarded.map((badge) =>
@@ -86,8 +87,6 @@ export async function handleCrewCardOrder(request: Request): Promise<Response> {
       }),
     ),
   );
-
-  return new Response(null, {status: 204});
 }
 
 /**

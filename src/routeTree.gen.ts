@@ -33,7 +33,9 @@ import { Route as MainSpeisekarteRouteImport } from './routes/_main.speisekarte'
 import { Route as ApiKultcashRouteImport } from './routes/api.kultcash'
 import { Route as ApiNoiseRouteImport } from './routes/api.noise'
 import { Route as ApiOwntracksRouteImport } from './routes/api.owntracks'
+import { Route as ApiSlackRouteImport } from './routes/api.slack'
 import { Route as ApiTasksRouteImport } from './routes/api.tasks'
+import { Route as ApiTwilioRouteImport } from './routes/api.twilio'
 import { Route as CrewIndexRouteImport } from './routes/crew.index'
 import { Route as CrewAuthReturnRouteImport } from './routes/crew.auth-return'
 import { Route as CrewNoiseRouteImport } from './routes/crew.noise'
@@ -63,29 +65,7 @@ import { Route as ApiSlackOwntracksRouteImport } from './routes/api.slack.owntra
 import { Route as ApiSlackTokenRouteImport } from './routes/api.slack.token'
 import { Route as ApiSlackTwofactorRouteImport } from './routes/api.slack.twofactor'
 import { Route as ApiStripeWebhookRouteImport } from './routes/api.stripe.webhook'
-import { Route as ApiTasksAwarenessCallRouteImport } from './routes/api.tasks.awareness-call'
-import { Route as ApiTasksAwarenessSlackRouteImport } from './routes/api.tasks.awareness-slack'
-import { Route as ApiTasksBandApplicationDemoRouteImport } from './routes/api.tasks.band-application-demo'
-import { Route as ApiTasksBandApplicationDistanceRouteImport } from './routes/api.tasks.band-application-distance'
-import { Route as ApiTasksCreateBandApplicationRouteImport } from './routes/api.tasks.create-band-application'
-import { Route as ApiTasksCreateMembershipApplicationRouteImport } from './routes/api.tasks.create-membership-application'
-import { Route as ApiTasksCreateNonceRequestRouteImport } from './routes/api.tasks.create-nonce-request'
-import { Route as ApiTasksCreateRentalRequestRouteImport } from './routes/api.tasks.create-rental-request'
-import { Route as ApiTasksCrewCardEnrolledRouteImport } from './routes/api.tasks.crew-card-enrolled'
-import { Route as ApiTasksCrewCardOrderRouteImport } from './routes/api.tasks.crew-card-order'
-import { Route as ApiTasksFacebookLikesRouteImport } from './routes/api.tasks.facebook-likes'
-import { Route as ApiTasksGmailClassifyRouteImport } from './routes/api.tasks.gmail-classify'
-import { Route as ApiTasksGmailNotificationRouteImport } from './routes/api.tasks.gmail-notification'
-import { Route as ApiTasksGmailReminderRouteImport } from './routes/api.tasks.gmail-reminder'
-import { Route as ApiTasksGmailWatchRefreshRouteImport } from './routes/api.tasks.gmail-watch-refresh'
-import { Route as ApiTasksInstagramFollowerRouteImport } from './routes/api.tasks.instagram-follower'
-import { Route as ApiTasksNonceInvalidateRouteImport } from './routes/api.tasks.nonce-invalidate'
-import { Route as ApiTasksNonceRequestInvalidateRouteImport } from './routes/api.tasks.nonce-request-invalidate'
-import { Route as ApiTasksNuclinoUpdateMessageRouteImport } from './routes/api.tasks.nuclino-update-message'
-import { Route as ApiTasksSendEmailRouteImport } from './routes/api.tasks.send-email'
-import { Route as ApiTasksSendGmailRouteImport } from './routes/api.tasks.send-gmail'
-import { Route as ApiTasksSpotifyImageRouteImport } from './routes/api.tasks.spotify-image'
-import { Route as ApiTasksSpotifyListenersRouteImport } from './routes/api.tasks.spotify-listeners'
+import { Route as ApiTasksTaskRouteImport } from './routes/api.tasks.$task'
 import { Route as ApiTwilioAcceptRouteImport } from './routes/api.twilio.accept'
 import { Route as ApiTwilioIncomingRouteImport } from './routes/api.twilio.incoming'
 import { Route as ApiTwilioLegStatusRouteImport } from './routes/api.twilio.leg-status'
@@ -229,9 +209,19 @@ const ApiOwntracksRoute = ApiOwntracksRouteImport.update({
   path: '/api/owntracks',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSlackRoute = ApiSlackRouteImport.update({
+  id: '/api/slack',
+  path: '/api/slack',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiTasksRoute = ApiTasksRouteImport.update({
   id: '/api/tasks',
   path: '/api/tasks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiTwilioRoute = ApiTwilioRouteImport.update({
+  id: '/api/twilio',
+  path: '/api/twilio',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CrewIndexRoute = CrewIndexRouteImport.update({
@@ -337,197 +327,74 @@ const ApiSamlLogoutRoute = ApiSamlLogoutRouteImport.update({
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSlackBonbudeRoute = ApiSlackBonbudeRouteImport.update({
-  id: '/api/slack/bonbude',
-  path: '/api/slack/bonbude',
-  getParentRoute: () => rootRouteImport,
+  id: '/bonbude',
+  path: '/bonbude',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiSlackCrewcardRoute = ApiSlackCrewcardRouteImport.update({
-  id: '/api/slack/crewcard',
-  path: '/api/slack/crewcard',
-  getParentRoute: () => rootRouteImport,
+  id: '/crewcard',
+  path: '/crewcard',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiSlackEventsRoute = ApiSlackEventsRouteImport.update({
-  id: '/api/slack/events',
-  path: '/api/slack/events',
-  getParentRoute: () => rootRouteImport,
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiSlackInteractionRoute = ApiSlackInteractionRouteImport.update({
-  id: '/api/slack/interaction',
-  path: '/api/slack/interaction',
-  getParentRoute: () => rootRouteImport,
+  id: '/interaction',
+  path: '/interaction',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiSlackMailinglisteRoute = ApiSlackMailinglisteRouteImport.update({
-  id: '/api/slack/mailingliste',
-  path: '/api/slack/mailingliste',
-  getParentRoute: () => rootRouteImport,
+  id: '/mailingliste',
+  path: '/mailingliste',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiSlackOwntracksRoute = ApiSlackOwntracksRouteImport.update({
-  id: '/api/slack/owntracks',
-  path: '/api/slack/owntracks',
-  getParentRoute: () => rootRouteImport,
+  id: '/owntracks',
+  path: '/owntracks',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiSlackTokenRoute = ApiSlackTokenRouteImport.update({
-  id: '/api/slack/token',
-  path: '/api/slack/token',
-  getParentRoute: () => rootRouteImport,
+  id: '/token',
+  path: '/token',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiSlackTwofactorRoute = ApiSlackTwofactorRouteImport.update({
-  id: '/api/slack/twofactor',
-  path: '/api/slack/twofactor',
-  getParentRoute: () => rootRouteImport,
+  id: '/twofactor',
+  path: '/twofactor',
+  getParentRoute: () => ApiSlackRoute,
 } as any)
 const ApiStripeWebhookRoute = ApiStripeWebhookRouteImport.update({
   id: '/api/stripe/webhook',
   path: '/api/stripe/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiTasksAwarenessCallRoute = ApiTasksAwarenessCallRouteImport.update({
-  id: '/awareness-call',
-  path: '/awareness-call',
+const ApiTasksTaskRoute = ApiTasksTaskRouteImport.update({
+  id: '/$task',
+  path: '/$task',
   getParentRoute: () => ApiTasksRoute,
 } as any)
-const ApiTasksAwarenessSlackRoute = ApiTasksAwarenessSlackRouteImport.update({
-  id: '/awareness-slack',
-  path: '/awareness-slack',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksBandApplicationDemoRoute =
-  ApiTasksBandApplicationDemoRouteImport.update({
-    id: '/band-application-demo',
-    path: '/band-application-demo',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksBandApplicationDistanceRoute =
-  ApiTasksBandApplicationDistanceRouteImport.update({
-    id: '/band-application-distance',
-    path: '/band-application-distance',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksCreateBandApplicationRoute =
-  ApiTasksCreateBandApplicationRouteImport.update({
-    id: '/create-band-application',
-    path: '/create-band-application',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksCreateMembershipApplicationRoute =
-  ApiTasksCreateMembershipApplicationRouteImport.update({
-    id: '/create-membership-application',
-    path: '/create-membership-application',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksCreateNonceRequestRoute =
-  ApiTasksCreateNonceRequestRouteImport.update({
-    id: '/create-nonce-request',
-    path: '/create-nonce-request',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksCreateRentalRequestRoute =
-  ApiTasksCreateRentalRequestRouteImport.update({
-    id: '/create-rental-request',
-    path: '/create-rental-request',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksCrewCardEnrolledRoute =
-  ApiTasksCrewCardEnrolledRouteImport.update({
-    id: '/crew-card-enrolled',
-    path: '/crew-card-enrolled',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksCrewCardOrderRoute = ApiTasksCrewCardOrderRouteImport.update({
-  id: '/crew-card-order',
-  path: '/crew-card-order',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksFacebookLikesRoute = ApiTasksFacebookLikesRouteImport.update({
-  id: '/facebook-likes',
-  path: '/facebook-likes',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksGmailClassifyRoute = ApiTasksGmailClassifyRouteImport.update({
-  id: '/gmail-classify',
-  path: '/gmail-classify',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksGmailNotificationRoute =
-  ApiTasksGmailNotificationRouteImport.update({
-    id: '/gmail-notification',
-    path: '/gmail-notification',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksGmailReminderRoute = ApiTasksGmailReminderRouteImport.update({
-  id: '/gmail-reminder',
-  path: '/gmail-reminder',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksGmailWatchRefreshRoute =
-  ApiTasksGmailWatchRefreshRouteImport.update({
-    id: '/gmail-watch-refresh',
-    path: '/gmail-watch-refresh',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksInstagramFollowerRoute =
-  ApiTasksInstagramFollowerRouteImport.update({
-    id: '/instagram-follower',
-    path: '/instagram-follower',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksNonceInvalidateRoute = ApiTasksNonceInvalidateRouteImport.update({
-  id: '/nonce-invalidate',
-  path: '/nonce-invalidate',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksNonceRequestInvalidateRoute =
-  ApiTasksNonceRequestInvalidateRouteImport.update({
-    id: '/nonce-request-invalidate',
-    path: '/nonce-request-invalidate',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksNuclinoUpdateMessageRoute =
-  ApiTasksNuclinoUpdateMessageRouteImport.update({
-    id: '/nuclino-update-message',
-    path: '/nuclino-update-message',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
-const ApiTasksSendEmailRoute = ApiTasksSendEmailRouteImport.update({
-  id: '/send-email',
-  path: '/send-email',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksSendGmailRoute = ApiTasksSendGmailRouteImport.update({
-  id: '/send-gmail',
-  path: '/send-gmail',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksSpotifyImageRoute = ApiTasksSpotifyImageRouteImport.update({
-  id: '/spotify-image',
-  path: '/spotify-image',
-  getParentRoute: () => ApiTasksRoute,
-} as any)
-const ApiTasksSpotifyListenersRoute =
-  ApiTasksSpotifyListenersRouteImport.update({
-    id: '/spotify-listeners',
-    path: '/spotify-listeners',
-    getParentRoute: () => ApiTasksRoute,
-  } as any)
 const ApiTwilioAcceptRoute = ApiTwilioAcceptRouteImport.update({
-  id: '/api/twilio/accept',
-  path: '/api/twilio/accept',
-  getParentRoute: () => rootRouteImport,
+  id: '/accept',
+  path: '/accept',
+  getParentRoute: () => ApiTwilioRoute,
 } as any)
 const ApiTwilioIncomingRoute = ApiTwilioIncomingRouteImport.update({
-  id: '/api/twilio/incoming',
-  path: '/api/twilio/incoming',
-  getParentRoute: () => rootRouteImport,
+  id: '/incoming',
+  path: '/incoming',
+  getParentRoute: () => ApiTwilioRoute,
 } as any)
 const ApiTwilioLegStatusRoute = ApiTwilioLegStatusRouteImport.update({
-  id: '/api/twilio/leg-status',
-  path: '/api/twilio/leg-status',
-  getParentRoute: () => rootRouteImport,
+  id: '/leg-status',
+  path: '/leg-status',
+  getParentRoute: () => ApiTwilioRoute,
 } as any)
 const ApiTwilioScreenRoute = ApiTwilioScreenRouteImport.update({
-  id: '/api/twilio/screen',
-  path: '/api/twilio/screen',
-  getParentRoute: () => rootRouteImport,
+  id: '/screen',
+  path: '/screen',
+  getParentRoute: () => ApiTwilioRoute,
 } as any)
 const CrewBookingEventIdRoute = CrewBookingEventIdRouteImport.update({
   id: '/booking/$eventId',
@@ -658,7 +525,9 @@ export interface FileRoutesByFullPath {
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
+  '/api/slack': typeof ApiSlackRouteWithChildren
   '/api/tasks': typeof ApiTasksRouteWithChildren
+  '/api/twilio': typeof ApiTwilioRouteWithChildren
   '/crew/auth-return': typeof CrewAuthReturnRoute
   '/crew/noise': typeof CrewNoiseRouteWithChildren
   '/crew/produkte': typeof CrewProdukteRouteWithChildren
@@ -687,29 +556,7 @@ export interface FileRoutesByFullPath {
   '/api/slack/token': typeof ApiSlackTokenRoute
   '/api/slack/twofactor': typeof ApiSlackTwofactorRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
-  '/api/tasks/awareness-call': typeof ApiTasksAwarenessCallRoute
-  '/api/tasks/awareness-slack': typeof ApiTasksAwarenessSlackRoute
-  '/api/tasks/band-application-demo': typeof ApiTasksBandApplicationDemoRoute
-  '/api/tasks/band-application-distance': typeof ApiTasksBandApplicationDistanceRoute
-  '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
-  '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
-  '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
-  '/api/tasks/create-rental-request': typeof ApiTasksCreateRentalRequestRoute
-  '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
-  '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
-  '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
-  '/api/tasks/gmail-classify': typeof ApiTasksGmailClassifyRoute
-  '/api/tasks/gmail-notification': typeof ApiTasksGmailNotificationRoute
-  '/api/tasks/gmail-reminder': typeof ApiTasksGmailReminderRoute
-  '/api/tasks/gmail-watch-refresh': typeof ApiTasksGmailWatchRefreshRoute
-  '/api/tasks/instagram-follower': typeof ApiTasksInstagramFollowerRoute
-  '/api/tasks/nonce-invalidate': typeof ApiTasksNonceInvalidateRoute
-  '/api/tasks/nonce-request-invalidate': typeof ApiTasksNonceRequestInvalidateRoute
-  '/api/tasks/nuclino-update-message': typeof ApiTasksNuclinoUpdateMessageRoute
-  '/api/tasks/send-email': typeof ApiTasksSendEmailRoute
-  '/api/tasks/send-gmail': typeof ApiTasksSendGmailRoute
-  '/api/tasks/spotify-image': typeof ApiTasksSpotifyImageRoute
-  '/api/tasks/spotify-listeners': typeof ApiTasksSpotifyListenersRoute
+  '/api/tasks/$task': typeof ApiTasksTaskRoute
   '/api/twilio/accept': typeof ApiTwilioAcceptRoute
   '/api/twilio/incoming': typeof ApiTwilioIncomingRoute
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
@@ -756,7 +603,9 @@ export interface FileRoutesByTo {
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
+  '/api/slack': typeof ApiSlackRouteWithChildren
   '/api/tasks': typeof ApiTasksRouteWithChildren
+  '/api/twilio': typeof ApiTwilioRouteWithChildren
   '/crew/auth-return': typeof CrewAuthReturnRoute
   '/': typeof MainIndexRoute
   '/crew': typeof CrewIndexRoute
@@ -784,29 +633,7 @@ export interface FileRoutesByTo {
   '/api/slack/token': typeof ApiSlackTokenRoute
   '/api/slack/twofactor': typeof ApiSlackTwofactorRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
-  '/api/tasks/awareness-call': typeof ApiTasksAwarenessCallRoute
-  '/api/tasks/awareness-slack': typeof ApiTasksAwarenessSlackRoute
-  '/api/tasks/band-application-demo': typeof ApiTasksBandApplicationDemoRoute
-  '/api/tasks/band-application-distance': typeof ApiTasksBandApplicationDistanceRoute
-  '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
-  '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
-  '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
-  '/api/tasks/create-rental-request': typeof ApiTasksCreateRentalRequestRoute
-  '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
-  '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
-  '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
-  '/api/tasks/gmail-classify': typeof ApiTasksGmailClassifyRoute
-  '/api/tasks/gmail-notification': typeof ApiTasksGmailNotificationRoute
-  '/api/tasks/gmail-reminder': typeof ApiTasksGmailReminderRoute
-  '/api/tasks/gmail-watch-refresh': typeof ApiTasksGmailWatchRefreshRoute
-  '/api/tasks/instagram-follower': typeof ApiTasksInstagramFollowerRoute
-  '/api/tasks/nonce-invalidate': typeof ApiTasksNonceInvalidateRoute
-  '/api/tasks/nonce-request-invalidate': typeof ApiTasksNonceRequestInvalidateRoute
-  '/api/tasks/nuclino-update-message': typeof ApiTasksNuclinoUpdateMessageRoute
-  '/api/tasks/send-email': typeof ApiTasksSendEmailRoute
-  '/api/tasks/send-gmail': typeof ApiTasksSendGmailRoute
-  '/api/tasks/spotify-image': typeof ApiTasksSpotifyImageRoute
-  '/api/tasks/spotify-listeners': typeof ApiTasksSpotifyListenersRoute
+  '/api/tasks/$task': typeof ApiTasksTaskRoute
   '/api/twilio/accept': typeof ApiTwilioAcceptRoute
   '/api/twilio/incoming': typeof ApiTwilioIncomingRoute
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
@@ -856,7 +683,9 @@ export interface FileRoutesById {
   '/api/kultcash': typeof ApiKultcashRouteWithChildren
   '/api/noise': typeof ApiNoiseRouteWithChildren
   '/api/owntracks': typeof ApiOwntracksRouteWithChildren
+  '/api/slack': typeof ApiSlackRouteWithChildren
   '/api/tasks': typeof ApiTasksRouteWithChildren
+  '/api/twilio': typeof ApiTwilioRouteWithChildren
   '/crew/auth-return': typeof CrewAuthReturnRoute
   '/crew/noise': typeof CrewNoiseRouteWithChildren
   '/crew/produkte': typeof CrewProdukteRouteWithChildren
@@ -886,29 +715,7 @@ export interface FileRoutesById {
   '/api/slack/token': typeof ApiSlackTokenRoute
   '/api/slack/twofactor': typeof ApiSlackTwofactorRoute
   '/api/stripe/webhook': typeof ApiStripeWebhookRoute
-  '/api/tasks/awareness-call': typeof ApiTasksAwarenessCallRoute
-  '/api/tasks/awareness-slack': typeof ApiTasksAwarenessSlackRoute
-  '/api/tasks/band-application-demo': typeof ApiTasksBandApplicationDemoRoute
-  '/api/tasks/band-application-distance': typeof ApiTasksBandApplicationDistanceRoute
-  '/api/tasks/create-band-application': typeof ApiTasksCreateBandApplicationRoute
-  '/api/tasks/create-membership-application': typeof ApiTasksCreateMembershipApplicationRoute
-  '/api/tasks/create-nonce-request': typeof ApiTasksCreateNonceRequestRoute
-  '/api/tasks/create-rental-request': typeof ApiTasksCreateRentalRequestRoute
-  '/api/tasks/crew-card-enrolled': typeof ApiTasksCrewCardEnrolledRoute
-  '/api/tasks/crew-card-order': typeof ApiTasksCrewCardOrderRoute
-  '/api/tasks/facebook-likes': typeof ApiTasksFacebookLikesRoute
-  '/api/tasks/gmail-classify': typeof ApiTasksGmailClassifyRoute
-  '/api/tasks/gmail-notification': typeof ApiTasksGmailNotificationRoute
-  '/api/tasks/gmail-reminder': typeof ApiTasksGmailReminderRoute
-  '/api/tasks/gmail-watch-refresh': typeof ApiTasksGmailWatchRefreshRoute
-  '/api/tasks/instagram-follower': typeof ApiTasksInstagramFollowerRoute
-  '/api/tasks/nonce-invalidate': typeof ApiTasksNonceInvalidateRoute
-  '/api/tasks/nonce-request-invalidate': typeof ApiTasksNonceRequestInvalidateRoute
-  '/api/tasks/nuclino-update-message': typeof ApiTasksNuclinoUpdateMessageRoute
-  '/api/tasks/send-email': typeof ApiTasksSendEmailRoute
-  '/api/tasks/send-gmail': typeof ApiTasksSendGmailRoute
-  '/api/tasks/spotify-image': typeof ApiTasksSpotifyImageRoute
-  '/api/tasks/spotify-listeners': typeof ApiTasksSpotifyListenersRoute
+  '/api/tasks/$task': typeof ApiTasksTaskRoute
   '/api/twilio/accept': typeof ApiTwilioAcceptRoute
   '/api/twilio/incoming': typeof ApiTwilioIncomingRoute
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
@@ -960,7 +767,9 @@ export interface FileRouteTypes {
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
+    | '/api/slack'
     | '/api/tasks'
+    | '/api/twilio'
     | '/crew/auth-return'
     | '/crew/noise'
     | '/crew/produkte'
@@ -989,29 +798,7 @@ export interface FileRouteTypes {
     | '/api/slack/token'
     | '/api/slack/twofactor'
     | '/api/stripe/webhook'
-    | '/api/tasks/awareness-call'
-    | '/api/tasks/awareness-slack'
-    | '/api/tasks/band-application-demo'
-    | '/api/tasks/band-application-distance'
-    | '/api/tasks/create-band-application'
-    | '/api/tasks/create-membership-application'
-    | '/api/tasks/create-nonce-request'
-    | '/api/tasks/create-rental-request'
-    | '/api/tasks/crew-card-enrolled'
-    | '/api/tasks/crew-card-order'
-    | '/api/tasks/facebook-likes'
-    | '/api/tasks/gmail-classify'
-    | '/api/tasks/gmail-notification'
-    | '/api/tasks/gmail-reminder'
-    | '/api/tasks/gmail-watch-refresh'
-    | '/api/tasks/instagram-follower'
-    | '/api/tasks/nonce-invalidate'
-    | '/api/tasks/nonce-request-invalidate'
-    | '/api/tasks/nuclino-update-message'
-    | '/api/tasks/send-email'
-    | '/api/tasks/send-gmail'
-    | '/api/tasks/spotify-image'
-    | '/api/tasks/spotify-listeners'
+    | '/api/tasks/$task'
     | '/api/twilio/accept'
     | '/api/twilio/incoming'
     | '/api/twilio/leg-status'
@@ -1058,7 +845,9 @@ export interface FileRouteTypes {
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
+    | '/api/slack'
     | '/api/tasks'
+    | '/api/twilio'
     | '/crew/auth-return'
     | '/'
     | '/crew'
@@ -1086,29 +875,7 @@ export interface FileRouteTypes {
     | '/api/slack/token'
     | '/api/slack/twofactor'
     | '/api/stripe/webhook'
-    | '/api/tasks/awareness-call'
-    | '/api/tasks/awareness-slack'
-    | '/api/tasks/band-application-demo'
-    | '/api/tasks/band-application-distance'
-    | '/api/tasks/create-band-application'
-    | '/api/tasks/create-membership-application'
-    | '/api/tasks/create-nonce-request'
-    | '/api/tasks/create-rental-request'
-    | '/api/tasks/crew-card-enrolled'
-    | '/api/tasks/crew-card-order'
-    | '/api/tasks/facebook-likes'
-    | '/api/tasks/gmail-classify'
-    | '/api/tasks/gmail-notification'
-    | '/api/tasks/gmail-reminder'
-    | '/api/tasks/gmail-watch-refresh'
-    | '/api/tasks/instagram-follower'
-    | '/api/tasks/nonce-invalidate'
-    | '/api/tasks/nonce-request-invalidate'
-    | '/api/tasks/nuclino-update-message'
-    | '/api/tasks/send-email'
-    | '/api/tasks/send-gmail'
-    | '/api/tasks/spotify-image'
-    | '/api/tasks/spotify-listeners'
+    | '/api/tasks/$task'
     | '/api/twilio/accept'
     | '/api/twilio/incoming'
     | '/api/twilio/leg-status'
@@ -1157,7 +924,9 @@ export interface FileRouteTypes {
     | '/api/kultcash'
     | '/api/noise'
     | '/api/owntracks'
+    | '/api/slack'
     | '/api/tasks'
+    | '/api/twilio'
     | '/crew/auth-return'
     | '/crew/noise'
     | '/crew/produkte'
@@ -1187,29 +956,7 @@ export interface FileRouteTypes {
     | '/api/slack/token'
     | '/api/slack/twofactor'
     | '/api/stripe/webhook'
-    | '/api/tasks/awareness-call'
-    | '/api/tasks/awareness-slack'
-    | '/api/tasks/band-application-demo'
-    | '/api/tasks/band-application-distance'
-    | '/api/tasks/create-band-application'
-    | '/api/tasks/create-membership-application'
-    | '/api/tasks/create-nonce-request'
-    | '/api/tasks/create-rental-request'
-    | '/api/tasks/crew-card-enrolled'
-    | '/api/tasks/crew-card-order'
-    | '/api/tasks/facebook-likes'
-    | '/api/tasks/gmail-classify'
-    | '/api/tasks/gmail-notification'
-    | '/api/tasks/gmail-reminder'
-    | '/api/tasks/gmail-watch-refresh'
-    | '/api/tasks/instagram-follower'
-    | '/api/tasks/nonce-invalidate'
-    | '/api/tasks/nonce-request-invalidate'
-    | '/api/tasks/nuclino-update-message'
-    | '/api/tasks/send-email'
-    | '/api/tasks/send-gmail'
-    | '/api/tasks/spotify-image'
-    | '/api/tasks/spotify-listeners'
+    | '/api/tasks/$task'
     | '/api/twilio/accept'
     | '/api/twilio/incoming'
     | '/api/twilio/leg-status'
@@ -1246,22 +993,12 @@ export interface RootRouteChildren {
   ApiKultcashRoute: typeof ApiKultcashRouteWithChildren
   ApiNoiseRoute: typeof ApiNoiseRouteWithChildren
   ApiOwntracksRoute: typeof ApiOwntracksRouteWithChildren
+  ApiSlackRoute: typeof ApiSlackRouteWithChildren
   ApiTasksRoute: typeof ApiTasksRouteWithChildren
+  ApiTwilioRoute: typeof ApiTwilioRouteWithChildren
   ApiSamlLoginRoute: typeof ApiSamlLoginRoute
   ApiSamlLogoutRoute: typeof ApiSamlLogoutRoute
-  ApiSlackBonbudeRoute: typeof ApiSlackBonbudeRoute
-  ApiSlackCrewcardRoute: typeof ApiSlackCrewcardRoute
-  ApiSlackEventsRoute: typeof ApiSlackEventsRoute
-  ApiSlackInteractionRoute: typeof ApiSlackInteractionRoute
-  ApiSlackMailinglisteRoute: typeof ApiSlackMailinglisteRoute
-  ApiSlackOwntracksRoute: typeof ApiSlackOwntracksRoute
-  ApiSlackTokenRoute: typeof ApiSlackTokenRoute
-  ApiSlackTwofactorRoute: typeof ApiSlackTwofactorRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
-  ApiTwilioAcceptRoute: typeof ApiTwilioAcceptRoute
-  ApiTwilioIncomingRoute: typeof ApiTwilioIncomingRoute
-  ApiTwilioLegStatusRoute: typeof ApiTwilioLegStatusRoute
-  ApiTwilioScreenRoute: typeof ApiTwilioScreenRoute
   ApiSpendenQuittungIdRoute: typeof ApiSpendenQuittungIdRoute
   ApiCrewcardWalletAppleTokenRoute: typeof ApiCrewcardWalletAppleTokenRoute
   ApiCrewcardWalletAppleV1SplatRoute: typeof ApiCrewcardWalletAppleV1SplatRoute
@@ -1437,11 +1174,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiOwntracksRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/slack': {
+      id: '/api/slack'
+      path: '/api/slack'
+      fullPath: '/api/slack'
+      preLoaderRoute: typeof ApiSlackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/tasks': {
       id: '/api/tasks'
       path: '/api/tasks'
       fullPath: '/api/tasks'
       preLoaderRoute: typeof ApiTasksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/twilio': {
+      id: '/api/twilio'
+      path: '/api/twilio'
+      fullPath: '/api/twilio'
+      preLoaderRoute: typeof ApiTwilioRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/crew/': {
@@ -1586,59 +1337,59 @@ declare module '@tanstack/react-router' {
     }
     '/api/slack/bonbude': {
       id: '/api/slack/bonbude'
-      path: '/api/slack/bonbude'
+      path: '/bonbude'
       fullPath: '/api/slack/bonbude'
       preLoaderRoute: typeof ApiSlackBonbudeRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/slack/crewcard': {
       id: '/api/slack/crewcard'
-      path: '/api/slack/crewcard'
+      path: '/crewcard'
       fullPath: '/api/slack/crewcard'
       preLoaderRoute: typeof ApiSlackCrewcardRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/slack/events': {
       id: '/api/slack/events'
-      path: '/api/slack/events'
+      path: '/events'
       fullPath: '/api/slack/events'
       preLoaderRoute: typeof ApiSlackEventsRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/slack/interaction': {
       id: '/api/slack/interaction'
-      path: '/api/slack/interaction'
+      path: '/interaction'
       fullPath: '/api/slack/interaction'
       preLoaderRoute: typeof ApiSlackInteractionRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/slack/mailingliste': {
       id: '/api/slack/mailingliste'
-      path: '/api/slack/mailingliste'
+      path: '/mailingliste'
       fullPath: '/api/slack/mailingliste'
       preLoaderRoute: typeof ApiSlackMailinglisteRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/slack/owntracks': {
       id: '/api/slack/owntracks'
-      path: '/api/slack/owntracks'
+      path: '/owntracks'
       fullPath: '/api/slack/owntracks'
       preLoaderRoute: typeof ApiSlackOwntracksRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/slack/token': {
       id: '/api/slack/token'
-      path: '/api/slack/token'
+      path: '/token'
       fullPath: '/api/slack/token'
       preLoaderRoute: typeof ApiSlackTokenRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/slack/twofactor': {
       id: '/api/slack/twofactor'
-      path: '/api/slack/twofactor'
+      path: '/twofactor'
       fullPath: '/api/slack/twofactor'
       preLoaderRoute: typeof ApiSlackTwofactorRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiSlackRoute
     }
     '/api/stripe/webhook': {
       id: '/api/stripe/webhook'
@@ -1647,194 +1398,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/tasks/awareness-call': {
-      id: '/api/tasks/awareness-call'
-      path: '/awareness-call'
-      fullPath: '/api/tasks/awareness-call'
-      preLoaderRoute: typeof ApiTasksAwarenessCallRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/awareness-slack': {
-      id: '/api/tasks/awareness-slack'
-      path: '/awareness-slack'
-      fullPath: '/api/tasks/awareness-slack'
-      preLoaderRoute: typeof ApiTasksAwarenessSlackRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/band-application-demo': {
-      id: '/api/tasks/band-application-demo'
-      path: '/band-application-demo'
-      fullPath: '/api/tasks/band-application-demo'
-      preLoaderRoute: typeof ApiTasksBandApplicationDemoRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/band-application-distance': {
-      id: '/api/tasks/band-application-distance'
-      path: '/band-application-distance'
-      fullPath: '/api/tasks/band-application-distance'
-      preLoaderRoute: typeof ApiTasksBandApplicationDistanceRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/create-band-application': {
-      id: '/api/tasks/create-band-application'
-      path: '/create-band-application'
-      fullPath: '/api/tasks/create-band-application'
-      preLoaderRoute: typeof ApiTasksCreateBandApplicationRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/create-membership-application': {
-      id: '/api/tasks/create-membership-application'
-      path: '/create-membership-application'
-      fullPath: '/api/tasks/create-membership-application'
-      preLoaderRoute: typeof ApiTasksCreateMembershipApplicationRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/create-nonce-request': {
-      id: '/api/tasks/create-nonce-request'
-      path: '/create-nonce-request'
-      fullPath: '/api/tasks/create-nonce-request'
-      preLoaderRoute: typeof ApiTasksCreateNonceRequestRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/create-rental-request': {
-      id: '/api/tasks/create-rental-request'
-      path: '/create-rental-request'
-      fullPath: '/api/tasks/create-rental-request'
-      preLoaderRoute: typeof ApiTasksCreateRentalRequestRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/crew-card-enrolled': {
-      id: '/api/tasks/crew-card-enrolled'
-      path: '/crew-card-enrolled'
-      fullPath: '/api/tasks/crew-card-enrolled'
-      preLoaderRoute: typeof ApiTasksCrewCardEnrolledRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/crew-card-order': {
-      id: '/api/tasks/crew-card-order'
-      path: '/crew-card-order'
-      fullPath: '/api/tasks/crew-card-order'
-      preLoaderRoute: typeof ApiTasksCrewCardOrderRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/facebook-likes': {
-      id: '/api/tasks/facebook-likes'
-      path: '/facebook-likes'
-      fullPath: '/api/tasks/facebook-likes'
-      preLoaderRoute: typeof ApiTasksFacebookLikesRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/gmail-classify': {
-      id: '/api/tasks/gmail-classify'
-      path: '/gmail-classify'
-      fullPath: '/api/tasks/gmail-classify'
-      preLoaderRoute: typeof ApiTasksGmailClassifyRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/gmail-notification': {
-      id: '/api/tasks/gmail-notification'
-      path: '/gmail-notification'
-      fullPath: '/api/tasks/gmail-notification'
-      preLoaderRoute: typeof ApiTasksGmailNotificationRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/gmail-reminder': {
-      id: '/api/tasks/gmail-reminder'
-      path: '/gmail-reminder'
-      fullPath: '/api/tasks/gmail-reminder'
-      preLoaderRoute: typeof ApiTasksGmailReminderRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/gmail-watch-refresh': {
-      id: '/api/tasks/gmail-watch-refresh'
-      path: '/gmail-watch-refresh'
-      fullPath: '/api/tasks/gmail-watch-refresh'
-      preLoaderRoute: typeof ApiTasksGmailWatchRefreshRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/instagram-follower': {
-      id: '/api/tasks/instagram-follower'
-      path: '/instagram-follower'
-      fullPath: '/api/tasks/instagram-follower'
-      preLoaderRoute: typeof ApiTasksInstagramFollowerRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/nonce-invalidate': {
-      id: '/api/tasks/nonce-invalidate'
-      path: '/nonce-invalidate'
-      fullPath: '/api/tasks/nonce-invalidate'
-      preLoaderRoute: typeof ApiTasksNonceInvalidateRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/nonce-request-invalidate': {
-      id: '/api/tasks/nonce-request-invalidate'
-      path: '/nonce-request-invalidate'
-      fullPath: '/api/tasks/nonce-request-invalidate'
-      preLoaderRoute: typeof ApiTasksNonceRequestInvalidateRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/nuclino-update-message': {
-      id: '/api/tasks/nuclino-update-message'
-      path: '/nuclino-update-message'
-      fullPath: '/api/tasks/nuclino-update-message'
-      preLoaderRoute: typeof ApiTasksNuclinoUpdateMessageRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/send-email': {
-      id: '/api/tasks/send-email'
-      path: '/send-email'
-      fullPath: '/api/tasks/send-email'
-      preLoaderRoute: typeof ApiTasksSendEmailRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/send-gmail': {
-      id: '/api/tasks/send-gmail'
-      path: '/send-gmail'
-      fullPath: '/api/tasks/send-gmail'
-      preLoaderRoute: typeof ApiTasksSendGmailRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/spotify-image': {
-      id: '/api/tasks/spotify-image'
-      path: '/spotify-image'
-      fullPath: '/api/tasks/spotify-image'
-      preLoaderRoute: typeof ApiTasksSpotifyImageRouteImport
-      parentRoute: typeof ApiTasksRoute
-    }
-    '/api/tasks/spotify-listeners': {
-      id: '/api/tasks/spotify-listeners'
-      path: '/spotify-listeners'
-      fullPath: '/api/tasks/spotify-listeners'
-      preLoaderRoute: typeof ApiTasksSpotifyListenersRouteImport
+    '/api/tasks/$task': {
+      id: '/api/tasks/$task'
+      path: '/$task'
+      fullPath: '/api/tasks/$task'
+      preLoaderRoute: typeof ApiTasksTaskRouteImport
       parentRoute: typeof ApiTasksRoute
     }
     '/api/twilio/accept': {
       id: '/api/twilio/accept'
-      path: '/api/twilio/accept'
+      path: '/accept'
       fullPath: '/api/twilio/accept'
       preLoaderRoute: typeof ApiTwilioAcceptRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiTwilioRoute
     }
     '/api/twilio/incoming': {
       id: '/api/twilio/incoming'
-      path: '/api/twilio/incoming'
+      path: '/incoming'
       fullPath: '/api/twilio/incoming'
       preLoaderRoute: typeof ApiTwilioIncomingRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiTwilioRoute
     }
     '/api/twilio/leg-status': {
       id: '/api/twilio/leg-status'
-      path: '/api/twilio/leg-status'
+      path: '/leg-status'
       fullPath: '/api/twilio/leg-status'
       preLoaderRoute: typeof ApiTwilioLegStatusRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiTwilioRoute
     }
     '/api/twilio/screen': {
       id: '/api/twilio/screen'
-      path: '/api/twilio/screen'
+      path: '/screen'
       fullPath: '/api/twilio/screen'
       preLoaderRoute: typeof ApiTwilioScreenRouteImport
-      parentRoute: typeof rootRouteImport
+      parentRoute: typeof ApiTwilioRoute
     }
     '/crew/booking/$eventId': {
       id: '/crew/booking/$eventId'
@@ -2191,61 +1788,60 @@ const ApiOwntracksRouteWithChildren = ApiOwntracksRoute._addFileChildren(
   ApiOwntracksRouteChildren,
 )
 
+interface ApiSlackRouteChildren {
+  ApiSlackBonbudeRoute: typeof ApiSlackBonbudeRoute
+  ApiSlackCrewcardRoute: typeof ApiSlackCrewcardRoute
+  ApiSlackEventsRoute: typeof ApiSlackEventsRoute
+  ApiSlackInteractionRoute: typeof ApiSlackInteractionRoute
+  ApiSlackMailinglisteRoute: typeof ApiSlackMailinglisteRoute
+  ApiSlackOwntracksRoute: typeof ApiSlackOwntracksRoute
+  ApiSlackTokenRoute: typeof ApiSlackTokenRoute
+  ApiSlackTwofactorRoute: typeof ApiSlackTwofactorRoute
+}
+
+const ApiSlackRouteChildren: ApiSlackRouteChildren = {
+  ApiSlackBonbudeRoute: ApiSlackBonbudeRoute,
+  ApiSlackCrewcardRoute: ApiSlackCrewcardRoute,
+  ApiSlackEventsRoute: ApiSlackEventsRoute,
+  ApiSlackInteractionRoute: ApiSlackInteractionRoute,
+  ApiSlackMailinglisteRoute: ApiSlackMailinglisteRoute,
+  ApiSlackOwntracksRoute: ApiSlackOwntracksRoute,
+  ApiSlackTokenRoute: ApiSlackTokenRoute,
+  ApiSlackTwofactorRoute: ApiSlackTwofactorRoute,
+}
+
+const ApiSlackRouteWithChildren = ApiSlackRoute._addFileChildren(
+  ApiSlackRouteChildren,
+)
+
 interface ApiTasksRouteChildren {
-  ApiTasksAwarenessCallRoute: typeof ApiTasksAwarenessCallRoute
-  ApiTasksAwarenessSlackRoute: typeof ApiTasksAwarenessSlackRoute
-  ApiTasksBandApplicationDemoRoute: typeof ApiTasksBandApplicationDemoRoute
-  ApiTasksBandApplicationDistanceRoute: typeof ApiTasksBandApplicationDistanceRoute
-  ApiTasksCreateBandApplicationRoute: typeof ApiTasksCreateBandApplicationRoute
-  ApiTasksCreateMembershipApplicationRoute: typeof ApiTasksCreateMembershipApplicationRoute
-  ApiTasksCreateNonceRequestRoute: typeof ApiTasksCreateNonceRequestRoute
-  ApiTasksCreateRentalRequestRoute: typeof ApiTasksCreateRentalRequestRoute
-  ApiTasksCrewCardEnrolledRoute: typeof ApiTasksCrewCardEnrolledRoute
-  ApiTasksCrewCardOrderRoute: typeof ApiTasksCrewCardOrderRoute
-  ApiTasksFacebookLikesRoute: typeof ApiTasksFacebookLikesRoute
-  ApiTasksGmailClassifyRoute: typeof ApiTasksGmailClassifyRoute
-  ApiTasksGmailNotificationRoute: typeof ApiTasksGmailNotificationRoute
-  ApiTasksGmailReminderRoute: typeof ApiTasksGmailReminderRoute
-  ApiTasksGmailWatchRefreshRoute: typeof ApiTasksGmailWatchRefreshRoute
-  ApiTasksInstagramFollowerRoute: typeof ApiTasksInstagramFollowerRoute
-  ApiTasksNonceInvalidateRoute: typeof ApiTasksNonceInvalidateRoute
-  ApiTasksNonceRequestInvalidateRoute: typeof ApiTasksNonceRequestInvalidateRoute
-  ApiTasksNuclinoUpdateMessageRoute: typeof ApiTasksNuclinoUpdateMessageRoute
-  ApiTasksSendEmailRoute: typeof ApiTasksSendEmailRoute
-  ApiTasksSendGmailRoute: typeof ApiTasksSendGmailRoute
-  ApiTasksSpotifyImageRoute: typeof ApiTasksSpotifyImageRoute
-  ApiTasksSpotifyListenersRoute: typeof ApiTasksSpotifyListenersRoute
+  ApiTasksTaskRoute: typeof ApiTasksTaskRoute
 }
 
 const ApiTasksRouteChildren: ApiTasksRouteChildren = {
-  ApiTasksAwarenessCallRoute: ApiTasksAwarenessCallRoute,
-  ApiTasksAwarenessSlackRoute: ApiTasksAwarenessSlackRoute,
-  ApiTasksBandApplicationDemoRoute: ApiTasksBandApplicationDemoRoute,
-  ApiTasksBandApplicationDistanceRoute: ApiTasksBandApplicationDistanceRoute,
-  ApiTasksCreateBandApplicationRoute: ApiTasksCreateBandApplicationRoute,
-  ApiTasksCreateMembershipApplicationRoute:
-    ApiTasksCreateMembershipApplicationRoute,
-  ApiTasksCreateNonceRequestRoute: ApiTasksCreateNonceRequestRoute,
-  ApiTasksCreateRentalRequestRoute: ApiTasksCreateRentalRequestRoute,
-  ApiTasksCrewCardEnrolledRoute: ApiTasksCrewCardEnrolledRoute,
-  ApiTasksCrewCardOrderRoute: ApiTasksCrewCardOrderRoute,
-  ApiTasksFacebookLikesRoute: ApiTasksFacebookLikesRoute,
-  ApiTasksGmailClassifyRoute: ApiTasksGmailClassifyRoute,
-  ApiTasksGmailNotificationRoute: ApiTasksGmailNotificationRoute,
-  ApiTasksGmailReminderRoute: ApiTasksGmailReminderRoute,
-  ApiTasksGmailWatchRefreshRoute: ApiTasksGmailWatchRefreshRoute,
-  ApiTasksInstagramFollowerRoute: ApiTasksInstagramFollowerRoute,
-  ApiTasksNonceInvalidateRoute: ApiTasksNonceInvalidateRoute,
-  ApiTasksNonceRequestInvalidateRoute: ApiTasksNonceRequestInvalidateRoute,
-  ApiTasksNuclinoUpdateMessageRoute: ApiTasksNuclinoUpdateMessageRoute,
-  ApiTasksSendEmailRoute: ApiTasksSendEmailRoute,
-  ApiTasksSendGmailRoute: ApiTasksSendGmailRoute,
-  ApiTasksSpotifyImageRoute: ApiTasksSpotifyImageRoute,
-  ApiTasksSpotifyListenersRoute: ApiTasksSpotifyListenersRoute,
+  ApiTasksTaskRoute: ApiTasksTaskRoute,
 }
 
 const ApiTasksRouteWithChildren = ApiTasksRoute._addFileChildren(
   ApiTasksRouteChildren,
+)
+
+interface ApiTwilioRouteChildren {
+  ApiTwilioAcceptRoute: typeof ApiTwilioAcceptRoute
+  ApiTwilioIncomingRoute: typeof ApiTwilioIncomingRoute
+  ApiTwilioLegStatusRoute: typeof ApiTwilioLegStatusRoute
+  ApiTwilioScreenRoute: typeof ApiTwilioScreenRoute
+}
+
+const ApiTwilioRouteChildren: ApiTwilioRouteChildren = {
+  ApiTwilioAcceptRoute: ApiTwilioAcceptRoute,
+  ApiTwilioIncomingRoute: ApiTwilioIncomingRoute,
+  ApiTwilioLegStatusRoute: ApiTwilioLegStatusRoute,
+  ApiTwilioScreenRoute: ApiTwilioScreenRoute,
+}
+
+const ApiTwilioRouteWithChildren = ApiTwilioRoute._addFileChildren(
+  ApiTwilioRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
@@ -2258,22 +1854,12 @@ const rootRouteChildren: RootRouteChildren = {
   ApiKultcashRoute: ApiKultcashRouteWithChildren,
   ApiNoiseRoute: ApiNoiseRouteWithChildren,
   ApiOwntracksRoute: ApiOwntracksRouteWithChildren,
+  ApiSlackRoute: ApiSlackRouteWithChildren,
   ApiTasksRoute: ApiTasksRouteWithChildren,
+  ApiTwilioRoute: ApiTwilioRouteWithChildren,
   ApiSamlLoginRoute: ApiSamlLoginRoute,
   ApiSamlLogoutRoute: ApiSamlLogoutRoute,
-  ApiSlackBonbudeRoute: ApiSlackBonbudeRoute,
-  ApiSlackCrewcardRoute: ApiSlackCrewcardRoute,
-  ApiSlackEventsRoute: ApiSlackEventsRoute,
-  ApiSlackInteractionRoute: ApiSlackInteractionRoute,
-  ApiSlackMailinglisteRoute: ApiSlackMailinglisteRoute,
-  ApiSlackOwntracksRoute: ApiSlackOwntracksRoute,
-  ApiSlackTokenRoute: ApiSlackTokenRoute,
-  ApiSlackTwofactorRoute: ApiSlackTwofactorRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
-  ApiTwilioAcceptRoute: ApiTwilioAcceptRoute,
-  ApiTwilioIncomingRoute: ApiTwilioIncomingRoute,
-  ApiTwilioLegStatusRoute: ApiTwilioLegStatusRoute,
-  ApiTwilioScreenRoute: ApiTwilioScreenRoute,
   ApiSpendenQuittungIdRoute: ApiSpendenQuittungIdRoute,
   ApiCrewcardWalletAppleTokenRoute: ApiCrewcardWalletAppleTokenRoute,
   ApiCrewcardWalletAppleV1SplatRoute: ApiCrewcardWalletAppleV1SplatRoute,

@@ -33,14 +33,14 @@ const CRON_PERIOD_MINUTES = 15;
  * 15-minute period a run can see three times what the old 5-minute one did.
  */
 const MAX_ITEMS_PER_RUN = 9;
-export async function handleNuclinoUpdateMessage(): Promise<Response> {
+export async function handleNuclinoUpdateMessage(): Promise<void> {
   let items: Awaited<ReturnType<typeof allItems>>;
   try {
     items = await allItems();
   } catch (e) {
     if (e instanceof NuclinoApiError && e.isUnavailable) {
       console.warn(`Skipping Nuclino update: ${e.message}`);
-      return new Response(null, {status: 204});
+      return;
     }
     throw e;
   }
@@ -82,6 +82,4 @@ export async function handleNuclinoUpdateMessage(): Promise<Response> {
       });
     }),
   );
-
-  return new Response(null, {status: 204});
 }

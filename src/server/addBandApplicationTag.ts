@@ -1,6 +1,6 @@
 import {createServerFn} from '@tanstack/react-start';
 import {z} from 'zod';
-import {crewAuth} from './crewAuth';
+import {crewViewerAuth} from './crewAuth';
 import {bandApplicationTag} from './db/schema';
 import {withTxid} from './withTxid.server';
 
@@ -8,15 +8,12 @@ import {withTxid} from './withTxid.server';
 // unique, and `tag` is citext so case-insensitive). Attributed to the crew
 // member via context.viewer.
 export const addBandApplicationTag = createServerFn({method: 'POST'})
-  .middleware([crewAuth])
+  .middleware([crewViewerAuth])
   .validator(
     z.object({applicationId: z.string(), tag: z.string().trim().min(1)}),
   )
   .handler(async ({data, context}) => {
-    const viewerId = context.viewer?.id;
-    if (!viewerId) {
-      throw new Error('Unauthorized');
-    }
+    const viewerId = context.viewer.id;
     return withTxid((tx) =>
       tx
         .insert(bandApplicationTag)

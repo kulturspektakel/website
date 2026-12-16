@@ -12,12 +12,8 @@ vi.mock('../../server/db.server', () => ({db}));
 
 const {handleCreateBandApplication} = await import('./create-band-application');
 
-function request(id: string) {
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify({id}),
-    headers: {'content-type': 'application/json'},
-  });
+function payload(id: string) {
+  return {id};
 }
 
 const baseApplication = {
@@ -46,8 +42,7 @@ describe('handleCreateBandApplication', () => {
   test('always sends email + distance + Slack; skips enrichment with no links', async () => {
     query.bandApplication.findFirst.mockResolvedValue(baseApplication);
 
-    const res = await handleCreateBandApplication(request('app1'));
-    expect(res.status).toBe(204);
+    await handleCreateBandApplication(payload('app1'));
 
     expect(enqueueGcpTask).toHaveBeenCalledWith(
       'send-email',
@@ -84,7 +79,7 @@ describe('handleCreateBandApplication', () => {
       genreCategory: 'DJ',
     });
 
-    await handleCreateBandApplication(request('app1'));
+    await handleCreateBandApplication(payload('app1'));
 
     expect(slackApiRequest).toHaveBeenCalledWith(
       'chat.postMessage',
@@ -108,7 +103,7 @@ describe('handleCreateBandApplication', () => {
       spotifyArtist: 'xyz',
     });
 
-    await handleCreateBandApplication(request('app1'));
+    await handleCreateBandApplication(payload('app1'));
 
     const tasks = enqueueGcpTask.mock.calls.map((c) => c[0]);
     expect(tasks).toContain('band-application-demo');

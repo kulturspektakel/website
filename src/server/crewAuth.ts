@@ -40,3 +40,19 @@ export const crewAuth = createMiddleware({type: 'function'}).server(
     return next({context: {viewer}});
   },
 );
+
+/**
+ * `crewAuth` plus the requirement that the crew member has a Slack-keyed
+ * Viewer: throws `Unauthorized` when `context.viewer` is null (a Directus
+ * account without an `external_identifier`), so handlers get a non-null
+ * `context.viewer` for writes attributed to the viewer.
+ */
+export const crewViewerAuth = createMiddleware({type: 'function'})
+  .middleware([crewAuth])
+  .server(async ({next, context}) => {
+    const {viewer} = context;
+    if (!viewer) {
+      throw new Error('Unauthorized');
+    }
+    return next({context: {viewer}});
+  });

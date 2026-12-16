@@ -1,7 +1,6 @@
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {bandApplication} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 
 export type FacebookLikesPayload = {id: string};
 
@@ -10,19 +9,19 @@ export type FacebookLikesPayload = {id: string};
  * Resolves the page id from the applicant's Facebook URL and stores its
  * follower count on the BandApplication. Private profiles are a no-op.
  */
-export async function handleFacebookLikes(request: Request): Promise<Response> {
-  const {id} = await readJsonPayload<FacebookLikesPayload>(request);
-
+export async function handleFacebookLikes({
+  id,
+}: FacebookLikesPayload): Promise<void> {
   const application = await db.query.bandApplication.findFirst({
     where: eq(bandApplication.id, id),
   });
   if (!application?.facebook) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const fbid = await extractFbid(application.facebook);
   if (!fbid) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const res = await fetch(
@@ -59,12 +58,10 @@ export async function handleFacebookLikes(request: Request): Promise<Response> {
     data.error.error_subcode === 33
   ) {
     // Private profile — nothing to store.
-    return new Response(null, {status: 204});
+    return;
   } else {
     throw new Error(`Facebook API error: ${JSON.stringify(data)}`);
   }
-
-  return new Response(null, {status: 204});
 }
 
 export async function extractFbid(

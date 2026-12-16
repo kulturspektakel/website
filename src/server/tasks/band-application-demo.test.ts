@@ -8,12 +8,8 @@ vi.mock('../../server/db.server', () => ({db}));
 
 const {handleBandApplicationDemo} = await import('./band-application-demo');
 
-function request(id: string) {
-  return new Request('https://example.test/x', {
-    method: 'POST',
-    body: JSON.stringify({id}),
-    headers: {'content-type': 'application/json'},
-  });
+function payload(id: string) {
+  return {id};
 }
 
 /** Stub the Apify run-sync calls, one dataset per call in order. */
@@ -44,9 +40,7 @@ describe('handleBandApplicationDemo', () => {
       demo,
     });
 
-    const res = await handleBandApplicationDemo(request('app1'));
-
-    expect(res.status).toBe(204);
+    await handleBandApplicationDemo(payload('app1'));
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(updates).toHaveBeenCalledWith(
       'BandApplication',
@@ -62,9 +56,7 @@ describe('handleBandApplicationDemo', () => {
       demo: 'https://youtube.com',
     });
 
-    const res = await handleBandApplicationDemo(request('app1'));
-
-    expect(res.status).toBe(204);
+    await handleBandApplicationDemo(payload('app1'));
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(updates).toHaveBeenCalledWith(
       'BandApplication',
@@ -79,8 +71,7 @@ describe('handleBandApplicationDemo', () => {
     query.bandApplication.findFirst.mockResolvedValue({id: 'app1', demo});
     const fetchMock = mockApify([{type: 'track', id: 1759530840, url: demo}]);
 
-    const res = await handleBandApplicationDemo(request('app1'));
-    expect(res.status).toBe(204);
+    await handleBandApplicationDemo(payload('app1'));
 
     const [url, options] = fetchMock.mock.calls[0];
     expect(url).toContain('service-paradis~bandcamp-crawler');
@@ -116,7 +107,7 @@ describe('handleBandApplicationDemo', () => {
       [{type: 'album', id: 42, url: albumUrl}],
     );
 
-    await handleBandApplicationDemo(request('app1'));
+    await handleBandApplicationDemo(payload('app1'));
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(JSON.parse(fetchMock.mock.calls[1][1].body).startUrls).toEqual([
@@ -136,7 +127,7 @@ describe('handleBandApplicationDemo', () => {
     });
     mockApify([]);
 
-    await handleBandApplicationDemo(request('app1'));
+    await handleBandApplicationDemo(payload('app1'));
 
     expect(updates).toHaveBeenCalledWith(
       'BandApplication',
@@ -155,7 +146,7 @@ describe('handleBandApplicationDemo', () => {
       vi.fn().mockResolvedValue(new Response('boom', {status: 502})),
     );
 
-    await expect(handleBandApplicationDemo(request('app1'))).rejects.toThrow(
+    await expect(handleBandApplicationDemo(payload('app1'))).rejects.toThrow(
       'Apify HTTP502: boom',
     );
     expect(updates).not.toHaveBeenCalled();

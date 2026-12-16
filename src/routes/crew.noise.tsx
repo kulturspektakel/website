@@ -17,7 +17,7 @@ import {
 import {useNoiseStream} from '../components/noise/useNoiseStream';
 import {useBleDevice} from '../components/noise/useBleDevice';
 import {createServerFn} from '@tanstack/react-start';
-import {crewAuth} from '../server/crewAuth';
+import {crewAuth, crewViewerAuth} from '../server/crewAuth';
 import {
   and,
   asc,
@@ -623,7 +623,7 @@ const eqOrNull = (column: AnyPgColumn, value: string | null): SQL =>
   value == null ? isNull(column) : eq(column, value);
 
 export const createNoiseTag = createServerFn({method: 'POST'})
-  .middleware([crewAuth])
+  .middleware([crewViewerAuth])
   .validator(
     z
       .object({
@@ -641,8 +641,7 @@ export const createNoiseTag = createServerFn({method: 'POST'})
       }),
   )
   .handler(async ({data, context}) => {
-    const viewerId = context.viewer?.id;
-    if (!viewerId) throw new Error('Unauthorized');
+    const viewerId = context.viewer.id;
     const {scope} = data;
     // A tag on a place belongs to that place's project, so a location from another
     // project is as unknown here as one that doesn't exist.
@@ -840,7 +839,7 @@ export const noiseLineupAreas = createServerFn()
 // from. A band already there — a comment at this place with its name over the same set — is
 // skipped by the tags' unique key, so importing the same stage twice adds nothing.
 export const importNoiseLineup = createServerFn({method: 'POST'})
-  .middleware([crewAuth])
+  .middleware([crewViewerAuth])
   .validator(
     z.object({
       projectId: z.string().min(1),
@@ -849,8 +848,7 @@ export const importNoiseLineup = createServerFn({method: 'POST'})
     }),
   )
   .handler(async ({data, context}) => {
-    const viewerId = context.viewer?.id;
-    if (!viewerId) throw new Error('Unauthorized');
+    const viewerId = context.viewer.id;
     const location = await db.query.noiseLocation.findFirst({
       where: and(
         eq(noiseLocation.id, data.locationId),

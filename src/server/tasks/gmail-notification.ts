@@ -2,13 +2,14 @@ import {isBefore, subMinutes} from 'date-fns';
 import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {gmailReminders} from '../../server/db/schema';
-import {readJsonPayload} from '../../server/readJsonPayload.server';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
 import {
   gmailClient,
   GMAIL_REMINDERS,
   getHeaderField,
 } from '../../server/gmail.server';
+
+export type GmailNotificationPayload = {message: {data?: string}};
 
 /**
  * Pub/Sub push target. The subscription delivers Gmail watch notifications
@@ -24,11 +25,10 @@ import {
  *      and schedules reminders.
  */
 export async function handleGmailNotification(
-  request: Request,
-): Promise<Response> {
-  const envelope = await readJsonPayload<{message: {data?: string}}>(request);
+  envelope: GmailNotificationPayload,
+): Promise<void> {
   if (!envelope.message?.data) {
-    return new Response(null, {status: 204});
+    return;
   }
   const decoded = Buffer.from(envelope.message.data, 'base64').toString(
     'utf-8',
@@ -41,7 +41,7 @@ export async function handleGmailNotification(
   const config = GMAIL_REMINDERS[account];
   if (!config) {
     console.warn(`[gmail-notification] unknown account ${account}`);
-    return new Response(null, {status: 204});
+    return;
   }
 
   const gmail = await gmailClient(account);
@@ -53,7 +53,7 @@ export async function handleGmailNotification(
 
   const threadId = data.threads?.at(0)?.id;
   if (!threadId) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const thread = await gmail.users.threads.get({userId: 'me', id: threadId});
@@ -65,7 +65,7 @@ export async function handleGmailNotification(
     message.labelIds?.includes('DRAFT') ||
     getHeaderField(message, 'from') === account
   ) {
-    return new Response(null, {status: 204});
+    return;
   }
 
   const existing = await db.query.gmailReminders.findFirst({
@@ -81,7 +81,7 @@ export async function handleGmailNotification(
   ) {
     // Already seen, or message is too old (Gmail can replay historyId on
     // catch-up — only react to genuinely new arrivals).
-    return new Response(null, {status: 204});
+    return;
   }
 
   await db.insert(gmailReminders).values({messageId: message.id, account});
@@ -94,6 +94,4 @@ export async function handleGmailNotification(
       .where(eq(gmailReminders.messageId, message.id));
     throw e;
   }
-
-  return new Response(null, {status: 204});
 }

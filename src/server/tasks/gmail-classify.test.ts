@@ -95,14 +95,7 @@ function fakeGmail(threadSize = 1) {
   };
 }
 
-const run = (account = INFO) =>
-  handleGmailClassify(
-    new Request('https://example.test/x', {
-      method: 'POST',
-      body: JSON.stringify({account, messageId: 'm1'}),
-      headers: {'content-type': 'application/json'},
-    }),
-  );
+const run = (account = INFO) => handleGmailClassify({account, messageId: 'm1'});
 
 beforeEach(() => {
   vi.clearAllMocks();

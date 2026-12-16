@@ -6,6 +6,20 @@ import type {z} from 'zod';
 // behaviour, so call sites only change their import.
 
 /**
+ * Per-parse error map: an empty required field gets a German message instead
+ * of zod's English "Invalid input: expected string, received undefined".
+ * Messages set on the schema itself take precedence over this.
+ */
+const parseParams: z.core.ParseContext<z.core.$ZodIssue> = {
+  error: (issue) =>
+    issue.input === undefined ||
+    issue.input === null ||
+    (issue.code === 'too_small' && issue.input === '')
+      ? 'Pflichtfeld'
+      : undefined,
+};
+
+/**
  * For Formik's `validationSchema` prop. Formik runs the values through
  * `prepareDataForValidation` first (empty strings become `undefined`) and reads
  * the thrown error's `inner` issues, keeping the first message per field.
@@ -13,7 +27,7 @@ import type {z} from 'zod';
 export function toFormikValidationSchema<T>(schema: z.ZodType<T>) {
   return {
     async validate(values: unknown) {
-      const result = await schema.safeParseAsync(values);
+      const result = await schema.safeParseAsync(values, parseParams);
       if (!result.success) {
         throw Object.assign(new Error(result.error.message), {
           name: 'ValidationError',
@@ -33,7 +47,7 @@ export function toFormikValidationSchema<T>(schema: z.ZodType<T>) {
  */
 export function toFormikValidate<T>(schema: z.ZodType<T>) {
   return async (values: unknown): Promise<FormikErrors<T> | undefined> => {
-    const result = await schema.safeParseAsync(values);
+    const result = await schema.safeParseAsync(values, parseParams);
     if (result.success) {
       return undefined;
     }
