@@ -40,7 +40,10 @@ export const Route = createFileRoute('/api/spenden/quittung/$id')({
           await import('../server/spendenQuittung.server');
 
         return new Response(await renderSpendenQuittung({donation, origin}), {
-          headers: {'Content-Type': 'application/pdf'},
+          headers: {
+            'Content-Type': 'application/pdf',
+            'Content-Disposition': 'inline; filename="Spendenquittung.pdf"',
+          },
         });
       },
     },

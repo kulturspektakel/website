@@ -94,24 +94,48 @@ export const Route = createFileRoute('/_main/spenden_/quittung/$id')({
   component: RouteComponent,
 });
 
-type LoaderData = Awaited<ReturnType<typeof loader>>;
-
 function RouteComponent() {
   const initialData = Route.useLoaderData();
   const navigate = useNavigate();
 
-  const {isPending, mutate} = useMutation<
-    LoaderData,
+  // Browsers with a PDF viewer get navigated to the PDF. That render is slow
+  // (cold start), so the spinner stays on until the page is replaced. Browsers
+  // without one (e.g. Chrome on Android) would download it on navigation and
+  // the spinner would never stop, so there we fetch the PDF and trigger the
+  // download ourselves, and stop the spinner once it starts. In both cases a
+  // second submit is prevented: it would fail because the receipt is already
+  // issued.
+  const {data, isPending, isSuccess, mutate} = useMutation<
+    'navigate' | 'download',
     Error,
     z.infer<typeof FormSchema> & {id: string}
   >({
-    onSuccess: () =>
-      navigate({
-        to: '/api/spenden/quittung/$id',
-        params: {id: initialData.id},
-        reloadDocument: true,
-      }),
-    mutationFn: (data) => setData({data}),
+    mutationFn: async (data) => {
+      await setData({data});
+      if (navigator.pdfViewerEnabled !== false) {
+        return 'navigate';
+      }
+      const res = await fetch(`/api/spenden/quittung/${data.id}`);
+      if (!res.ok) {
+        throw new Error(`Failed to load receipt (${res.status})`);
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Spendenquittung.pdf';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return 'download';
+    },
+    onSuccess: (mode) => {
+      if (mode === 'navigate') {
+        navigate({
+          to: '/api/spenden/quittung/$id',
+          params: {id: initialData.id},
+          reloadDocument: true,
+        });
+      }
+    },
   });
 
   const formik = useFormik<z.infer<typeof FormSchema>>({
@@ -176,8 +200,8 @@ function RouteComponent() {
             <Flex mt="2" justifyContent="flex-end">
               <Button
                 type="submit"
-                loading={isPending}
-                disabled={!formik.isValid || formik.isSubmitting}
+                loading={isPending || data === 'navigate'}
+                disabled={!formik.isValid || formik.isSubmitting || isSuccess}
               >
                 Spendenquittung erstellen
               </Button>
