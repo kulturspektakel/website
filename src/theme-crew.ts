@@ -88,7 +88,7 @@ const overrides: SystemConfig = {
           // page's scroll chain is contained now, so the two no longer have to
           // agree — see crew.noise.)
           DEFAULT: {
-            value: {_light: '{colors.gray.50}', _dark: '{colors.gray.900}'},
+            value: {_light: '{colors.white}', _dark: '{colors.gray.900}'},
           },
           subtle: {
             value: {_light: '{colors.gray.100}', _dark: '{colors.gray.950}'},
@@ -174,7 +174,7 @@ const overrides: SystemConfig = {
       //
       // Chakra's `line` variant paints each row `bg`, which reads as "the default
       // background" — and for stock Chakra it is white, so the rule is invisible. Here
-      // `bg` is the page ground (gray.50 light, gray.900 dark, just above), which made
+      // `bg` is the page ground (white light, gray.900 dark, just above), which made
       // every row a grey band across whatever panel it was in — a dialog, a card.
       //
       // `bg.panel` instead: the token the surfaces themselves use, so a row matches the
