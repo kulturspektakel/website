@@ -12,14 +12,28 @@ function sign(data: Uint8Array): Buffer {
     .subarray(0, 5);
 }
 
+// The signed 17-byte payload, before base64url encoding.
+export function encodePayloadBytes(
+  cardId: Uint8Array,
+  counter: number,
+  deposit: number,
+  balance: number,
+): Buffer {
+  const data = Buffer.alloc(12);
+  data.set(cardId, 0);
+  data.writeUInt16LE(counter, 7);
+  data.writeUInt8(deposit, 9);
+  data.writeUInt16LE(balance, 10);
+  return Buffer.concat([data, sign(data)]);
+}
+
 export function encodeCrewCardPayload(
   cardId: Uint8Array,
   validUntilEpoch: number,
 ): string {
-  const data = Buffer.alloc(12);
-  data.set(cardId, 0);
-  data.writeUInt16LE(validUntilEpoch, 7);
-  return Buffer.concat([data, sign(data)]).toString('base64url');
+  return encodePayloadBytes(cardId, validUntilEpoch, 0, 0).toString(
+    'base64url',
+  );
 }
 
 export function decodePayload(
