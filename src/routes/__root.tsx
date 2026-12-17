@@ -3,6 +3,7 @@ import {
   HeadContent,
   Scripts,
   createRootRouteWithContext,
+  useMatch,
   useRouterState,
 } from '@tanstack/react-router';
 import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
@@ -30,8 +31,8 @@ export const Route = createRootRouteWithContext<{
 // The noise area is the only English part of the site. Matching by route id
 // rather than pathname so it can't drift from the layout route that owns the area.
 //
-// Nothing about colour is decided here. The area is dark, but that scope lives on
-// the layout's own root (see crew.noise) rather than on <html>, and deliberately:
+// The area is dark, but that scope lives on the layout's own root (see crew.noise)
+// rather than on <html>, and deliberately:
 // Chakra portals menus, dialogs, popovers and the toaster to document.body, so a
 // scope inside the layout is exactly what leaves those light. The dark page with
 // ordinary light overlays over it is the wanted arrangement, not a compromise —
@@ -45,11 +46,24 @@ function RootComponent() {
   const english = useRouterState({
     select: (s) => s.matches.some((m) => m.routeId === NOISE_ROUTE_ID),
   });
+  // The crew pages' `?theme=dark` override (see crew.tsx). On <html> rather
+  // than a scope inside the page, so the dialogs and menus Chakra portals to
+  // <body> go dark with it. Not on /crew/noise, which keeps its own dark scope.
+  const dark =
+    useMatch({
+      from: '/crew',
+      shouldThrow: false,
+      select: (m) => m.search.theme === 'dark',
+    }) === true && !english;
 
   return (
     // `lang` is what a screen reader picks its pronunciation from, and German
     // vowels over English copy are unintelligible.
-    <html lang={english ? 'en' : 'de'}>
+    <html
+      lang={english ? 'en' : 'de'}
+      className={dark ? 'dark' : undefined}
+      style={dark ? {colorScheme: 'dark'} : undefined}
+    >
       <head>
         <HeadContent />
       </head>

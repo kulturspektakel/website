@@ -1,4 +1,9 @@
-import {createFileRoute, Outlet, redirect} from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  retainSearchParams,
+} from '@tanstack/react-router';
 import {createServerFn} from '@tanstack/react-start';
 import {getCookie, setResponseHeader} from '@tanstack/react-start/server';
 import {ChakraProvider} from '@chakra-ui/react';
@@ -50,7 +55,22 @@ const loadCrewViewer = createServerFn()
   .middleware([crewAuth])
   .handler(({context}) => context.viewer);
 
+export type CrewTheme = 'light' | 'dark';
+
 export const Route = createFileRoute('/crew')({
+  // `?theme=light|dark` overrides a crew page's default appearance. Applied
+  // on <html> by the root document (see __root), so dialogs and menus follow
+  // it too. /crew/noise ignores it for now: its charts and map are painted in
+  // fixed dark colours.
+  validateSearch: (search: Record<string, unknown>): {theme?: CrewTheme} => ({
+    theme:
+      search.theme === 'light' || search.theme === 'dark'
+        ? search.theme
+        : undefined,
+  }),
+  // Kept across navigation within /crew, so the override survives opening a
+  // band or switching pages.
+  search: {middlewares: [retainSearchParams(['theme'])]},
   beforeLoad: async ({location, cause}) => {
     // Only when /crew is entered (SSR or a client navigation into it), not on
     // every navigation within it ('stay', e.g. each step through the booking
