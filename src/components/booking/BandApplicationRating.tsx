@@ -33,11 +33,15 @@ export function BandApplicationRating({
   raters,
   averageRating,
   size = 'md',
+  hideRatersBelow,
 }: {
   applicationId: string;
   raters: BookingRating[];
   averageRating: number | null;
   size?: RatingGroup.RootProps['size'];
+  // Drops the rater avatars below this breakpoint, leaving stars + average
+  // (the booking table's compact layout on narrow screens).
+  hideRatersBelow?: 'sm' | 'md' | 'lg' | 'xl';
 }) {
   const {eventId} = useParams({from: '/crew/booking/$eventId'});
   // null in dev (cookie never reaches localhost) or for a Directus account with
@@ -148,7 +152,7 @@ export function BandApplicationRating({
               </Tooltip>
             )}
           </Box>
-          <HStack gap="0">
+          <HStack gap="0" hideBelow={hideRatersBelow}>
             {shownRaters.map((r, i) => (
               <Tooltip
                 key={r.viewerId}

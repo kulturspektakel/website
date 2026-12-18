@@ -21,6 +21,7 @@ import {
   Box,
   Button,
   type ButtonProps,
+  type ConditionalValue,
   Flex,
   HStack,
   Icon,
@@ -620,7 +621,7 @@ const columns = [
         {row.index + 1}
       </Span>
     ),
-    meta: {width: '40px', align: 'right'},
+    meta: {width: '40px', align: 'right', hideBelow: 'md'},
   }),
   col.accessor('bandname', {
     header: ({column}) => (
@@ -659,7 +660,7 @@ const columns = [
         )}
       </Box>
     ),
-    meta: {width: '140px'},
+    meta: {width: '140px', hideBelow: 'md'},
   }),
   col.accessor('popularityScore', {
     header: 'Popularität',
@@ -698,7 +699,7 @@ const columns = [
         </Tooltip>
       );
     },
-    meta: {width: '90px'},
+    meta: {width: '90px', hideBelow: 'sm'},
   }),
   col.accessor('averageRating', {
     header: ({column}) => (
@@ -721,9 +722,11 @@ const columns = [
         raters={row.original.raters}
         averageRating={row.original.averageRating}
         size="md"
+        hideRatersBelow="md"
       />
     ),
-    meta: {width: '215px'},
+    // Narrow screens drop the rater avatars (stars + average only).
+    meta: {width: {base: '150px', md: '215px'}},
   }),
   col.display({
     id: 'stage',
@@ -745,7 +748,7 @@ const columns = [
         value={toStageValue(row.original.stageRow, row.original.stageColumn)}
       />
     ),
-    meta: {width: '90px', align: 'center'},
+    meta: {width: {base: '60px', md: '90px'}, align: 'center'},
   }),
   col.accessor('tags', {
     header: ({column}) => <TagFilterHeader column={column} />,
@@ -771,18 +774,21 @@ const columns = [
         ))}
       </HStack>
     ),
-    meta: {flex: '1 1 0', width: '160px'},
+    meta: {flex: '1 1 0', width: '160px', hideBelow: 'lg'},
   }),
 ];
 
 // Shared sizing/alignment props for a header or body cell, derived from the
-// column's `meta`. Keeps header and body columns in lockstep.
+// column's `meta`. Keeps header and body columns in lockstep — including which
+// columns narrow screens hide (`hideBelow`), so the fixed widths always leave
+// room for the name column.
 function cellLayout(meta: ColumnMeta<BookingRow, unknown> | undefined) {
   return {
     flex: meta?.flex ?? '0 0 auto',
     w: meta?.width,
     flexShrink: meta?.flex ? undefined : 0,
     textAlign: meta?.align,
+    hideBelow: meta?.hideBelow,
   } as const;
 }
 
@@ -1088,7 +1094,10 @@ declare module '@tanstack/react-table' {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData extends unknown, TValue> {
     flex?: string;
-    width?: string;
+    width?: ConditionalValue<string>;
     align?: 'left' | 'center' | 'right';
+    // Hidden (header and cells) below this breakpoint. Their sorting and
+    // filters go with them on narrow screens.
+    hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
   }
 }
