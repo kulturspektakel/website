@@ -1074,7 +1074,9 @@ function BookingPage() {
           }
         }}
         placement="center"
-        size="xl"
+        // Fullscreen on phones, where the centered xl box left only a sliver
+        // of table around it and little room for the content.
+        size={{base: 'full', md: 'xl'}}
         scrollBehavior="inside"
       >
         <DialogContent>
