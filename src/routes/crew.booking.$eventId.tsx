@@ -610,6 +610,15 @@ function decorateRow(r: BandApplicationRow): BookingRow {
 // clips to a single row (see below).
 const ROW_HEIGHT = 56;
 
+// The sticky header shares the scroll container with the rows (so both scroll
+// sideways together), so the virtualizer needs its exact height to offset the
+// rows and keep scrolled-to rows out from under it.
+const HEADER_HEIGHT = 44;
+
+// Below this width the table scrolls horizontally instead of squeezing the
+// name and tags columns.
+const TABLE_MIN_WIDTH = '820px';
+
 const col = createColumnHelper<BookingRow>();
 
 const columns = [
@@ -621,7 +630,7 @@ const columns = [
         {row.index + 1}
       </Span>
     ),
-    meta: {width: '40px', align: 'right', hideBelow: 'md'},
+    meta: {width: '40px', align: 'right'},
   }),
   col.accessor('bandname', {
     header: ({column}) => (
@@ -660,7 +669,7 @@ const columns = [
         )}
       </Box>
     ),
-    meta: {width: '140px', hideBelow: 'md'},
+    meta: {width: '140px'},
   }),
   col.accessor('popularityScore', {
     header: 'Popularität',
@@ -699,7 +708,7 @@ const columns = [
         </Tooltip>
       );
     },
-    meta: {width: '90px', hideBelow: 'sm'},
+    meta: {width: '90px'},
   }),
   col.accessor('averageRating', {
     header: ({column}) => (
@@ -774,21 +783,18 @@ const columns = [
         ))}
       </HStack>
     ),
-    meta: {flex: '1 1 0', width: '160px', hideBelow: 'lg'},
+    meta: {flex: '1 1 0', width: '160px'},
   }),
 ];
 
 // Shared sizing/alignment props for a header or body cell, derived from the
-// column's `meta`. Keeps header and body columns in lockstep — including which
-// columns narrow screens hide (`hideBelow`), so the fixed widths always leave
-// room for the name column.
+// column's `meta`. Keeps header and body columns in lockstep.
 function cellLayout(meta: ColumnMeta<BookingRow, unknown> | undefined) {
   return {
     flex: meta?.flex ?? '0 0 auto',
     w: meta?.width,
     flexShrink: meta?.flex ? undefined : 0,
     textAlign: meta?.align,
-    hideBelow: meta?.hideBelow,
   } as const;
 }
 
@@ -890,6 +896,10 @@ function BookingPage() {
     // Rows are fixed height, so this is exact — the virtualizer never needs to
     // measure a rendered row (no ResizeObserver / offsetHeight reads).
     estimateSize: () => ROW_HEIGHT,
+    // The rows start below the sticky header inside the scroll element, and
+    // `scrollToIndex` must leave room for the header above the target row.
+    scrollMargin: HEADER_HEIGHT,
+    scrollPaddingStart: HEADER_HEIGHT,
     // Render a generous buffer above/below the viewport so fast scrolling
     // doesn't outrun row rendering and flash empty rows. Rows are expensive
     // (several tooltips + avatars each), so this only softens the gap on a hard
@@ -982,82 +992,91 @@ function BookingPage() {
 
   return (
     <Box h="100dvh" display="flex" flexDirection="column">
-      {/* Header */}
-      <Flex
-        bg="bg.muted"
-        borderBottomWidth="1px"
-        fontWeight="bold"
-        fontSize="sm"
-        userSelect="none"
-        flexShrink="0"
-        align="center"
-      >
-        {table.getHeaderGroups()[0].headers.map((header) => {
-          const sorted = header.column.getIsSorted();
-          const active = sorted !== false || header.column.getIsFiltered();
-          return (
-            <Box
-              key={header.id}
-              {...cellLayout(header.column.columnDef.meta)}
-              className="group"
-              px="2"
-              py="2"
-              whiteSpace="nowrap"
-              color={active ? 'blue.solid' : undefined}
-              cursor={header.column.getCanSort() ? 'pointer' : 'default'}
-              onClick={header.column.getToggleSortingHandler()}
-            >
-              {header.column.getCanSort() ? (
-                <Flex align="center" gap="1">
-                  <Box minW="0" flex="1" truncate>
-                    {flexRender(
+      {/* One scroll container for header and body, so they scroll sideways
+          together on narrow screens; the header sticks to the top. */}
+      <Box ref={scrollRef} flex="1" minH="0" overflow="auto">
+        <Box minW={TABLE_MIN_WIDTH}>
+          {/* Header */}
+          <Flex
+            position="sticky"
+            top="0"
+            zIndex="1"
+            bg="bg.muted"
+            borderBottomWidth="1px"
+            fontWeight="bold"
+            fontSize="sm"
+            userSelect="none"
+            h={`${HEADER_HEIGHT}px`}
+            align="center"
+          >
+            {table.getHeaderGroups()[0].headers.map((header) => {
+              const sorted = header.column.getIsSorted();
+              const active = sorted !== false || header.column.getIsFiltered();
+              return (
+                <Box
+                  key={header.id}
+                  {...cellLayout(header.column.columnDef.meta)}
+                  className="group"
+                  px="2"
+                  whiteSpace="nowrap"
+                  color={active ? 'blue.solid' : undefined}
+                  cursor={header.column.getCanSort() ? 'pointer' : 'default'}
+                  onClick={header.column.getToggleSortingHandler()}
+                >
+                  {header.column.getCanSort() ? (
+                    <Flex align="center" gap="1">
+                      <Box minW="0" flex="1" truncate>
+                        {flexRender(
+                          header.column.columnDef.header,
+                          header.getContext(),
+                        )}
+                      </Box>
+                      <SortArrows sorted={sorted} />
+                    </Flex>
+                  ) : (
+                    flexRender(
                       header.column.columnDef.header,
                       header.getContext(),
-                    )}
-                  </Box>
-                  <SortArrows sorted={sorted} />
-                </Flex>
-              ) : (
-                flexRender(header.column.columnDef.header, header.getContext())
-              )}
-            </Box>
-          );
-        })}
-      </Flex>
+                    )
+                  )}
+                </Box>
+              );
+            })}
+          </Flex>
 
-      {/* Body */}
-      <Box ref={scrollRef} flex="1" minH="0" overflowY="auto">
-        <Box position="relative" h={`${virtualizer.getTotalSize()}px`}>
-          {virtualizer.getVirtualItems().map((vItem) => {
-            const row = rows[vItem.index];
-            const active = row.original.id === applicationId;
-            return (
-              <Flex
-                key={row.id}
-                position="absolute"
-                top="0"
-                left="0"
-                w="full"
-                transform={`translateY(${vItem.start}px)`}
-                borderBottomWidth="1px"
-                align="center"
-                h={`${ROW_HEIGHT}px`}
-                overflow="hidden"
-                fontSize="sm"
-                cursor="pointer"
-                bg={active ? 'bg.emphasized' : undefined}
-                _hover={active ? undefined : {bg: 'bg.muted'}}
-                onClick={() =>
-                  navigate({
-                    to: '/crew/booking/$eventId/$applicationId',
-                    params: {eventId, applicationId: row.original.id},
-                  })
-                }
-              >
-                <RowCells row={row} />
-              </Flex>
-            );
-          })}
+          {/* Body */}
+          <Box position="relative" h={`${virtualizer.getTotalSize()}px`}>
+            {virtualizer.getVirtualItems().map((vItem) => {
+              const row = rows[vItem.index];
+              const active = row.original.id === applicationId;
+              return (
+                <Flex
+                  key={row.id}
+                  position="absolute"
+                  top="0"
+                  left="0"
+                  w="full"
+                  transform={`translateY(${vItem.start - HEADER_HEIGHT}px)`}
+                  borderBottomWidth="1px"
+                  align="center"
+                  h={`${ROW_HEIGHT}px`}
+                  overflow="hidden"
+                  fontSize="sm"
+                  cursor="pointer"
+                  bg={active ? 'bg.emphasized' : undefined}
+                  _hover={active ? undefined : {bg: 'bg.muted'}}
+                  onClick={() =>
+                    navigate({
+                      to: '/crew/booking/$eventId/$applicationId',
+                      params: {eventId, applicationId: row.original.id},
+                    })
+                  }
+                >
+                  <RowCells row={row} />
+                </Flex>
+              );
+            })}
+          </Box>
         </Box>
       </Box>
 
@@ -1098,8 +1117,5 @@ declare module '@tanstack/react-table' {
     flex?: string;
     width?: ConditionalValue<string>;
     align?: 'left' | 'center' | 'right';
-    // Hidden (header and cells) below this breakpoint. Their sorting and
-    // filters go with them on narrow screens.
-    hideBelow?: 'sm' | 'md' | 'lg' | 'xl';
   }
 }
