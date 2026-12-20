@@ -97,7 +97,8 @@ export function BandApplicationRating({
     <HStack align="center" gap="3">
       {/* Only the stars stop click propagation, so rating from a table row
           doesn't also open the detail modal; clicking the average/avatars still
-          opens it. */}
+          opens it — except a touch tap, which opens their tooltip instead
+          (`openOnTap`). */}
       <RatingGroup.Root
         count={4}
         size={size}
@@ -128,6 +129,7 @@ export function BandApplicationRating({
           <Box minW="7" textAlign="end" flexShrink="0">
             {value > 0 && averageRating != null && (
               <Tooltip
+                openOnTap
                 positioning={{placement: 'top'}}
                 content={
                   <Box>
@@ -156,6 +158,7 @@ export function BandApplicationRating({
             {shownRaters.map((r, i) => (
               <Tooltip
                 key={r.viewerId}
+                openOnTap
                 content={r.displayName}
                 positioning={{placement: 'top'}}
               >
@@ -176,6 +179,7 @@ export function BandApplicationRating({
             ))}
             {hiddenRaters.length > 0 && (
               <Tooltip
+                openOnTap
                 positioning={{placement: 'top'}}
                 content={
                   <Box>

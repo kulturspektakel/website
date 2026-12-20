@@ -687,6 +687,7 @@ const columns = [
       ].filter(({value}) => value > 0);
       return (
         <Tooltip
+          openOnTap
           positioning={{placement: 'top'}}
           content={
             <Box>

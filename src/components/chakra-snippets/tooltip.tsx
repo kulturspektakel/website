@@ -1,5 +1,6 @@
 import {Tooltip as ChakraTooltip, Portal} from '@chakra-ui/react';
 import * as React from 'react';
+import {ToggleTip} from './toggle-tip';
 
 export interface TooltipProps extends ChakraTooltip.RootProps {
   showArrow?: boolean;
@@ -8,6 +9,12 @@ export interface TooltipProps extends ChakraTooltip.RootProps {
   content: React.ReactNode;
   contentProps?: ChakraTooltip.ContentProps;
   disabled?: boolean;
+  // Touch screens can't hover, and Ark never opens a tooltip on touch. With
+  // this set, a tap instead opens the content as a toggle tip (a popover: tap
+  // the trigger again or anywhere else to close). The tap doesn't reach
+  // ancestors, so e.g. a table row's click handler doesn't also fire. Only for
+  // informational triggers — not ones a tap already acts on.
+  openOnTap?: boolean;
 }
 
 export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(
@@ -20,6 +27,7 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(
       content,
       contentProps,
       portalRef,
+      openOnTap,
       ...rest
     } = props;
 
@@ -36,8 +44,15 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(
     // Content portal, while `Tooltip.Root` still spins up a Zag state machine +
     // trigger listeners per instance — which is the exact per-row cost we avoid
     // by not rendering `Tooltip.Root` at all until activation.
-    const [activated, setActivated] = React.useState(false);
+    //
+    // `mode` is which machine the first interaction mounted: the tooltip for
+    // hover/focus, the toggle tip for a touch tap (`openOnTap`). A trigger
+    // that was tapped stays a toggle tip.
+    const [mode, setMode] = React.useState<'hover' | 'tap' | null>(null);
     const [open, setOpen] = React.useState(false);
+    // `click` carries no pointer type in every browser, so remember the one
+    // from the `pointerdown` that started it.
+    const pointerType = React.useRef('');
 
     // Consumers that drive `open`/`defaultOpen` themselves opt out of lazy
     // mounting and keep full control — they're one-off tooltips, not the
@@ -47,13 +62,16 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(
 
     if (disabled) return children;
 
-    if (!controlled && !activated && React.isValidElement(children)) {
-      const el = children as React.ReactElement<{
-        onPointerEnter?: React.PointerEventHandler;
-        onFocus?: React.FocusEventHandler;
-      }>;
-      const activate = () => {
-        setActivated(true);
+    const el = children as React.ReactElement<{
+      onPointerEnter?: React.PointerEventHandler;
+      onPointerDown?: React.PointerEventHandler;
+      onFocus?: React.FocusEventHandler;
+      onClick?: React.MouseEventHandler;
+    }>;
+
+    if (!controlled && !mode && React.isValidElement(children)) {
+      const activate = (next: 'hover' | 'tap') => {
+        setMode(next);
         setOpen(true);
       };
       return React.cloneElement(el, {
@@ -61,13 +79,44 @@ export const Tooltip = React.forwardRef<HTMLDivElement, TooltipProps>(
           el.props.onPointerEnter?.(e);
           // Skip touch: tooltips are hover/focus affordances and shouldn't pop
           // on a tap (matches Ark's default, which never opens on touch).
-          if (e.pointerType !== 'touch') activate();
+          if (e.pointerType !== 'touch') activate('hover');
         },
         onFocus: (e) => {
           el.props.onFocus?.(e);
-          activate();
+          activate('hover');
         },
+        ...(openOnTap && {
+          onPointerDown: (e: React.PointerEvent) => {
+            el.props.onPointerDown?.(e);
+            pointerType.current = e.pointerType;
+          },
+          onClick: (e: React.MouseEvent) => {
+            el.props.onClick?.(e);
+            if (pointerType.current === 'touch') {
+              e.stopPropagation();
+              activate('tap');
+            }
+          },
+        }),
       });
+    }
+
+    if (mode === 'tap' && React.isValidElement(children)) {
+      return (
+        <ToggleTip
+          open={open}
+          onOpenChange={(e) => setOpen(e.open)}
+          positioning={rest.positioning}
+          content={content}
+        >
+          {React.cloneElement(el, {
+            onClick: (e: React.MouseEvent) => {
+              el.props.onClick?.(e);
+              e.stopPropagation();
+            },
+          })}
+        </ToggleTip>
+      );
     }
 
     // Once activated we own open/onOpenChange (starts open from the activating
