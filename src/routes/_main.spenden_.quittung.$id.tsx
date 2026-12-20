@@ -1,4 +1,9 @@
-import {createFileRoute, useNavigate, redirect} from '@tanstack/react-router';
+import {
+  createFileRoute,
+  notFound,
+  useNavigate,
+  redirect,
+} from '@tanstack/react-router';
 import {seo} from '../utils/seo';
 import {createServerFn} from '@tanstack/react-start';
 import {and, eq, isNull} from 'drizzle-orm';
@@ -41,12 +46,17 @@ const select = {
 const loader = createServerFn()
   .validator((id: string) => id)
   .handler(async ({data: id}) => {
+    // Bad links (bots requesting `$id`, `undefined`, …) are a 404, not a
+    // failed uuid query.
+    if (!z.uuid().safeParse(id).success) {
+      throw notFound();
+    }
     const data = await db.query.donation.findFirst({
       columns: select,
       where: eq(donation.id, id),
     });
     if (!data) {
-      throw new Error(`Donation ${id} not found`);
+      throw notFound();
     }
 
     if (data.spendenQuittungAt) {
