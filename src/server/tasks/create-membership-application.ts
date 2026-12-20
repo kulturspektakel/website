@@ -111,7 +111,8 @@ ${accountHolder ? `Kontoinhaber: ${accountHolder}` : ''}
   // Last: the only step that isn't deduplicated.
   await slackApiRequest('chat.postMessage', {
     channel: SlackChannel.zuschuesse,
-    text: `${data.name} ist jetzt Mitglied im ${getLegalName(data.membership)}${supporter}`,
+    // Förderverein members stay anonymous in Slack.
+    text: `${data.membership === 'foerderverein' ? 'Jemand' : data.name} ist jetzt Mitglied im ${getLegalName(data.membership)}${supporter}`,
   });
 }
 

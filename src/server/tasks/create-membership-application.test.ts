@@ -78,7 +78,7 @@ describe('handleCreateMembershipApplication', () => {
 
     expect(slackApiRequest).toHaveBeenCalledWith('chat.postMessage', {
       channel: 'C030FV86XKR',
-      text: 'Max Mustermann ist jetzt Mitglied im Förderverein Kulturspektakel Gauting e.V. mit einem Förderbeitrag von 50,00 €',
+      text: 'Jemand ist jetzt Mitglied im Förderverein Kulturspektakel Gauting e.V. mit einem Förderbeitrag von 50,00 €',
     });
     expect(enqueueGcpTask).toHaveBeenCalledWith(
       'send-email',
