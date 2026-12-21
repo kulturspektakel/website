@@ -25,11 +25,13 @@ import {
   Flex,
   HStack,
   Icon,
+  IconButton,
   Span,
   Text,
+  useBreakpointValue,
 } from '@chakra-ui/react';
 import {FaFacebook, FaFire, FaInstagram, FaSpotify} from 'react-icons/fa6';
-import {LuChevronDown, LuChevronUp, LuFilter} from 'react-icons/lu';
+import {LuChevronDown, LuChevronUp, LuFilter, LuSearch} from 'react-icons/lu';
 import {
   type Column,
   type ColumnFiltersState,
@@ -258,8 +260,9 @@ export const Route = createFileRoute('/crew/booking/$eventId')({
 });
 
 // The trigger shared by every column filter (checkbox menus and the stage
-// popover): a filter icon that turns blue when active, muted otherwise. `iconOnly`
-// shrinks it to just the icon for headers that also sort. Stops click
+// popover): a filter icon in the accent colour (blue, yellow in dark) when
+// active, muted otherwise. `iconOnly` shrinks it to just the icon for headers
+// that also sort. Stops click
 // propagation so opening the filter never toggles the column's sort, then runs
 // the open handler that MenuTrigger/PopoverTrigger inject via `asChild`.
 const FilterTriggerButton = forwardRef<
@@ -291,7 +294,7 @@ const FilterTriggerButton = forwardRef<
         as={LuFilter}
         boxSize="3.5"
         ml={iconOnly ? undefined : 'auto'}
-        color={active ? 'blue.solid' : 'fg.subtle'}
+        color={active ? 'accent.solid' : 'fg.subtle'}
         _groupHover={active ? undefined : {color: 'fg.muted'}}
       />
     </Button>
@@ -317,8 +320,8 @@ function useColumnFilter<T>(column: Column<BookingRow, unknown>) {
 
 // Multi-select filter rendered inside a column header. A column with no active
 // selection shows a muted filter icon; once values are picked the icon turns
-// blue. Pass `iconOnly` when the header also sorts — the trigger then shrinks to
-// just the icon.
+// the accent colour. Pass `iconOnly` when the header also sorts — the trigger
+// then shrinks to just the icon.
 function FilterMenu({
   column,
   options,
@@ -434,22 +437,49 @@ function StageFilterHeader({
   );
 }
 
-// Header for a column that both sorts and filters: a truncating label plus the
-// compact filter icon. The table wraps this with the sort arrows.
-function SortableFilterHeader({
+// Header with a truncating label and the compact filter icon, plus optional
+// extra icon buttons (`actions`) before it. For a sortable column the table
+// wraps this with the sort arrows.
+function LabeledFilterHeader({
   title,
   column,
   options,
+  actions,
 }: {
   title: string;
   column: Column<BookingRow, unknown>;
   options: {value: string; label: string}[];
+  actions?: React.ReactNode;
 }) {
   return (
     <HStack gap="1" w="full" justify="space-between" minW="0">
       <Span truncate>{title}</Span>
-      <FilterMenu column={column} options={options} iconOnly />
+      <HStack gap="0" flexShrink="0">
+        {actions}
+        <FilterMenu column={column} options={options} iconOnly />
+      </HStack>
     </HStack>
+  );
+}
+
+// Opens the band search (also on Cmd+F), styled like the filter icon next to
+// it.
+function SearchButton({onClick}: {onClick: () => void}) {
+  return (
+    <Tooltip content="Band suchen (⌘F)" positioning={{placement: 'top'}}>
+      <IconButton
+        aria-label="Band suchen"
+        variant="ghost"
+        size="xs"
+        minW="auto"
+        px="1"
+        color="fg.subtle"
+        _groupHover={{color: 'fg.muted'}}
+        onClick={onClick}
+      >
+        <Icon as={LuSearch} boxSize="3.5" />
+      </IconButton>
+    </Tooltip>
   );
 }
 
@@ -633,16 +663,18 @@ const columns = [
     meta: {width: '40px', align: 'right'},
   }),
   col.accessor('bandname', {
-    header: ({column}) => (
-      <SortableFilterHeader
+    header: ({column, table}) => (
+      <LabeledFilterHeader
         title="Name"
         column={column}
         options={BAND_GENRE_CATEGORY_OPTIONS}
+        actions={<SearchButton onClick={table.options.meta!.openSearch} />}
       />
     ),
-    // Sorts by name; filters by genre category (moved here from the old genre
-    // column). The filter reads `genreCategory` off the row, not this column's
-    // accessor value.
+    // Not sortable (the search button finds a band by name). Filters by genre
+    // category (moved here from the old genre column); the filter reads
+    // `genreCategory` off the row, not this column's accessor value.
+    enableSorting: false,
     filterFn: (row, _columnId, filterValue: string[]) =>
       !filterValue?.length || filterValue.includes(row.original.genreCategory),
     cell: ({row}) => (
@@ -671,49 +703,9 @@ const columns = [
     ),
     meta: {width: '140px'},
   }),
-  col.accessor('popularityScore', {
-    header: 'Popularität',
-    sortingFn: 'basic',
-    sortUndefined: 'last',
-    cell: ({row}) => {
-      const s = row.original.popularityScore;
-      if (s == null) {
-        return null;
-      }
-      const stats = [
-        {icon: FaInstagram, value: row.original.instagramFollower},
-        {icon: FaFacebook, value: row.original.facebookLikes},
-        {icon: FaSpotify, value: row.original.spotifyMonthlyListeners},
-      ].filter(({value}) => value > 0);
-      return (
-        <Tooltip
-          openOnTap
-          positioning={{placement: 'top'}}
-          content={
-            <Box>
-              {stats.map(({icon, value}, i) => (
-                <HStack key={i} gap="3" justify="space-between">
-                  <Icon as={icon} />
-                  <Text>{value.toLocaleString('de-DE')}</Text>
-                </HStack>
-              ))}
-            </Box>
-          }
-        >
-          <Flex justify="center" align="center" h="full">
-            <FaFire
-              color={`hsl(${220 + s * 120}, 100%, 50%)`}
-              size={12 + s * 16}
-            />
-          </Flex>
-        </Tooltip>
-      );
-    },
-    meta: {width: '90px'},
-  }),
   col.accessor('averageRating', {
     header: ({column}) => (
-      <SortableFilterHeader
+      <LabeledFilterHeader
         title="Bewertung"
         column={column}
         options={RATING_FILTER_OPTIONS}
@@ -760,6 +752,46 @@ const columns = [
     ),
     meta: {width: {base: '60px', md: '90px'}, align: 'center'},
   }),
+  col.accessor('popularityScore', {
+    header: 'Popularität',
+    sortingFn: 'basic',
+    sortUndefined: 'last',
+    cell: ({row}) => {
+      const s = row.original.popularityScore;
+      if (s == null) {
+        return null;
+      }
+      const stats = [
+        {icon: FaInstagram, value: row.original.instagramFollower},
+        {icon: FaFacebook, value: row.original.facebookLikes},
+        {icon: FaSpotify, value: row.original.spotifyMonthlyListeners},
+      ].filter(({value}) => value > 0);
+      return (
+        <Tooltip
+          openOnTap
+          positioning={{placement: 'top'}}
+          content={
+            <Box>
+              {stats.map(({icon, value}, i) => (
+                <HStack key={i} gap="3" justify="space-between">
+                  <Icon as={icon} />
+                  <Text>{value.toLocaleString('de-DE')}</Text>
+                </HStack>
+              ))}
+            </Box>
+          }
+        >
+          <Flex justify="center" align="center" h="full">
+            <FaFire
+              color={`hsl(${220 + s * 120}, 100%, 50%)`}
+              size={12 + s * 16}
+            />
+          </Flex>
+        </Tooltip>
+      );
+    },
+    meta: {width: '90px'},
+  }),
   col.accessor('tags', {
     header: ({column}) => <TagFilterHeader column={column} />,
     enableSorting: false,
@@ -804,7 +836,7 @@ function cellLayout(meta: ColumnMeta<BookingRow, unknown> | undefined) {
 function SortArrows({sorted}: {sorted: false | 'asc' | 'desc'}) {
   const arrow = (active: boolean) => ({
     boxSize: '3',
-    color: active ? 'blue.solid' : 'fg.subtle',
+    color: active ? 'accent.solid' : 'fg.subtle',
     _groupHover: active ? undefined : {color: 'fg.muted'},
   });
   return (
@@ -866,7 +898,18 @@ function BookingPage() {
   const {eventId} = Route.useParams();
   const data = useBookingRows(eventId);
   const navigate = Route.useNavigate();
+  // The detail dialog is fullscreen on phones, where the centered xl box left
+  // only a sliver of table around it and little room for the content. Picked
+  // here rather than as a responsive `size`: Chakra resets at `md` only what
+  // `xl` sets (its width), so `full`'s height, margin and square corners
+  // leaked onto desktop. `ssr: false` because the page only renders in the
+  // browser, so the first render already has the right size.
+  const dialogSize = useBreakpointValue({base: 'full', md: 'xl'} as const, {
+    ssr: false,
+  });
 
+  // Band search dialog: opened by Cmd+F or the Name header's search button.
+  const [searchOpen, setSearchOpen] = useState(false);
   const [sorting, setSorting] = useState<SortingState>([]);
   // The rating filter starts on, hiding effectively-rejected bands (see the
   // averageRating column's filterFn). The header toggle removes it.
@@ -886,6 +929,7 @@ function BookingPage() {
     getFacetedRowModel: getFacetedRowModel(),
     getFacetedUniqueValues: getFacetedUniqueValues(),
     enableSortingRemoval: true,
+    meta: {openSearch: () => setSearchOpen(true)},
   });
 
   const rows = table.getRowModel().rows;
@@ -1020,7 +1064,7 @@ function BookingPage() {
                   className="group"
                   px="2"
                   whiteSpace="nowrap"
-                  color={active ? 'blue.solid' : undefined}
+                  color={active ? 'accent.solid' : undefined}
                   cursor={header.column.getCanSort() ? 'pointer' : 'default'}
                   onClick={header.column.getToggleSortingHandler()}
                 >
@@ -1094,9 +1138,7 @@ function BookingPage() {
           }
         }}
         placement="center"
-        // Fullscreen on phones, where the centered xl box left only a sliver
-        // of table around it and little room for the content.
-        size={{base: 'full', md: 'xl'}}
+        size={dialogSize}
         scrollBehavior="inside"
       >
         <DialogContent>
@@ -1107,12 +1149,23 @@ function BookingPage() {
         </DialogContent>
       </DialogRoot>
 
-      <BandSearch bands={data} eventId={eventId} navigate={navigate} />
+      <BandSearch
+        bands={data}
+        eventId={eventId}
+        navigate={navigate}
+        open={searchOpen}
+        setOpen={setSearchOpen}
+      />
     </Box>
   );
 }
 
 declare module '@tanstack/react-table' {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface TableMeta<TData extends unknown> {
+    // Lets the Name header open the page's band search.
+    openSearch: () => void;
+  }
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData extends unknown, TValue> {
     flex?: string;

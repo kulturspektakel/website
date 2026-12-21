@@ -40,7 +40,7 @@ export function StageMatrixReadonly({value}: {value: StageValue}) {
                 <Box
                   boxSize={isSelected ? '1.5' : '0.5'}
                   borderRadius="full"
-                  bg={isSelected ? 'blue.solid' : 'gray.300'}
+                  bg={isSelected ? 'accent.solid' : 'gray.300'}
                 />
               </Box>
             );

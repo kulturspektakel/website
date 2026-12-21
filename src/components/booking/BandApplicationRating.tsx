@@ -93,8 +93,41 @@ export function BandApplicationRating({
   };
 
   return (
-    // Stars, average, and avatars are three siblings with one uniform gap.
+    // Average, stars and avatars are three siblings with one uniform gap.
     <HStack align="center" gap="3">
+      {/* Fixed-width slot for the average, before the stars. The number is
+          revealed only once the viewer has cast their own rating, but the slot
+          is always reserved so the stars line up across table rows and never
+          shift when it appears. Never shrunk or wrapped: squeezed, "4.0" would
+          break at the dot. */}
+      <Box minW="7" textAlign="end" flexShrink="0">
+        {value > 0 && averageRating != null && (
+          <Tooltip
+            openOnTap
+            positioning={{placement: 'top'}}
+            content={
+              <Box>
+                {raters.map((r) => (
+                  <Text key={r.viewerId} whiteSpace="nowrap">
+                    {'★'.repeat(r.rating)}
+                    {'☆'.repeat(Math.max(0, 4 - r.rating))} {r.displayName}
+                  </Text>
+                ))}
+              </Box>
+            }
+          >
+            <Text
+              fontSize="lg"
+              fontWeight="bold"
+              lineHeight="1"
+              color="accent.solid"
+              whiteSpace="nowrap"
+            >
+              {averageRating.toFixed(1)}
+            </Text>
+          </Tooltip>
+        )}
+      </Box>
       {/* Only the stars stop click propagation, so rating from a table row
           doesn't also open the detail modal; clicking the average/avatars still
           opens it — except a touch tap, which opens their tooltip instead
@@ -102,7 +135,7 @@ export function BandApplicationRating({
       <RatingGroup.Root
         count={4}
         size={size}
-        colorPalette="blue"
+        colorPalette="accent"
         value={value}
         readOnly={!myViewer}
         onValueChange={(e) => onValueChange(e.value)}
@@ -120,99 +153,61 @@ export function BandApplicationRating({
         </RatingGroup.Control>
       </RatingGroup.Root>
 
-      {(value > 0 || raters.length > 0) && (
-        <>
-          {/* Fixed-width slot for the average. The number is revealed only once
-              the viewer has cast their own rating, but the slot is always
-              reserved so the avatars never shift when it appears. Never shrunk
-              or wrapped: squeezed, "4.0" would break at the dot. */}
-          <Box minW="7" textAlign="end" flexShrink="0">
-            {value > 0 && averageRating != null && (
-              <Tooltip
-                openOnTap
-                positioning={{placement: 'top'}}
-                content={
-                  <Box>
-                    {raters.map((r) => (
-                      <Text key={r.viewerId} whiteSpace="nowrap">
-                        {'★'.repeat(r.rating)}
-                        {'☆'.repeat(Math.max(0, 4 - r.rating))} {r.displayName}
-                      </Text>
-                    ))}
-                  </Box>
-                }
-              >
-                <Text
-                  fontSize="lg"
-                  fontWeight="bold"
-                  lineHeight="1"
-                  color="blue.solid"
-                  whiteSpace="nowrap"
-                >
-                  {averageRating.toFixed(1)}
-                </Text>
-              </Tooltip>
-            )}
-          </Box>
-          <HStack gap="0" hideBelow={hideRatersBelow}>
-            {shownRaters.map((r, i) => (
-              <Tooltip
-                key={r.viewerId}
-                openOnTap
-                content={r.displayName}
-                positioning={{placement: 'top'}}
-              >
-                <Box
-                  as="span"
-                  display="inline-flex"
-                  ml={i === 0 ? '0' : '-1.5'}
-                >
-                  <Avatar
-                    name={r.displayName}
-                    src={r.profilePicture ?? undefined}
-                    size="2xs"
-                    borderWidth="2px"
-                    borderColor="bg"
-                  />
-                </Box>
-              </Tooltip>
-            ))}
-            {hiddenRaters.length > 0 && (
-              <Tooltip
-                openOnTap
-                positioning={{placement: 'top'}}
-                content={
-                  <Box>
-                    {hiddenRaters.map((r) => (
-                      <Text key={r.viewerId} whiteSpace="nowrap">
-                        {r.displayName}
-                      </Text>
-                    ))}
-                  </Box>
-                }
-              >
-                <Box
-                  as="span"
-                  display="inline-flex"
-                  alignItems="center"
-                  justifyContent="center"
-                  ml="-1.5"
-                  boxSize="6"
-                  borderRadius="full"
+      {raters.length > 0 && (
+        <HStack gap="0" hideBelow={hideRatersBelow}>
+          {shownRaters.map((r, i) => (
+            <Tooltip
+              key={r.viewerId}
+              openOnTap
+              content={r.displayName}
+              positioning={{placement: 'top'}}
+            >
+              <Box as="span" display="inline-flex" ml={i === 0 ? '0' : '-1.5'}>
+                <Avatar
+                  name={r.displayName}
+                  src={r.profilePicture ?? undefined}
+                  size="2xs"
                   borderWidth="2px"
                   borderColor="bg"
-                  bg="bg.emphasized"
-                  color="fg.muted"
-                  fontSize="9px"
-                  fontWeight="bold"
-                  lineHeight="1"
-                >
-                  +{hiddenRaters.length}
+                />
+              </Box>
+            </Tooltip>
+          ))}
+          {hiddenRaters.length > 0 && (
+            <Tooltip
+              openOnTap
+              positioning={{placement: 'top'}}
+              content={
+                <Box>
+                  {hiddenRaters.map((r) => (
+                    <Text key={r.viewerId} whiteSpace="nowrap">
+                      {r.displayName}
+                    </Text>
+                  ))}
                 </Box>
-              </Tooltip>
-            )}
-          </HStack>
-        </>
+              }
+            >
+              <Box
+                as="span"
+                display="inline-flex"
+                alignItems="center"
+                justifyContent="center"
+                ml="-1.5"
+                boxSize="6"
+                borderRadius="full"
+                borderWidth="2px"
+                borderColor="bg"
+                bg="bg.emphasized"
+                color="fg.muted"
+                fontSize="9px"
+                fontWeight="bold"
+                lineHeight="1"
+              >
+                +{hiddenRaters.length}
+              </Box>
+            </Tooltip>
+          )}
+        </HStack>
       )}
     </HStack>
   );

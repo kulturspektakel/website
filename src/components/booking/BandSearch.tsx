@@ -1,4 +1,11 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import {Box, Input} from '@chakra-ui/react';
 import {type useNavigate} from '@tanstack/react-router';
 import {useVirtualizer} from '@tanstack/react-virtual';
@@ -6,6 +13,8 @@ import {GenreCategory} from '../../utils/enums';
 import {normalizeBandName} from '../../utils/normalizeBandName';
 import {BandName} from './BandName';
 import {DialogBody, DialogContent, DialogRoot} from '../chakra-snippets/dialog';
+import {InputGroup} from '../chakra-snippets/input-group';
+import {CloseButton} from '../chakra-snippets/close-button';
 
 // Only the fields needed to render + navigate; the booking table's richer Row
 // is structurally assignable to this.
@@ -33,7 +42,9 @@ function rank(norm: string, query: string): number | null {
 }
 
 /**
- * Cmd+F (Ctrl+F) command palette to jump to a band's detail modal. Searches the
+ * Cmd+F (Ctrl+F) command palette to jump to a band's detail modal. Also opened
+ * by the search button in the table's Name header, so `open` lives with the
+ * page. Searches the
  * already-loaded band list client-side with diacritic/punctuation-folding
  * substring matching, and renders matches in a virtualized list so even the
  * empty-query "all bands" view stays fast.
@@ -42,12 +53,15 @@ export function BandSearch({
   bands,
   eventId,
   navigate,
+  open,
+  setOpen,
 }: {
   bands: SearchBand[];
   eventId: string;
   navigate: ReturnType<typeof useNavigate>;
+  open: boolean;
+  setOpen: Dispatch<SetStateAction<boolean>>;
 }) {
-  const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [highlightedIndex, setHighlightedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -64,7 +78,7 @@ export function BandSearch({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [setOpen]);
 
   // Normalise every band name once; the costly NFD/regex work never runs per
   // keystroke.
@@ -106,6 +120,35 @@ export function BandSearch({
     if (open) virtualizer.scrollToIndex(highlightedIndex);
   }, [highlightedIndex, open, virtualizer]);
 
+  // Room for the result list above the on-screen keyboard. iOS Safari doesn't
+  // shrink the layout viewport (or `vh`/`dvh`) for the keyboard, so a plain
+  // `60vh` list runs underneath it; only `visualViewport` knows the visible
+  // area. Re-measured as the keyboard opens/closes and when the list appears
+  // (it's hidden while there are no results). Without a keyboard this is the
+  // whole screen below the list, so the `60vh` cap below still wins.
+  const [listRoom, setListRoom] = useState<number>();
+  const hasResults = results.length > 0;
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    if (!open || !hasResults || !viewport) return;
+    const update = () => {
+      const el = scrollRef.current;
+      if (!el) return;
+      const visibleBottom = viewport.offsetTop + viewport.height;
+      // A little gap so the last row doesn't touch the keyboard.
+      setListRoom(
+        Math.max(0, visibleBottom - el.getBoundingClientRect().top - 12),
+      );
+    };
+    update();
+    viewport.addEventListener('resize', update);
+    viewport.addEventListener('scroll', update);
+    return () => {
+      viewport.removeEventListener('resize', update);
+      viewport.removeEventListener('scroll', update);
+    };
+  }, [open, hasResults]);
+
   const select = (band: SearchBand | undefined) => {
     if (!band) return;
     setOpen(false);
@@ -141,25 +184,56 @@ export function BandSearch({
       scrollBehavior="inside"
       initialFocusEl={() => inputRef.current}
     >
-      <DialogContent mt="20" overflow="hidden">
+      {/* `lg` wide, but never more than 90% of a narrow screen. Close to the
+          top on phones, so the results get as much room above the keyboard
+          as possible. */}
+      <DialogContent
+        mt={{base: '3', md: '20'}}
+        overflow="hidden"
+        maxW="min(var(--chakra-sizes-lg), 90dvw)"
+      >
         <DialogBody p="0">
-          <Input
-            ref={inputRef}
-            placeholder="Band suchen…"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={onInputKeyDown}
-            size="lg"
-            border="none"
-            borderRadius="0"
-            _focusVisible={{outline: 'none', boxShadow: 'none'}}
-          />
+          <InputGroup
+            w="full"
+            // Chakra's default end padding (12px) on top of the button's own
+            // put the X too far in; 4px keeps it close to the edge. The text
+            // stops at the end of the input-height slot (`endOffset`).
+            endElementProps={{px: '1'}}
+            endOffset="0"
+            endElement={
+              // Clears the query; on an empty field, closes the search.
+              <CloseButton
+                size="sm"
+                aria-label={query ? 'Suche leeren' : 'Suche schließen'}
+                onClick={() => {
+                  if (query) {
+                    setQuery('');
+                    inputRef.current?.focus();
+                  } else {
+                    setOpen(false);
+                  }
+                }}
+              />
+            }
+          >
+            <Input
+              ref={inputRef}
+              placeholder="Band suchen…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={onInputKeyDown}
+              size="lg"
+              border="none"
+              borderRadius="0"
+              _focusVisible={{outline: 'none', boxShadow: 'none'}}
+            />
+          </InputGroup>
           <Box
             ref={scrollRef}
-            maxH="60vh"
+            maxH={listRoom != null ? `min(60vh, ${listRoom}px)` : '60vh'}
             overflowY="auto"
             borderTopWidth="1px"
-            display={results.length === 0 ? 'none' : undefined}
+            display={hasResults ? undefined : 'none'}
           >
             <Box position="relative" h={`${virtualizer.getTotalSize()}px`}>
               {virtualizer.getVirtualItems().map((vItem) => {

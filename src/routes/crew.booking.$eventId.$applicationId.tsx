@@ -438,7 +438,15 @@ function BandApplicationDetailRoute() {
         </DialogTitle>
       </DialogHeader>
       <DialogBody>
-        <SimpleGrid columns={{base: 1, md: 2}} gap="6">
+        {/* Keyed on the band: the dialog stays mounted while the arrow keys
+            step through the list, and without the key every band would
+            inherit the last one's local state — an expanded text, a comment
+            draft, an open popover. */}
+        <SimpleGrid
+          key={applicationId}
+          columns={{base: 1, md: 2}}
+          gap={{base: '5', md: '6'}}
+        >
           <LeftColumn
             data={data}
             tags={row.tags}
@@ -482,84 +490,88 @@ function LeftColumn({
       : null;
 
   return (
-    <Stack gap="4">
-      {(data.demoEmbed || data.demo || data.spotifyArtist) && (
-        <Demo
-          demo={data.demo}
-          demoEmbed={data.demoEmbed}
-          demoEmbedType={data.demoEmbedType}
-          spotifyArtist={data.spotifyArtist}
-        />
-      )}
+    <Column gap="4">
+      <Group gap="4">
+        {(data.demoEmbed || data.demo || data.spotifyArtist) && (
+          <Demo
+            demo={data.demo}
+            demoEmbed={data.demoEmbed}
+            demoEmbedType={data.demoEmbedType}
+            spotifyArtist={data.spotifyArtist}
+          />
+        )}
 
-      {data.hasPreviouslyPlayed && (
-        <Fact label="Schonmal gespielt">
-          {PREVIOUSLY_PLAYED_LABELS[data.hasPreviouslyPlayed]}
+        {data.hasPreviouslyPlayed && (
+          <Fact label="Schonmal gespielt">
+            {PREVIOUSLY_PLAYED_LABELS[data.hasPreviouslyPlayed]}
+          </Fact>
+        )}
+        {data.repertoire && (
+          <Fact label="Repertoire">{REPERTOIRE_LABELS[data.repertoire]}</Fact>
+        )}
+        {malePercent != null && (
+          <Fact label="Bandgröße">
+            {data.numberOfArtists} Personen (
+            {malePercent.toLocaleString('de-DE', {
+              style: 'percent',
+              maximumFractionDigits: 1,
+            })}{' '}
+            männlich)
+          </Fact>
+        )}
+      </Group>
+
+      <Group gap="4" late>
+        {data.knowsKultFrom && (
+          <Section title="Woher kennt ihr das Kult?">
+            <ExpandableText>{data.knowsKultFrom}</ExpandableText>
+          </Section>
+        )}
+        {data.description && (
+          <Section title="Bandbeschreibung">
+            <ExpandableText>{data.description}</ExpandableText>
+          </Section>
+        )}
+
+        <Fact label="Anreise">
+          {data.city}
+          {data.distance != null && ` (${data.distance.toFixed()} km)`}
         </Fact>
-      )}
-      {data.repertoire && (
-        <Fact label="Repertoire">{REPERTOIRE_LABELS[data.repertoire]}</Fact>
-      )}
-      {malePercent != null && (
-        <Fact label="Bandgröße">
-          {data.numberOfArtists} Personen (
-          {malePercent.toLocaleString('de-DE', {
-            style: 'percent',
-            maximumFractionDigits: 1,
-          })}{' '}
-          männlich)
-        </Fact>
-      )}
-
-      {data.knowsKultFrom && (
-        <Section title="Woher kennt ihr das Kult?">
-          <ExpandableText>{data.knowsKultFrom}</ExpandableText>
-        </Section>
-      )}
-      {data.description && (
-        <Section title="Bandbeschreibung">
-          <ExpandableText>{data.description}</ExpandableText>
-        </Section>
-      )}
-
-      <Fact label="Anreise">
-        {data.city}
-        {data.distance != null && ` (${data.distance.toFixed()} km)`}
-      </Fact>
-      {data.latitude != null && data.longitude != null && data.apiKey && (
-        <Box h="56" borderRadius="md" overflow="hidden">
-          {/* KULT_LOCATION as the second marker, so the map always frames the
+        {data.latitude != null && data.longitude != null && data.apiKey && (
+          <Box h="56" borderRadius="md" overflow="hidden">
+            {/* KULT_LOCATION as the second marker, so the map always frames the
               distance the band travels to the festival. */}
-          <GoogleMaps
-            latitude={data.latitude}
-            longitude={data.longitude}
-            apiKey={data.apiKey}
-            zoom={12}
-            secondaryMarker={KULT_LOCATION}
-          />
-        </Box>
-      )}
+            <GoogleMaps
+              latitude={data.latitude}
+              longitude={data.longitude}
+              apiKey={data.apiKey}
+              zoom={12}
+              secondaryMarker={KULT_LOCATION}
+            />
+          </Box>
+        )}
 
-      <Section title="Kontakt">
-        <Text>{data.contactName}</Text>
-        {data.contactPhone && <Text>{data.contactPhone}</Text>}
-        <CopyToClipboard
-          text={data.email}
-          display="block"
-          color="blue.solid"
-          _hover={{textDecoration: 'underline'}}
-        >
-          {data.email}
-        </CopyToClipboard>
-        <Box mt="3">
-          <ContactMenu
-            applicationId={data.id}
-            tags={tags}
-            onContact={onContact}
-          />
-        </Box>
-      </Section>
-    </Stack>
+        <Section title="Kontakt">
+          <Text>{data.contactName}</Text>
+          {data.contactPhone && <Text>{data.contactPhone}</Text>}
+          <CopyToClipboard
+            text={data.email}
+            display="block"
+            color="accent.solid"
+            _hover={{textDecoration: 'underline'}}
+          >
+            {data.email}
+          </CopyToClipboard>
+          <Box mt="3">
+            <ContactMenu
+              applicationId={data.id}
+              tags={tags}
+              onContact={onContact}
+            />
+          </Box>
+        </Section>
+      </Group>
+    </Column>
   );
 }
 
@@ -686,133 +698,171 @@ function RightColumn({data, row}: {data: DetailData; row: BookingRow}) {
   };
 
   return (
-    <Stack gap="5">
-      {hasSocial && (
-        <HStack gap="6" justify="flex-start" align="flex-start">
-          {website && (
-            <SocialStat href={website} icon={<FaGlobe />} label="Webseite" />
-          )}
-          {facebook && (
-            <SocialStat
-              href={facebook}
-              icon={<FaFacebook />}
-              label="Facebook"
-              value={data.facebookLikes}
-            />
-          )}
-          {data.instagram && (
-            <SocialStat
-              href={`https://instagram.com/${data.instagram}`}
-              icon={<FaInstagram />}
-              label="Instagram"
-              value={data.instagramFollower}
-            />
-          )}
-          {data.spotifyArtist && spotifyArtistUrl(data.spotifyArtist) && (
-            <SocialStat
-              href={spotifyArtistUrl(data.spotifyArtist)!}
-              icon={<FaSpotify />}
-              label="Spotify"
-              value={data.spotifyMonthlyListeners}
-            />
-          )}
-        </HStack>
-      )}
-
-      <Section title="Bewertung">
-        <BandApplicationRating
-          applicationId={data.id}
-          raters={row.raters}
-          averageRating={row.averageRating}
-          size="lg"
-        />
-      </Section>
-
-      <Section title="Tags">
-        <BandTags
-          eventId={eventId}
-          applicationId={data.id}
-          tags={row.tags}
-          dynamicTags={row.computedTags}
-        />
-      </Section>
-
-      <Section title="Bühne">
-        <StageMatrix
-          value={toStageValue(row.stageRow, row.stageColumn)}
-          onChange={onStageChange}
-          counts={stageCounts}
-        />
-      </Section>
-
-      <SimilarBands eventId={eventId} similar={data.similar} />
-
-      <Section title="Kommentare">
-        {comments.length > 0 && (
-          <Stack gap="3" mb="4">
-            {comments.map((c) => (
-              <HStack key={c.id} gap="2" align="flex-start">
-                <Avatar
-                  name={c.displayName}
-                  src={c.profilePicture ?? undefined}
-                  size="xs"
-                  mt="0.5"
-                />
-                <Box>
-                  <HStack gap="2">
-                    <Text fontWeight="medium" fontSize="sm">
-                      {c.displayName}
-                    </Text>
-                    <Text fontSize="xs" color="fg.muted">
-                      <DateString
-                        date={c.createdAt}
-                        options={{
-                          day: 'numeric',
-                          month: 'numeric',
-                          year: 'numeric',
-                          hour: '2-digit',
-                          minute: '2-digit',
-                        }}
-                      />
-                    </Text>
-                    {/* Not while it's still being saved: the delete could
-                        reach the server before the comment does. */}
-                    {c.viewerId === myViewer?.id && !c.$hasPendingWrites && (
-                      <Tooltip
-                        content="Kommentar löschen"
-                        positioning={{placement: 'top'}}
-                      >
-                        <IconButton
-                          aria-label="Kommentar löschen"
-                          size="2xs"
-                          variant="ghost"
-                          color="fg.muted"
-                          minW="4"
-                          h="4"
-                          _icon={{width: '3', height: '3'}}
-                          onClick={() => deleteComment(c.id)}
-                        >
-                          <FaRegTrashCan />
-                        </IconButton>
-                      </Tooltip>
-                    )}
-                  </HStack>
-                  <Text fontSize="sm" whiteSpace="pre-wrap">
-                    <Linkified text={c.comment} />
-                  </Text>
-                </Box>
-              </HStack>
-            ))}
-          </Stack>
+    <Column gap="5">
+      <Group gap="5">
+        {hasSocial && (
+          <HStack gap="6" justify="flex-start" align="flex-start">
+            {website && (
+              <SocialStat href={website} icon={<FaGlobe />} label="Webseite" />
+            )}
+            {facebook && (
+              <SocialStat
+                href={facebook}
+                icon={<FaFacebook />}
+                label="Facebook"
+                value={data.facebookLikes}
+              />
+            )}
+            {data.instagram && (
+              <SocialStat
+                href={`https://instagram.com/${data.instagram}`}
+                icon={<FaInstagram />}
+                label="Instagram"
+                value={data.instagramFollower}
+              />
+            )}
+            {data.spotifyArtist && spotifyArtistUrl(data.spotifyArtist) && (
+              <SocialStat
+                href={spotifyArtistUrl(data.spotifyArtist)!}
+                icon={<FaSpotify />}
+                label="Spotify"
+                value={data.spotifyMonthlyListeners}
+              />
+            )}
+          </HStack>
         )}
-        <CommentForm onPost={postComment} disabled={!myViewer} />
-      </Section>
 
-      {data.timeline.length > 0 && (
-        <Section title="Verlauf">
-          <BandTimeline timeline={data.timeline} />
+        <Section title="Bewertung">
+          <BandApplicationRating
+            applicationId={data.id}
+            raters={row.raters}
+            averageRating={row.averageRating}
+            size="lg"
+          />
         </Section>
-      )}
+      </Group>
+
+      <Group gap="5" late>
+        <Section title="Tags">
+          <BandTags
+            eventId={eventId}
+            applicationId={data.id}
+            tags={row.tags}
+            dynamicTags={row.computedTags}
+          />
+        </Section>
+
+        <Section title="Bühne">
+          <StageMatrix
+            value={toStageValue(row.stageRow, row.stageColumn)}
+            onChange={onStageChange}
+            counts={stageCounts}
+          />
+        </Section>
+
+        <SimilarBands eventId={eventId} similar={data.similar} />
+
+        <Section title="Kommentare">
+          {comments.length > 0 && (
+            <Stack gap="3" mb="4">
+              {comments.map((c) => (
+                <HStack key={c.id} gap="2" align="flex-start">
+                  <Avatar
+                    name={c.displayName}
+                    src={c.profilePicture ?? undefined}
+                    size="xs"
+                    mt="0.5"
+                  />
+                  <Box>
+                    <HStack gap="2">
+                      <Text fontWeight="medium" fontSize="sm">
+                        {c.displayName}
+                      </Text>
+                      <Text fontSize="xs" color="fg.muted">
+                        <DateString
+                          date={c.createdAt}
+                          options={{
+                            day: 'numeric',
+                            month: 'numeric',
+                            year: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          }}
+                        />
+                      </Text>
+                      {/* Not while it's still being saved: the delete could
+                        reach the server before the comment does. */}
+                      {c.viewerId === myViewer?.id && !c.$hasPendingWrites && (
+                        <Tooltip
+                          content="Kommentar löschen"
+                          positioning={{placement: 'top'}}
+                        >
+                          <IconButton
+                            aria-label="Kommentar löschen"
+                            size="2xs"
+                            variant="ghost"
+                            color="fg.muted"
+                            minW="4"
+                            h="4"
+                            _icon={{width: '3', height: '3'}}
+                            onClick={() => deleteComment(c.id)}
+                          >
+                            <FaRegTrashCan />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </HStack>
+                    <Text fontSize="sm" whiteSpace="pre-wrap">
+                      <Linkified text={c.comment} />
+                    </Text>
+                  </Box>
+                </HStack>
+              ))}
+            </Stack>
+          )}
+          <CommentForm onPost={postComment} disabled={!myViewer} />
+        </Section>
+
+        {data.timeline.length > 0 && (
+          <Section title="Verlauf">
+            <BandTimeline timeline={data.timeline} />
+          </Section>
+        )}
+      </Group>
+    </Column>
+  );
+}
+
+// The detail's two columns. On mobile, where there's only one, they dissolve
+// (`display: contents`) so their groups become items of the parent grid and
+// interleave by `order`: both columns' first groups (demo, facts, social,
+// rating) come before both `late` groups (the rest). Side by side, each column
+// simply stacks its two groups.
+function Column({gap, children}: {gap: string; children: React.ReactNode}) {
+  return (
+    <Stack gap={gap} display={{base: 'contents', md: 'flex'}}>
+      {children}
+    </Stack>
+  );
+}
+
+function Group({
+  gap,
+  late,
+  children,
+}: {
+  gap: string;
+  late?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    // Collapsed when nothing in it rendered, so it adds no extra gap.
+    <Stack
+      gap={gap}
+      order={late ? {base: 1, md: 0} : undefined}
+      _empty={{display: 'none'}}
+    >
+      {children}
     </Stack>
   );
 }
@@ -1341,7 +1391,7 @@ function ExpandableText({
           size="sm"
           px="0"
           h="auto"
-          color="blue.solid"
+          color="accent.solid"
           onClick={() => setExpanded((e) => !e)}
         >
           {expanded ? 'weniger' : 'mehr'}
@@ -1580,7 +1630,10 @@ function EmbedFrame({
       w="full"
       aspectRatio={aspectRatio}
       h={height}
-      borderRadius={aspectRatio ? 'md' : undefined}
+      // The audio players draw their own rounded card (Spotify's is 12px) on
+      // an iframe whose ground is white, which shows in the corners on a dark
+      // page. Clipping to the same radius hides it.
+      borderRadius={aspectRatio ? 'md' : 'xl'}
       overflow="hidden"
     >
       {/* Keyed on the URL so switching players replaces the iframe (and stops

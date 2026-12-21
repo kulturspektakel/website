@@ -173,9 +173,9 @@ export function StageMatrix(props: StageMatrixProps) {
                         isSelected ? '3' : `${dotSize(count, maxCount)}px`
                       }
                       borderRadius="full"
-                      bg={isSelected ? 'blue.solid' : 'gray.300'}
+                      bg={isSelected ? 'accent.solid' : 'gray.300'}
                       outline={isSelected ? '2px solid' : undefined}
-                      outlineColor="blue.solid"
+                      outlineColor="accent.solid"
                       outlineOffset="2px"
                       _groupHover={
                         isSelected
