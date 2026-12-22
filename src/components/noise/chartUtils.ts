@@ -2,7 +2,7 @@ import uPlot from 'uplot';
 import {useRef, type MutableRefObject} from 'react';
 import {TZDate} from '@date-fns/tz';
 import {locale, timeZone} from '../../utils/dateUtils';
-import {themeHex, type Appearance} from '../../theme-noise';
+import {themeHex, type Appearance} from '../../theme-crew';
 import {clampTo} from './timeframe';
 
 // All noise charts render in festival-local time regardless of the viewer's
@@ -11,7 +11,7 @@ import {clampTo} from './timeframe';
 export const zonedDate = (ts: number) => new TZDate(ts * 1000, timeZone);
 
 // Canvas 2D rejects `var(...)` strings, so the charts want the concrete colour
-// rather than the token. That resolution is theme-noise's `themeHex`, off the
+// rather than the token. That resolution is theme-crew's `themeHex`, off the
 // same table the Chakra tokens are generated from — see the note there for why
 // it reads the theme rather than the document.
 

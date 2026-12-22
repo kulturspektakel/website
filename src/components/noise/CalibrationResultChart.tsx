@@ -14,7 +14,7 @@ import {
   labelStride,
   plotHeight,
 } from './chartUtils';
-import {themeHex} from '../../theme-noise';
+import {themeHex} from '../../theme-crew';
 import {ChartTooltip} from './ChartTooltip';
 import {formatDb, formatDeltaDb} from './level';
 import {type CalibrationResult} from './bandCalibration';

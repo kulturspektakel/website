@@ -5,7 +5,7 @@ import {
   NOISE_HEX,
   themeHex,
   type NoiseColorToken,
-} from './theme-noise';
+} from './theme-crew';
 import {SERIES} from './components/noise/series';
 
 type Token = {
@@ -25,7 +25,7 @@ const conditionsOf = (path: string) =>
 // half of its own, what lets the same assertion be made about blue.
 function resolvedHex(path: string, half: '_light' | '_dark'): string {
   const token = system.tokens.getByName(path) as Token | undefined;
-  if (!token) throw new Error(`theme-noise.test: unknown token ${path}`);
+  if (!token) throw new Error(`theme-crew.test: unknown token ${path}`);
   const conditions = conditionsOf(path);
   const raw =
     conditions?.[half] ??
@@ -50,7 +50,7 @@ const registered = [
   ),
 ].sort();
 
-describe('theme-noise', () => {
+describe('noise colours', () => {
   // The invariant behind LevelTrace's `wash()`, which appends an alpha pair to
   // the resolved value to lay a translucent wash behind the trace. A token that came
   // back as `rgb(...)`, a shorthand, or an unresolved `var()` would make that a
@@ -152,6 +152,13 @@ describe('theme-noise', () => {
         expect(luma(step600), palette).toBeGreaterThan(luma(emphasized));
       }
     });
+  });
+
+  // The numeric steps follow the appearance like the named ones: blue in light,
+  // yellow in dark. As plain tokens they were yellow in both.
+  it('takes the accent steps from blue in light and yellow in dark', () => {
+    expect(lightHex('colors.accent.600')).toBe(lightHex('colors.blue.600'));
+    expect(darkHex('colors.accent.600')).toBe(darkHex('colors.yellow.600'));
   });
 
   // chart.* points at raw scale steps rather than at fg.muted/border,
@@ -271,7 +278,7 @@ function luma(hex: string): number {
   return 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255); // prettier-ignore
 }
 
-// A primary button is blue across /crew (see theme-crew), which is a claim about the
+// A primary button is the accent across /crew (see theme-crew), which is a claim about the
 // assembled recipe rather than about a token — so it is checked by resolving the recipe
 // the way a rendered Button would and looking at what it sets `color-palette` to.
 describe('primary buttons', () => {
@@ -289,9 +296,9 @@ describe('primary buttons', () => {
   const solid = layer('solid');
   const outline = layer('outline');
 
-  it('fills a solid button from the blue palette', () => {
+  it('fills a solid button from the accent palette', () => {
     expect(solid['--chakra-colors-color-palette-solid']).toBe(
-      'var(--chakra-colors-blue-solid)',
+      'var(--chakra-colors-accent-solid)',
     );
     // The fill is `colorPalette.solid` and not a colour written out, which is what leaves
     // the hover, the expanded state and the contrast pair to Chakra's own recipe.
@@ -301,7 +308,7 @@ describe('primary buttons', () => {
   });
 
   // Only the primary one. An outline or a ghost button is the same action offered
-  // quietly, and a blue one would read as a second thing to press on every card in the
+  // quietly, and a coloured one would read as a second thing to press on every card in the
   // area — including the Cancel beside the calibration run.
   it('leaves the quiet variants on the default palette', () => {
     expect(outline['--chakra-colors-color-palette-solid']).toBeUndefined();

@@ -1,4 +1,4 @@
-import {themeHex} from '../../theme-noise';
+import {themeHex} from '../../theme-crew';
 import {bandFill} from './pinScale';
 import './mapPin.css';
 
@@ -92,7 +92,7 @@ export const pinIcon = (
 
 // One label colour for the whole ramp, the grey one for a level we only remember, and white
 // on the red of a pin over its limit. That the six bands take the same dark digits is a
-// property of the ramp rather than a coincidence (see theme-noise): a pin getting louder
+// property of the ramp rather than a coincidence (see theme-crew): a pin getting louder
 // changes one thing about itself.
 //
 // An ignored pin is struck through: the grey it shares with a remembered reading says "not

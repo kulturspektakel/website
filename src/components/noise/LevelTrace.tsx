@@ -37,7 +37,7 @@ import {
   type PickedSeries,
 } from './level';
 import {type SeriesTraces} from './projectLogs';
-import {themeHex} from '../../theme-noise';
+import {themeHex} from '../../theme-crew';
 import {
   exceedsLimit,
   limitAt,
@@ -112,7 +112,7 @@ import {usePlayheadEffect, type DeviceWindows} from './projectView';
 // legend this chart has:
 //
 //   across kinds     — each is its own shade off the series table (yellow through red, see
-//                      theme-noise), the same shade the number in it is printed in, so
+//                      theme-crew), the same shade the number in it is printed in, so
 //                      three lines are told apart without a key.
 //   across weightings — nothing: a kind's dB(A) and dB(C) are one measurement under a
 //                      different filter and share a colour by design, so LAeq,5m and
@@ -217,7 +217,7 @@ const isTyping = (target: EventTarget | null): boolean =>
 // they read as ground rather than as marks competing with the lines. Drawn over the grid
 // (see the drawAxes hook), which shows through. An 8-digit hex rather than `color-mix()`,
 // which a canvas `fillStyle` on an older phone may not parse: the suffix is only legal
-// because every token resolves to a 6-digit hex, which theme-noise.test.ts asserts for all
+// because every token resolves to a 6-digit hex, which theme-crew.test.ts asserts for all
 // of them.
 const wash = (color: string) => `${color}1a`;
 

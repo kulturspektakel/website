@@ -20,7 +20,7 @@ import {
   type PickedSeries,
 } from './level';
 import {seriesByKey, SERIES} from './series';
-import {type ChartSeriesToken} from '../../theme-noise';
+import {type ChartSeriesToken} from '../../theme-crew';
 import {coverageDetail} from './leq';
 import {IGNORED_OPACITY} from './rangeTags';
 import {

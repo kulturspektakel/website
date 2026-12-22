@@ -15,7 +15,7 @@ import {
   MIN_PLOT_HEIGHT,
   plotHeight,
 } from './chartUtils';
-import {themeHex} from '../../theme-noise';
+import {themeHex} from '../../theme-crew';
 import {ChartTooltip} from './ChartTooltip';
 import {BAND_FREQUENCIES} from './bluetooth';
 import {useDeviceView} from './deviceView';

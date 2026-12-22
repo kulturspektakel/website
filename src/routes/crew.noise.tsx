@@ -947,7 +947,7 @@ function NoiseLayout() {
             <body> — the dialogs, the menus, the popovers, the toaster below — lands
             outside it and renders light. The two floating panels are the one
             exception and ask for dark themselves: they draw canvas charts in fixed
-            dark hexes (see theme-noise). */}
+            dark hexes (see theme-crew). */}
           {/* Tabular figures for the whole area, inherited rather than repeated on
             every readout. The levels, the clock and the battery all change in place
             — a proportional '1' is narrower than a '4', so without this every number

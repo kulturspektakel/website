@@ -1,4 +1,4 @@
-import {themeHex} from '../../theme-noise';
+import {themeHex} from '../../theme-crew';
 
 // A dark, deliberately quiet basemap for the noise-project overview.
 //

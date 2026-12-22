@@ -1,5 +1,5 @@
 import {type NoiseRecording} from '../../proto/noise';
-import {type ChartSeriesToken} from '../../theme-noise';
+import {type ChartSeriesToken} from '../../theme-crew';
 import {
   decodeDb,
   type DeviceBuffer,
@@ -9,7 +9,7 @@ import {
 } from './noise';
 
 // The one table to edit when adding or reordering a chart line. Recolouring is
-// theme-noise's — a line's colour is `chart.series.<kind>` and nothing here
+// theme-crew's — a line's colour is `chart.series.<kind>` and nothing here
 // picks it, which is what stops the two weightings of one kind from being
 // able to drift apart.
 //

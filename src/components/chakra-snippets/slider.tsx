@@ -1,15 +1,17 @@
-import {Slider as ChakraSlider, For, HStack} from '@chakra-ui/react';
+import {Box, Slider as ChakraSlider, For, HStack} from '@chakra-ui/react';
 import * as React from 'react';
 
 export interface SliderProps extends ChakraSlider.RootProps {
   marks?: Array<number | {value: number; label: React.ReactNode}>;
   label?: React.ReactNode;
   showValue?: boolean;
+  // A label above each thumb, e.g. its value while dragging. Omit for none.
+  thumbLabel?: (value: number) => React.ReactNode;
 }
 
 export const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
   function Slider(props, ref) {
-    const {marks: marksProp, label, showValue, ...rest} = props;
+    const {marks: marksProp, label, showValue, thumbLabel, ...rest} = props;
     const value = props.defaultValue ?? props.value;
 
     const marks = marksProp?.map((mark) => {
@@ -34,7 +36,7 @@ export const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
           <ChakraSlider.Track>
             <ChakraSlider.Range />
           </ChakraSlider.Track>
-          <SliderThumbs value={value} />
+          <SliderThumbs value={value} thumbLabel={thumbLabel} />
           <SliderMarks marks={marks} />
         </ChakraSlider.Control>
       </ChakraSlider.Root>
@@ -42,13 +44,34 @@ export const Slider = React.forwardRef<HTMLDivElement, SliderProps>(
   },
 );
 
-function SliderThumbs(props: {value?: number[]}) {
-  const {value} = props;
+function SliderThumbs(props: {
+  value?: number[];
+  thumbLabel?: (value: number) => React.ReactNode;
+}) {
+  const {value, thumbLabel} = props;
   return (
     <For each={value}>
-      {(_, index) => (
+      {(thumbValue, index) => (
         <ChakraSlider.Thumb key={index} index={index}>
           <ChakraSlider.HiddenInput />
+          {thumbLabel && (
+            <Box
+              position="absolute"
+              bottom="calc(100% + 6px)"
+              left="50%"
+              transform="translateX(-50%)"
+              px="1.5"
+              py="0.5"
+              rounded="sm"
+              bg="bg.inverted"
+              color="fg.inverted"
+              fontSize="xs"
+              whiteSpace="nowrap"
+              pointerEvents="none"
+            >
+              {thumbLabel(thumbValue)}
+            </Box>
+          )}
         </ChakraSlider.Thumb>
       )}
     </For>

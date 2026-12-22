@@ -912,7 +912,7 @@ function CropTimeline({
               }}
               // The ring goes round the bracket rather than on the thumb, which is only the
               // one-pixel column the value occupies. A ring and not a fill: in this dark
-              // scope the focus ring *is* the bracket's yellow (see theme-noise — one
+              // scope the focus ring *is* the bracket's yellow (see theme-crew — one
               // accent), so recolouring the bracket, which is what this used to do, changed
               // nothing you could see. Held off it by a gap, as every button's ring is, so the
               // same yellow reads as a second outline rather than a fatter grip.
