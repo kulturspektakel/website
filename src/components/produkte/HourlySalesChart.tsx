@@ -27,7 +27,7 @@ const FILL = {width: '100%', height: '100%'};
 export type HourlySeries = {name: string; label: string; color: string};
 
 /**
- * Units per festival hour. `split` stacks the series as bars (the first at
+ * A count per festival hour (units sold, cards used). `split` stacks the series as bars (the first at
  * the bottom); `compare` draws a line per series on the same hours, newest
  * first in `series`.
  */
@@ -41,6 +41,9 @@ export default function HourlySalesChart({
   variant: 'split' | 'compare';
 }) {
   const chart = useChart<HourlyPoint>({data, series});
+  // A single series is named by the section around the chart: no legend, and
+  // no total in the tooltip that would just repeat its one value.
+  const multi = series.length > 1;
 
   const axes = [
     <CartesianGrid
@@ -64,7 +67,9 @@ export default function HourlySalesChart({
       allowDecimals={false}
       tick={{fill: chart.color('fg.muted'), fontSize: 12}}
     />,
-    <Legend key="legend" content={<Chart.Legend />} verticalAlign="top" />,
+    multi && (
+      <Legend key="legend" content={<Chart.Legend />} verticalAlign="top" />
+    ),
   ];
 
   return (
@@ -80,7 +85,7 @@ export default function HourlySalesChart({
           <Tooltip
             cursor={{fill: chart.color('bg.muted')}}
             animationDuration={100}
-            content={<Chart.Tooltip showTotal />}
+            content={<Chart.Tooltip showTotal={multi} />}
           />
           {chart.series.map((s, i) => (
             <Bar

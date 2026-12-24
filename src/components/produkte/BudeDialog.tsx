@@ -4,7 +4,10 @@ import {Field as FormikField, Form, Formik, useField} from 'formik';
 import {toFormikValidate} from '../../utils/formikZod';
 import {z} from 'zod';
 import {DEVICE_LIMITS, deviceName} from '../../utils/deviceLimits';
-import {createProductList, updateProductList} from '../../routes/crew.produkte';
+import {
+  createProductList,
+  updateProductList,
+} from '../../routes/crew.contactless.lists';
 import {ConnectedField} from '../forms/ConnectedField';
 import {Field} from '../chakra-snippets/field';
 import {Switch} from '../chakra-snippets/switch';

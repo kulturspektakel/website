@@ -39,7 +39,6 @@ import { Route as ApiTwilioRouteImport } from './routes/api.twilio'
 import { Route as CrewIndexRouteImport } from './routes/crew.index'
 import { Route as CrewAuthReturnRouteImport } from './routes/crew.auth-return'
 import { Route as CrewNoiseRouteImport } from './routes/crew.noise'
-import { Route as CrewProdukteRouteImport } from './routes/crew.produkte'
 import { Route as MainBookingApplicationTypeRouteImport } from './routes/_main.booking_.$applicationType'
 import { Route as MainCardHashRouteImport } from './routes/_main.card.$hash'
 import { Route as MainCrewcardTokenRouteImport } from './routes/_main.crewcard.$token'
@@ -71,10 +70,10 @@ import { Route as ApiTwilioIncomingRouteImport } from './routes/api.twilio.incom
 import { Route as ApiTwilioLegStatusRouteImport } from './routes/api.twilio.leg-status'
 import { Route as ApiTwilioScreenRouteImport } from './routes/api.twilio.screen'
 import { Route as CrewBookingEventIdRouteImport } from './routes/crew.booking.$eventId'
+import { Route as CrewContactlessIndexRouteImport } from './routes/crew.contactless.index'
+import { Route as CrewContactlessListsRouteImport } from './routes/crew.contactless.lists'
 import { Route as CrewContactlessTokenRouteImport } from './routes/crew.contactless.token'
 import { Route as CrewNoiseIndexRouteImport } from './routes/crew.noise.index'
-import { Route as CrewProdukteIndexRouteImport } from './routes/crew.produkte.index'
-import { Route as CrewProdukteListIdRouteImport } from './routes/crew.produkte.$listId'
 import { Route as MainBookingApplicationTypeDankeRouteImport } from './routes/_main.booking_.$applicationType_.danke'
 import { Route as MainCardHashCrewRouteImport } from './routes/_main.card.$hash.crew'
 import { Route as MainCardHashKultRouteImport } from './routes/_main.card.$hash.kult'
@@ -82,12 +81,15 @@ import { Route as MainLineupYearSlugRouteImport } from './routes/_main.lineup.$y
 import { Route as MainSpendenQuittungIdRouteImport } from './routes/_main.spenden_.quittung.$id'
 import { Route as ApiSpendenQuittungIdRouteImport } from './routes/api.spenden.quittung.$id'
 import { Route as CrewBookingEventIdApplicationIdRouteImport } from './routes/crew.booking.$eventId.$applicationId'
+import { Route as CrewContactlessListsIndexRouteImport } from './routes/crew.contactless.lists.index'
+import { Route as CrewContactlessListsListIdRouteImport } from './routes/crew.contactless.lists.$listId'
 import { Route as CrewNoiseDeviceDeviceRouteImport } from './routes/crew.noise.device.$device'
 import { Route as CrewNoiseProjectProjectIdRouteImport } from './routes/crew.noise.project.$projectId'
-import { Route as CrewProdukteListIdIndexRouteImport } from './routes/crew.produkte.$listId.index'
-import { Route as CrewProdukteListIdStatistikRouteImport } from './routes/crew.produkte.$listId.statistik'
 import { Route as ApiCrewcardWalletAppleTokenRouteImport } from './routes/api.crewcard.wallet.apple.$token'
 import { Route as CrewBookingEventIdApplicationIdContactRouteImport } from './routes/crew.booking.$eventId.$applicationId.contact'
+import { Route as CrewContactlessListsListIdIndexRouteImport } from './routes/crew.contactless.lists.$listId.index'
+import { Route as CrewContactlessListsListIdStatistikRouteImport } from './routes/crew.contactless.lists.$listId.statistik'
+import { Route as CrewContactlessListsListIdStatsRouteImport } from './routes/crew.contactless.lists.$listId.stats'
 import { Route as CrewNoiseProjectProjectIdIndexRouteImport } from './routes/crew.noise.project.$projectId.index'
 import { Route as CrewNoiseProjectProjectIdListRouteImport } from './routes/crew.noise.project.$projectId.list'
 import { Route as CrewNoiseProjectProjectIdMapRouteImport } from './routes/crew.noise.project.$projectId.map'
@@ -240,11 +242,6 @@ const CrewAuthReturnRoute = CrewAuthReturnRouteImport.update({
 const CrewNoiseRoute = CrewNoiseRouteImport.update({
   id: '/noise',
   path: '/noise',
-  getParentRoute: () => CrewRoute,
-} as any)
-const CrewProdukteRoute = CrewProdukteRouteImport.update({
-  id: '/produkte',
-  path: '/produkte',
   getParentRoute: () => CrewRoute,
 } as any)
 const MainBookingApplicationTypeRoute =
@@ -404,6 +401,16 @@ const CrewBookingEventIdRoute = CrewBookingEventIdRouteImport.update({
   path: '/booking/$eventId',
   getParentRoute: () => CrewRoute,
 } as any)
+const CrewContactlessIndexRoute = CrewContactlessIndexRouteImport.update({
+  id: '/contactless/',
+  path: '/contactless/',
+  getParentRoute: () => CrewRoute,
+} as any)
+const CrewContactlessListsRoute = CrewContactlessListsRouteImport.update({
+  id: '/contactless/lists',
+  path: '/contactless/lists',
+  getParentRoute: () => CrewRoute,
+} as any)
 const CrewContactlessTokenRoute = CrewContactlessTokenRouteImport.update({
   id: '/contactless/token',
   path: '/contactless/token',
@@ -413,16 +420,6 @@ const CrewNoiseIndexRoute = CrewNoiseIndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => CrewNoiseRoute,
-} as any)
-const CrewProdukteIndexRoute = CrewProdukteIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => CrewProdukteRoute,
-} as any)
-const CrewProdukteListIdRoute = CrewProdukteListIdRouteImport.update({
-  id: '/$listId',
-  path: '/$listId',
-  getParentRoute: () => CrewProdukteRoute,
 } as any)
 const MainBookingApplicationTypeDankeRoute =
   MainBookingApplicationTypeDankeRouteImport.update({
@@ -461,6 +458,18 @@ const CrewBookingEventIdApplicationIdRoute =
     path: '/$applicationId',
     getParentRoute: () => CrewBookingEventIdRoute,
   } as any)
+const CrewContactlessListsIndexRoute =
+  CrewContactlessListsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => CrewContactlessListsRoute,
+  } as any)
+const CrewContactlessListsListIdRoute =
+  CrewContactlessListsListIdRouteImport.update({
+    id: '/$listId',
+    path: '/$listId',
+    getParentRoute: () => CrewContactlessListsRoute,
+  } as any)
 const CrewNoiseDeviceDeviceRoute = CrewNoiseDeviceDeviceRouteImport.update({
   id: '/device/$device',
   path: '/device/$device',
@@ -471,17 +480,6 @@ const CrewNoiseProjectProjectIdRoute =
     id: '/project/$projectId',
     path: '/project/$projectId',
     getParentRoute: () => CrewNoiseRoute,
-  } as any)
-const CrewProdukteListIdIndexRoute = CrewProdukteListIdIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => CrewProdukteListIdRoute,
-} as any)
-const CrewProdukteListIdStatistikRoute =
-  CrewProdukteListIdStatistikRouteImport.update({
-    id: '/statistik',
-    path: '/statistik',
-    getParentRoute: () => CrewProdukteListIdRoute,
   } as any)
 const ApiCrewcardWalletAppleTokenRoute =
   ApiCrewcardWalletAppleTokenRouteImport.update({
@@ -494,6 +492,24 @@ const CrewBookingEventIdApplicationIdContactRoute =
     id: '/contact',
     path: '/contact',
     getParentRoute: () => CrewBookingEventIdApplicationIdRoute,
+  } as any)
+const CrewContactlessListsListIdIndexRoute =
+  CrewContactlessListsListIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => CrewContactlessListsListIdRoute,
+  } as any)
+const CrewContactlessListsListIdStatistikRoute =
+  CrewContactlessListsListIdStatistikRouteImport.update({
+    id: '/statistik',
+    path: '/statistik',
+    getParentRoute: () => CrewContactlessListsListIdRoute,
+  } as any)
+const CrewContactlessListsListIdStatsRoute =
+  CrewContactlessListsListIdStatsRouteImport.update({
+    id: '/stats',
+    path: '/stats',
+    getParentRoute: () => CrewContactlessListsListIdRoute,
   } as any)
 const CrewNoiseProjectProjectIdIndexRoute =
   CrewNoiseProjectProjectIdIndexRouteImport.update({
@@ -549,7 +565,6 @@ export interface FileRoutesByFullPath {
   '/api/twilio': typeof ApiTwilioRouteWithChildren
   '/crew/auth-return': typeof CrewAuthReturnRoute
   '/crew/noise': typeof CrewNoiseRouteWithChildren
-  '/crew/produkte': typeof CrewProdukteRouteWithChildren
   '/crew/': typeof CrewIndexRoute
   '/booking/$applicationType': typeof MainBookingApplicationTypeRoute
   '/card/$hash': typeof MainCardHashRouteWithChildren
@@ -581,11 +596,11 @@ export interface FileRoutesByFullPath {
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
   '/api/twilio/screen': typeof ApiTwilioScreenRoute
   '/crew/booking/$eventId': typeof CrewBookingEventIdRouteWithChildren
+  '/crew/contactless/lists': typeof CrewContactlessListsRouteWithChildren
   '/crew/contactless/token': typeof CrewContactlessTokenRoute
-  '/crew/produkte/$listId': typeof CrewProdukteListIdRouteWithChildren
   '/lineup/': typeof MainLineupIndexRoute
+  '/crew/contactless/': typeof CrewContactlessIndexRoute
   '/crew/noise/': typeof CrewNoiseIndexRoute
-  '/crew/produkte/': typeof CrewProdukteIndexRoute
   '/booking/$applicationType/danke': typeof MainBookingApplicationTypeDankeRoute
   '/card/$hash/crew': typeof MainCardHashCrewRoute
   '/card/$hash/kult': typeof MainCardHashKultRoute
@@ -593,14 +608,17 @@ export interface FileRoutesByFullPath {
   '/spenden/quittung/$id': typeof MainSpendenQuittungIdRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
+  '/crew/contactless/lists/$listId': typeof CrewContactlessListsListIdRouteWithChildren
   '/crew/noise/device/$device': typeof CrewNoiseDeviceDeviceRoute
   '/crew/noise/project/$projectId': typeof CrewNoiseProjectProjectIdRouteWithChildren
-  '/crew/produkte/$listId/statistik': typeof CrewProdukteListIdStatistikRoute
-  '/crew/produkte/$listId/': typeof CrewProdukteListIdIndexRoute
+  '/crew/contactless/lists/': typeof CrewContactlessListsIndexRoute
   '/api/crewcard/wallet/apple/$token': typeof ApiCrewcardWalletAppleTokenRoute
   '/crew/booking/$eventId/$applicationId/contact': typeof CrewBookingEventIdApplicationIdContactRoute
+  '/crew/contactless/lists/$listId/statistik': typeof CrewContactlessListsListIdStatistikRoute
+  '/crew/contactless/lists/$listId/stats': typeof CrewContactlessListsListIdStatsRoute
   '/crew/noise/project/$projectId/list': typeof CrewNoiseProjectProjectIdListRoute
   '/crew/noise/project/$projectId/map': typeof CrewNoiseProjectProjectIdMapRoute
+  '/crew/contactless/lists/$listId/': typeof CrewContactlessListsListIdIndexRoute
   '/crew/noise/project/$projectId/': typeof CrewNoiseProjectProjectIdIndexRoute
   '/api/crewcard/wallet/apple/v1/$': typeof ApiCrewcardWalletAppleV1SplatRoute
 }
@@ -663,8 +681,8 @@ export interface FileRoutesByTo {
   '/crew/booking/$eventId': typeof CrewBookingEventIdRouteWithChildren
   '/crew/contactless/token': typeof CrewContactlessTokenRoute
   '/lineup': typeof MainLineupIndexRoute
+  '/crew/contactless': typeof CrewContactlessIndexRoute
   '/crew/noise': typeof CrewNoiseIndexRoute
-  '/crew/produkte': typeof CrewProdukteIndexRoute
   '/booking/$applicationType/danke': typeof MainBookingApplicationTypeDankeRoute
   '/card/$hash/crew': typeof MainCardHashCrewRoute
   '/card/$hash/kult': typeof MainCardHashKultRoute
@@ -673,12 +691,14 @@ export interface FileRoutesByTo {
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
   '/crew/noise/device/$device': typeof CrewNoiseDeviceDeviceRoute
-  '/crew/produkte/$listId/statistik': typeof CrewProdukteListIdStatistikRoute
-  '/crew/produkte/$listId': typeof CrewProdukteListIdIndexRoute
+  '/crew/contactless/lists': typeof CrewContactlessListsIndexRoute
   '/api/crewcard/wallet/apple/$token': typeof ApiCrewcardWalletAppleTokenRoute
   '/crew/booking/$eventId/$applicationId/contact': typeof CrewBookingEventIdApplicationIdContactRoute
+  '/crew/contactless/lists/$listId/statistik': typeof CrewContactlessListsListIdStatistikRoute
+  '/crew/contactless/lists/$listId/stats': typeof CrewContactlessListsListIdStatsRoute
   '/crew/noise/project/$projectId/list': typeof CrewNoiseProjectProjectIdListRoute
   '/crew/noise/project/$projectId/map': typeof CrewNoiseProjectProjectIdMapRoute
+  '/crew/contactless/lists/$listId': typeof CrewContactlessListsListIdIndexRoute
   '/crew/noise/project/$projectId': typeof CrewNoiseProjectProjectIdIndexRoute
   '/api/crewcard/wallet/apple/v1/$': typeof ApiCrewcardWalletAppleV1SplatRoute
 }
@@ -712,7 +732,6 @@ export interface FileRoutesById {
   '/api/twilio': typeof ApiTwilioRouteWithChildren
   '/crew/auth-return': typeof CrewAuthReturnRoute
   '/crew/noise': typeof CrewNoiseRouteWithChildren
-  '/crew/produkte': typeof CrewProdukteRouteWithChildren
   '/_main/': typeof MainIndexRoute
   '/crew/': typeof CrewIndexRoute
   '/_main/booking_/$applicationType': typeof MainBookingApplicationTypeRoute
@@ -745,11 +764,11 @@ export interface FileRoutesById {
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
   '/api/twilio/screen': typeof ApiTwilioScreenRoute
   '/crew/booking/$eventId': typeof CrewBookingEventIdRouteWithChildren
+  '/crew/contactless/lists': typeof CrewContactlessListsRouteWithChildren
   '/crew/contactless/token': typeof CrewContactlessTokenRoute
-  '/crew/produkte/$listId': typeof CrewProdukteListIdRouteWithChildren
   '/_main/lineup/': typeof MainLineupIndexRoute
+  '/crew/contactless/': typeof CrewContactlessIndexRoute
   '/crew/noise/': typeof CrewNoiseIndexRoute
-  '/crew/produkte/': typeof CrewProdukteIndexRoute
   '/_main/booking_/$applicationType_/danke': typeof MainBookingApplicationTypeDankeRoute
   '/_main/card/$hash/crew': typeof MainCardHashCrewRoute
   '/_main/card/$hash/kult': typeof MainCardHashKultRoute
@@ -757,14 +776,17 @@ export interface FileRoutesById {
   '/_main/spenden_/quittung/$id': typeof MainSpendenQuittungIdRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
+  '/crew/contactless/lists/$listId': typeof CrewContactlessListsListIdRouteWithChildren
   '/crew/noise/device/$device': typeof CrewNoiseDeviceDeviceRoute
   '/crew/noise/project/$projectId': typeof CrewNoiseProjectProjectIdRouteWithChildren
-  '/crew/produkte/$listId/statistik': typeof CrewProdukteListIdStatistikRoute
-  '/crew/produkte/$listId/': typeof CrewProdukteListIdIndexRoute
+  '/crew/contactless/lists/': typeof CrewContactlessListsIndexRoute
   '/api/crewcard/wallet/apple/$token': typeof ApiCrewcardWalletAppleTokenRoute
   '/crew/booking/$eventId/$applicationId/contact': typeof CrewBookingEventIdApplicationIdContactRoute
+  '/crew/contactless/lists/$listId/statistik': typeof CrewContactlessListsListIdStatistikRoute
+  '/crew/contactless/lists/$listId/stats': typeof CrewContactlessListsListIdStatsRoute
   '/crew/noise/project/$projectId/list': typeof CrewNoiseProjectProjectIdListRoute
   '/crew/noise/project/$projectId/map': typeof CrewNoiseProjectProjectIdMapRoute
+  '/crew/contactless/lists/$listId/': typeof CrewContactlessListsListIdIndexRoute
   '/crew/noise/project/$projectId/': typeof CrewNoiseProjectProjectIdIndexRoute
   '/api/crewcard/wallet/apple/v1/$': typeof ApiCrewcardWalletAppleV1SplatRoute
 }
@@ -799,7 +821,6 @@ export interface FileRouteTypes {
     | '/api/twilio'
     | '/crew/auth-return'
     | '/crew/noise'
-    | '/crew/produkte'
     | '/crew/'
     | '/booking/$applicationType'
     | '/card/$hash'
@@ -831,11 +852,11 @@ export interface FileRouteTypes {
     | '/api/twilio/leg-status'
     | '/api/twilio/screen'
     | '/crew/booking/$eventId'
+    | '/crew/contactless/lists'
     | '/crew/contactless/token'
-    | '/crew/produkte/$listId'
     | '/lineup/'
+    | '/crew/contactless/'
     | '/crew/noise/'
-    | '/crew/produkte/'
     | '/booking/$applicationType/danke'
     | '/card/$hash/crew'
     | '/card/$hash/kult'
@@ -843,14 +864,17 @@ export interface FileRouteTypes {
     | '/spenden/quittung/$id'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
+    | '/crew/contactless/lists/$listId'
     | '/crew/noise/device/$device'
     | '/crew/noise/project/$projectId'
-    | '/crew/produkte/$listId/statistik'
-    | '/crew/produkte/$listId/'
+    | '/crew/contactless/lists/'
     | '/api/crewcard/wallet/apple/$token'
     | '/crew/booking/$eventId/$applicationId/contact'
+    | '/crew/contactless/lists/$listId/statistik'
+    | '/crew/contactless/lists/$listId/stats'
     | '/crew/noise/project/$projectId/list'
     | '/crew/noise/project/$projectId/map'
+    | '/crew/contactless/lists/$listId/'
     | '/crew/noise/project/$projectId/'
     | '/api/crewcard/wallet/apple/v1/$'
   fileRoutesByTo: FileRoutesByTo
@@ -913,8 +937,8 @@ export interface FileRouteTypes {
     | '/crew/booking/$eventId'
     | '/crew/contactless/token'
     | '/lineup'
+    | '/crew/contactless'
     | '/crew/noise'
-    | '/crew/produkte'
     | '/booking/$applicationType/danke'
     | '/card/$hash/crew'
     | '/card/$hash/kult'
@@ -923,12 +947,14 @@ export interface FileRouteTypes {
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
     | '/crew/noise/device/$device'
-    | '/crew/produkte/$listId/statistik'
-    | '/crew/produkte/$listId'
+    | '/crew/contactless/lists'
     | '/api/crewcard/wallet/apple/$token'
     | '/crew/booking/$eventId/$applicationId/contact'
+    | '/crew/contactless/lists/$listId/statistik'
+    | '/crew/contactless/lists/$listId/stats'
     | '/crew/noise/project/$projectId/list'
     | '/crew/noise/project/$projectId/map'
+    | '/crew/contactless/lists/$listId'
     | '/crew/noise/project/$projectId'
     | '/api/crewcard/wallet/apple/v1/$'
   id:
@@ -961,7 +987,6 @@ export interface FileRouteTypes {
     | '/api/twilio'
     | '/crew/auth-return'
     | '/crew/noise'
-    | '/crew/produkte'
     | '/_main/'
     | '/crew/'
     | '/_main/booking_/$applicationType'
@@ -994,11 +1019,11 @@ export interface FileRouteTypes {
     | '/api/twilio/leg-status'
     | '/api/twilio/screen'
     | '/crew/booking/$eventId'
+    | '/crew/contactless/lists'
     | '/crew/contactless/token'
-    | '/crew/produkte/$listId'
     | '/_main/lineup/'
+    | '/crew/contactless/'
     | '/crew/noise/'
-    | '/crew/produkte/'
     | '/_main/booking_/$applicationType_/danke'
     | '/_main/card/$hash/crew'
     | '/_main/card/$hash/kult'
@@ -1006,14 +1031,17 @@ export interface FileRouteTypes {
     | '/_main/spenden_/quittung/$id'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
+    | '/crew/contactless/lists/$listId'
     | '/crew/noise/device/$device'
     | '/crew/noise/project/$projectId'
-    | '/crew/produkte/$listId/statistik'
-    | '/crew/produkte/$listId/'
+    | '/crew/contactless/lists/'
     | '/api/crewcard/wallet/apple/$token'
     | '/crew/booking/$eventId/$applicationId/contact'
+    | '/crew/contactless/lists/$listId/statistik'
+    | '/crew/contactless/lists/$listId/stats'
     | '/crew/noise/project/$projectId/list'
     | '/crew/noise/project/$projectId/map'
+    | '/crew/contactless/lists/$listId/'
     | '/crew/noise/project/$projectId/'
     | '/api/crewcard/wallet/apple/v1/$'
   fileRoutesById: FileRoutesById
@@ -1251,13 +1279,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrewNoiseRouteImport
       parentRoute: typeof CrewRoute
     }
-    '/crew/produkte': {
-      id: '/crew/produkte'
-      path: '/produkte'
-      fullPath: '/crew/produkte'
-      preLoaderRoute: typeof CrewProdukteRouteImport
-      parentRoute: typeof CrewRoute
-    }
     '/_main/booking_/$applicationType': {
       id: '/_main/booking_/$applicationType'
       path: '/booking/$applicationType'
@@ -1475,6 +1496,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrewBookingEventIdRouteImport
       parentRoute: typeof CrewRoute
     }
+    '/crew/contactless/': {
+      id: '/crew/contactless/'
+      path: '/contactless'
+      fullPath: '/crew/contactless/'
+      preLoaderRoute: typeof CrewContactlessIndexRouteImport
+      parentRoute: typeof CrewRoute
+    }
+    '/crew/contactless/lists': {
+      id: '/crew/contactless/lists'
+      path: '/contactless/lists'
+      fullPath: '/crew/contactless/lists'
+      preLoaderRoute: typeof CrewContactlessListsRouteImport
+      parentRoute: typeof CrewRoute
+    }
     '/crew/contactless/token': {
       id: '/crew/contactless/token'
       path: '/contactless/token'
@@ -1488,20 +1523,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/crew/noise/'
       preLoaderRoute: typeof CrewNoiseIndexRouteImport
       parentRoute: typeof CrewNoiseRoute
-    }
-    '/crew/produkte/': {
-      id: '/crew/produkte/'
-      path: '/'
-      fullPath: '/crew/produkte/'
-      preLoaderRoute: typeof CrewProdukteIndexRouteImport
-      parentRoute: typeof CrewProdukteRoute
-    }
-    '/crew/produkte/$listId': {
-      id: '/crew/produkte/$listId'
-      path: '/$listId'
-      fullPath: '/crew/produkte/$listId'
-      preLoaderRoute: typeof CrewProdukteListIdRouteImport
-      parentRoute: typeof CrewProdukteRoute
     }
     '/_main/booking_/$applicationType_/danke': {
       id: '/_main/booking_/$applicationType_/danke'
@@ -1552,6 +1573,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrewBookingEventIdApplicationIdRouteImport
       parentRoute: typeof CrewBookingEventIdRoute
     }
+    '/crew/contactless/lists/': {
+      id: '/crew/contactless/lists/'
+      path: '/'
+      fullPath: '/crew/contactless/lists/'
+      preLoaderRoute: typeof CrewContactlessListsIndexRouteImport
+      parentRoute: typeof CrewContactlessListsRoute
+    }
+    '/crew/contactless/lists/$listId': {
+      id: '/crew/contactless/lists/$listId'
+      path: '/$listId'
+      fullPath: '/crew/contactless/lists/$listId'
+      preLoaderRoute: typeof CrewContactlessListsListIdRouteImport
+      parentRoute: typeof CrewContactlessListsRoute
+    }
     '/crew/noise/device/$device': {
       id: '/crew/noise/device/$device'
       path: '/device/$device'
@@ -1566,20 +1601,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrewNoiseProjectProjectIdRouteImport
       parentRoute: typeof CrewNoiseRoute
     }
-    '/crew/produkte/$listId/': {
-      id: '/crew/produkte/$listId/'
-      path: '/'
-      fullPath: '/crew/produkte/$listId/'
-      preLoaderRoute: typeof CrewProdukteListIdIndexRouteImport
-      parentRoute: typeof CrewProdukteListIdRoute
-    }
-    '/crew/produkte/$listId/statistik': {
-      id: '/crew/produkte/$listId/statistik'
-      path: '/statistik'
-      fullPath: '/crew/produkte/$listId/statistik'
-      preLoaderRoute: typeof CrewProdukteListIdStatistikRouteImport
-      parentRoute: typeof CrewProdukteListIdRoute
-    }
     '/api/crewcard/wallet/apple/$token': {
       id: '/api/crewcard/wallet/apple/$token'
       path: '/api/crewcard/wallet/apple/$token'
@@ -1593,6 +1614,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/crew/booking/$eventId/$applicationId/contact'
       preLoaderRoute: typeof CrewBookingEventIdApplicationIdContactRouteImport
       parentRoute: typeof CrewBookingEventIdApplicationIdRoute
+    }
+    '/crew/contactless/lists/$listId/': {
+      id: '/crew/contactless/lists/$listId/'
+      path: '/'
+      fullPath: '/crew/contactless/lists/$listId/'
+      preLoaderRoute: typeof CrewContactlessListsListIdIndexRouteImport
+      parentRoute: typeof CrewContactlessListsListIdRoute
+    }
+    '/crew/contactless/lists/$listId/statistik': {
+      id: '/crew/contactless/lists/$listId/statistik'
+      path: '/statistik'
+      fullPath: '/crew/contactless/lists/$listId/statistik'
+      preLoaderRoute: typeof CrewContactlessListsListIdStatistikRouteImport
+      parentRoute: typeof CrewContactlessListsListIdRoute
+    }
+    '/crew/contactless/lists/$listId/stats': {
+      id: '/crew/contactless/lists/$listId/stats'
+      path: '/stats'
+      fullPath: '/crew/contactless/lists/$listId/stats'
+      preLoaderRoute: typeof CrewContactlessListsListIdStatsRouteImport
+      parentRoute: typeof CrewContactlessListsListIdRoute
     }
     '/crew/noise/project/$projectId/': {
       id: '/crew/noise/project/$projectId/'
@@ -1747,33 +1789,6 @@ const CrewNoiseRouteWithChildren = CrewNoiseRoute._addFileChildren(
   CrewNoiseRouteChildren,
 )
 
-interface CrewProdukteListIdRouteChildren {
-  CrewProdukteListIdStatistikRoute: typeof CrewProdukteListIdStatistikRoute
-  CrewProdukteListIdIndexRoute: typeof CrewProdukteListIdIndexRoute
-}
-
-const CrewProdukteListIdRouteChildren: CrewProdukteListIdRouteChildren = {
-  CrewProdukteListIdStatistikRoute: CrewProdukteListIdStatistikRoute,
-  CrewProdukteListIdIndexRoute: CrewProdukteListIdIndexRoute,
-}
-
-const CrewProdukteListIdRouteWithChildren =
-  CrewProdukteListIdRoute._addFileChildren(CrewProdukteListIdRouteChildren)
-
-interface CrewProdukteRouteChildren {
-  CrewProdukteListIdRoute: typeof CrewProdukteListIdRouteWithChildren
-  CrewProdukteIndexRoute: typeof CrewProdukteIndexRoute
-}
-
-const CrewProdukteRouteChildren: CrewProdukteRouteChildren = {
-  CrewProdukteListIdRoute: CrewProdukteListIdRouteWithChildren,
-  CrewProdukteIndexRoute: CrewProdukteIndexRoute,
-}
-
-const CrewProdukteRouteWithChildren = CrewProdukteRoute._addFileChildren(
-  CrewProdukteRouteChildren,
-)
-
 interface CrewBookingEventIdApplicationIdRouteChildren {
   CrewBookingEventIdApplicationIdContactRoute: typeof CrewBookingEventIdApplicationIdContactRoute
 }
@@ -1801,22 +1816,56 @@ const CrewBookingEventIdRouteChildren: CrewBookingEventIdRouteChildren = {
 const CrewBookingEventIdRouteWithChildren =
   CrewBookingEventIdRoute._addFileChildren(CrewBookingEventIdRouteChildren)
 
+interface CrewContactlessListsListIdRouteChildren {
+  CrewContactlessListsListIdStatistikRoute: typeof CrewContactlessListsListIdStatistikRoute
+  CrewContactlessListsListIdStatsRoute: typeof CrewContactlessListsListIdStatsRoute
+  CrewContactlessListsListIdIndexRoute: typeof CrewContactlessListsListIdIndexRoute
+}
+
+const CrewContactlessListsListIdRouteChildren: CrewContactlessListsListIdRouteChildren =
+  {
+    CrewContactlessListsListIdStatistikRoute:
+      CrewContactlessListsListIdStatistikRoute,
+    CrewContactlessListsListIdStatsRoute: CrewContactlessListsListIdStatsRoute,
+    CrewContactlessListsListIdIndexRoute: CrewContactlessListsListIdIndexRoute,
+  }
+
+const CrewContactlessListsListIdRouteWithChildren =
+  CrewContactlessListsListIdRoute._addFileChildren(
+    CrewContactlessListsListIdRouteChildren,
+  )
+
+interface CrewContactlessListsRouteChildren {
+  CrewContactlessListsListIdRoute: typeof CrewContactlessListsListIdRouteWithChildren
+  CrewContactlessListsIndexRoute: typeof CrewContactlessListsIndexRoute
+}
+
+const CrewContactlessListsRouteChildren: CrewContactlessListsRouteChildren = {
+  CrewContactlessListsListIdRoute: CrewContactlessListsListIdRouteWithChildren,
+  CrewContactlessListsIndexRoute: CrewContactlessListsIndexRoute,
+}
+
+const CrewContactlessListsRouteWithChildren =
+  CrewContactlessListsRoute._addFileChildren(CrewContactlessListsRouteChildren)
+
 interface CrewRouteChildren {
   CrewAuthReturnRoute: typeof CrewAuthReturnRoute
   CrewNoiseRoute: typeof CrewNoiseRouteWithChildren
-  CrewProdukteRoute: typeof CrewProdukteRouteWithChildren
   CrewIndexRoute: typeof CrewIndexRoute
   CrewBookingEventIdRoute: typeof CrewBookingEventIdRouteWithChildren
+  CrewContactlessListsRoute: typeof CrewContactlessListsRouteWithChildren
   CrewContactlessTokenRoute: typeof CrewContactlessTokenRoute
+  CrewContactlessIndexRoute: typeof CrewContactlessIndexRoute
 }
 
 const CrewRouteChildren: CrewRouteChildren = {
   CrewAuthReturnRoute: CrewAuthReturnRoute,
   CrewNoiseRoute: CrewNoiseRouteWithChildren,
-  CrewProdukteRoute: CrewProdukteRouteWithChildren,
   CrewIndexRoute: CrewIndexRoute,
   CrewBookingEventIdRoute: CrewBookingEventIdRouteWithChildren,
+  CrewContactlessListsRoute: CrewContactlessListsRouteWithChildren,
   CrewContactlessTokenRoute: CrewContactlessTokenRoute,
+  CrewContactlessIndexRoute: CrewContactlessIndexRoute,
 }
 
 const CrewRouteWithChildren = CrewRoute._addFileChildren(CrewRouteChildren)

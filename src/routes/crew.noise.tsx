@@ -48,7 +48,6 @@ import {
 } from '../server/db/schema';
 import {noiseTagDedupeKey} from '../server/noiseTagKey.server';
 import {deviceAssignments, projectLogs} from '../server/noiseHistory.server';
-import {Toaster} from '../components/chakra-snippets/toaster';
 import {END_BEFORE_START} from '../components/noise/timeframe';
 import {
   isLimitSeries,
@@ -57,7 +56,7 @@ import {
 } from '../components/noise/limitLines';
 
 // The section's data layer lives in this layout file and is imported by the leaf
-// routes, as in crew.produkte.tsx. Every DateTime crosses the wire as epoch ms
+// routes, as in crew.contactless.lists.tsx. Every DateTime crosses the wire as epoch ms
 // (like deviceLastSeen and HistoryData) and comes back in as an ISO string (like
 // the ?start/?end search params), so no Date ever has to survive serialization.
 
@@ -989,7 +988,6 @@ function NoiseLayout() {
           >
             <Outlet />
           </Theme>
-          <Toaster />
         </BluetoothContext.Provider>
       </NoiseLiveContext.Provider>
     </NoiseBuffersContext.Provider>

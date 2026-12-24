@@ -20,7 +20,7 @@ import {db} from '../server/db.server';
 import {product, productList} from '../server/db/schema';
 import {crewAuth} from '../server/crewAuth';
 import {seo} from '../utils/seo';
-import {productListsQuery} from './crew.produkte';
+import {productListsQuery} from './crew.contactless.lists';
 import {BudeDialog} from '../components/produkte/BudeDialog';
 
 // A bude: its header (name, edit) and a tab per sub-route — the products
@@ -99,7 +99,7 @@ export function useRefreshProductList(listId: string) {
   };
 }
 
-export const Route = createFileRoute('/crew/produkte/$listId')({
+export const Route = createFileRoute('/crew/contactless/lists/$listId')({
   component: ProductListLayout,
   loader: ({params, context}) =>
     context.queryClient.ensureQueryData(productListQuery(params.listId)),
@@ -136,7 +136,7 @@ function ProductListLayout() {
   const list = useProductList(listId);
 
   const tab = matchRoute({
-    to: '/crew/produkte/$listId/statistik',
+    to: '/crew/contactless/lists/$listId/stats',
     params: {listId},
   })
     ? STATS_TAB
@@ -146,7 +146,7 @@ function ProductListLayout() {
     <Box>
       <HStack gap="2" align="center" mb="4">
         <IconButton asChild aria-label="Zurück" variant="ghost" size="sm">
-          <Link to="/crew/produkte">
+          <Link to="/crew/contactless/lists">
             <FaChevronLeft />
           </Link>
         </IconButton>
@@ -169,12 +169,15 @@ function ProductListLayout() {
       <Tabs.Root value={tab} variant="line" mb="6">
         <Tabs.List>
           <Tabs.Trigger value={PRODUCTS_TAB} asChild>
-            <Link to="/crew/produkte/$listId" params={{listId}}>
+            <Link to="/crew/contactless/lists/$listId" params={{listId}}>
               Produkte
             </Link>
           </Tabs.Trigger>
           <Tabs.Trigger value={STATS_TAB} asChild>
-            <Link to="/crew/produkte/$listId/statistik" params={{listId}}>
+            <Link
+              to="/crew/contactless/lists/$listId/stats"
+              params={{listId}}
+            >
               Statistik
             </Link>
           </Tabs.Trigger>

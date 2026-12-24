@@ -2,7 +2,7 @@ import {TZDate, tz} from '@date-fns/tz';
 import {addDays, format, max, min, startOfDay} from 'date-fns';
 import {de} from 'date-fns/locale';
 import {z} from 'zod';
-import {timeZone} from '../../utils/dateUtils';
+import {timeZone} from './dateUtils';
 
 /**
  * What every sales stat (the table, the chart) is filtered by: the festivals
@@ -18,6 +18,56 @@ export const salesFilterSchema = z.object({
   toHour: z.number().int().min(0).nullable(),
 });
 export type SalesFilter = z.infer<typeof salesFilterSchema>;
+
+/**
+ * The filter as the pages keep it in the URL, so it survives a reload and
+ * can be linked: `?events=kult2024,kult2023&from=40&to=52`. Without `events`
+ * it's the latest festival; without `from`/`to`, all its hours.
+ */
+export type SalesSearch = {events?: string; from?: number; to?: number};
+
+/** `validateSearch` for the sales pages: drops whatever isn't a filter. */
+export function validateSalesSearch(
+  search: Record<string, unknown>,
+): SalesSearch {
+  const hour = (v: unknown) =>
+    typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : undefined;
+  // The router parses an all-digit value as a number.
+  const events =
+    typeof search.events === 'string' || typeof search.events === 'number'
+      ? String(search.events)
+      : '';
+  return {
+    events: events || undefined,
+    from: hour(search.from),
+    to: hour(search.to),
+  };
+}
+
+/**
+ * The picked festivals whose numbers are still loading, while the numbers on
+ * show are `shown`'s (placeholder data from the previous filter): those it
+ * didn't cover, or all of them if the hours changed. None once they match.
+ */
+export function pendingEventIds(
+  current: SalesFilter,
+  shown: SalesFilter,
+): ReadonlySet<string> {
+  const sameHours =
+    current.fromHour === shown.fromHour && current.toHour === shown.toHour;
+  return new Set(
+    current.eventIds.filter((id) => !sameHours || !shown.eventIds.includes(id)),
+  );
+}
+
+/** A filter as URL search, to open another sales page on the same one. */
+export function salesSearch(filter: SalesFilter): SalesSearch {
+  return {
+    events: filter.eventIds.join(','),
+    from: filter.fromHour ?? undefined,
+    to: filter.toHour ?? undefined,
+  };
+}
 
 type Festival = {start: Date; end: Date};
 
@@ -115,4 +165,29 @@ export function resolveWindow(
       ? festival.end
       : min([atFestivalHour(festival.start, toHour), festival.end]);
   return from < to ? {from, to} : null;
+}
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * For each festival, the festival hours its window of the filter covers, so a
+ * chart can show an hour a festival had nothing in as a zero rather than a gap.
+ */
+export function windowSlots(
+  festivals: (Festival & {id: string})[],
+  filter: Pick<SalesFilter, 'fromHour' | 'toHour'>,
+) {
+  const slots = new Map<string, number[]>();
+  for (const f of festivals) {
+    const window = resolveWindow(f, filter);
+    if (!window) continue;
+    const clock = festivalClock(f.start);
+    const hours: number[] = [];
+    const first = Math.floor(window.from.getTime() / HOUR_MS) * HOUR_MS;
+    for (let t = first; t < window.to.getTime(); t += HOUR_MS) {
+      hours.push(clock(new Date(t)));
+    }
+    slots.set(f.id, hours);
+  }
+  return slots;
 }

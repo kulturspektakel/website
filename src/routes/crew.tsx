@@ -11,6 +11,7 @@ import crewTheme from '../theme-crew';
 import {verifyDirectusSession} from '../server/directusAuth.server';
 import {crewAuth} from '../server/crewAuth';
 import {CrewError} from '../components/CrewError';
+import {Toaster} from '../components/chakra-snippets/toaster';
 
 /**
  * Build the Directus Slack-SSO login URL for an unauthenticated visitor, or
@@ -106,6 +107,8 @@ function CrewLayout() {
   return (
     <ChakraProvider value={crewTheme}>
       <Outlet />
+      {/* One toaster for every crew page (errorToast, copy confirmations). */}
+      <Toaster />
     </ChakraProvider>
   );
 }

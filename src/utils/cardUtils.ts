@@ -3,6 +3,9 @@ import {CardActivity} from '../components/kultcard/CardActivities';
 import {badgeConfig} from './badgeConfig';
 import {locale, timeZone} from './dateUtils';
 
+/** What one Pfand on a KultCard is worth, in cents. */
+export const DEPOSIT_VALUE = 200;
+
 export function byteArrayToString(bytes: Uint8Array) {
   return [...bytes]
     .map((b) => b.toString(16).padStart(2, '0'))

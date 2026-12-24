@@ -100,7 +100,7 @@ export const updateProductList = createServerFn({method: 'POST'})
     }
   });
 
-export const Route = createFileRoute('/crew/produkte')({
+export const Route = createFileRoute('/crew/contactless/lists')({
   component: ProdukteLayout,
   head: () => seo({title: 'Produkte'}),
 });

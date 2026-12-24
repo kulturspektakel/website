@@ -13,12 +13,12 @@ import {useState} from 'react';
 import {formatDistanceToNow} from 'date-fns';
 import {de} from 'date-fns/locale';
 import {FaChevronRight, FaPlus} from 'react-icons/fa6';
-import {listProductLists, productListsQuery} from './crew.produkte';
+import {listProductLists, productListsQuery} from './crew.contactless.lists';
 import {BudeDialog} from '../components/produkte/BudeDialog';
 
 type ProductListItem = Awaited<ReturnType<typeof listProductLists>>[number];
 
-export const Route = createFileRoute('/crew/produkte/')({
+export const Route = createFileRoute('/crew/contactless/lists/')({
   loader: ({context}) => context.queryClient.ensureQueryData(productListsQuery),
   component: ProductListsManager,
 });
@@ -97,7 +97,10 @@ function ListRow({list}: {list: ProductListItem}) {
       cursor="pointer"
       _hover={{bg: 'bg.muted'}}
     >
-      <Link to="/crew/produkte/$listId" params={{listId: String(list.id)}}>
+      <Link
+        to="/crew/contactless/lists/$listId"
+        params={{listId: String(list.id)}}
+      >
         <HStack flex="1" gap="3" opacity={list.active ? undefined : 0.5}>
           {list.emoji && <Span fontSize="2xl">{list.emoji}</Span>}
           <Box>

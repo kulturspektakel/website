@@ -32,6 +32,18 @@ import {capToDevice, DEVICE_LIMITS} from '../utils/deviceLimits';
 import {pushToCrewCardDevices} from './appleWallet/push.server';
 
 /**
+ * Every chip id that is or was a CrewCard or an unassigned crew enrollment, in
+ * `CardTransaction.cardId`'s format (uppercase hex), as a subquery: a crew
+ * chip occasionally shows up as a KultCard too, and card statistics leave it
+ * out with `${cardId} not in ${crewChipCardIds}`.
+ */
+export const crewChipCardIds = sql`(
+  select upper(encode(${crewCard.serial}, 'hex')) from ${crewCard}
+  union
+  select upper(encode(${crewCardEnrollment.serial}, 'hex')) from ${crewCardEnrollment}
+)`;
+
+/**
  * CrewCards (docs/crew-card-holders-plan.md):
  *
  * - A `CrewCardHolder` is a person, a Slack user or a nickname. `privileged`

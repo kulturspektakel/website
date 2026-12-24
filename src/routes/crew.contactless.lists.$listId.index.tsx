@@ -54,12 +54,12 @@ import {
 import {createServerFn} from '@tanstack/react-start';
 import {crewAuth} from '../server/crewAuth';
 import {formatCents, parseEuroToCents} from '../utils/currency';
-import {listAdditives} from './crew.produkte';
+import {listAdditives} from './crew.contactless.lists';
 import {
   useProductList,
   useRefreshProductList,
   type ListData,
-} from './crew.produkte.$listId';
+} from './crew.contactless.lists.$listId';
 import {ConnectedField} from '../components/forms/ConnectedField';
 import {ConnectedCheckbox} from '../components/forms/ConnectedCheckbox';
 import {Field} from '../components/chakra-snippets/field';
@@ -273,7 +273,7 @@ const saveProducts = createServerFn({method: 'POST'})
 // Route
 // ---------------------------------------------------------------------------
 
-export const Route = createFileRoute('/crew/produkte/$listId/')({
+export const Route = createFileRoute('/crew/contactless/lists/$listId/')({
   component: ProductListEditor,
 });
 

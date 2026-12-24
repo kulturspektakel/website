@@ -23,11 +23,9 @@ import {
   enrollmentOrderIds,
   holderOrderIds,
 } from '../../server/crewCards.server';
-import {stringToByteArray} from '../../utils/cardUtils';
+import {DEPOSIT_VALUE, stringToByteArray} from '../../utils/cardUtils';
 import {locale, timeZone} from '../../utils/dateUtils';
 import {refreshHolderWalletPasses} from '../../server/crewCardPass.server';
-
-const DEPOSIT_VALUE = 200;
 
 /**
  * Whose orders "nicht für mich" may be set on: a holder (by their page token)

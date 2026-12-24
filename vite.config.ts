@@ -107,6 +107,16 @@ export default defineConfig({
         '/glutenfrei': {
           redirect: {to: '/speisekarte?filter=glutenfrei', status: 307},
         },
+        // The Buden editor moved under contactless; the rest of the path
+        // (`<listId>`) is unchanged. An old `.../statistik` lands on the
+        // `statistik` route, which forwards to `/stats` (a route rule can't
+        // rename a middle segment). Edge-only, so `vite dev` 404s the old URLs.
+        '/crew/produkte': {
+          redirect: {to: '/crew/contactless/lists', status: 307},
+        },
+        '/crew/produkte/**': {
+          redirect: {to: '/crew/contactless/lists/**', status: 307},
+        },
         // The Spülmobil's old page, now part of /verleih, under both the
         // umlaut-free spelling and the umlaut one — the latter as written and
         // percent-encoded, as it's unclear which form the edge matches against.
