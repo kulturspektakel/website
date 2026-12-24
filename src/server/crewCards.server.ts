@@ -439,10 +439,11 @@ export async function cardForPayload(serial: Buffer, validUntil: Date) {
  * The window runs per serial, so the cards can be narrowed to the serials a
  * holder ever had; filter on the holder outside the subquery.
  */
-function cardWindows(executor: DbExecutor, holderId?: string) {
+export function cardWindows(executor: DbExecutor, holderId?: string) {
   const nextCard = sql<Date | null>`lead(${crewCard.enrolledAt}) over (partition by ${crewCard.serial} order by ${crewCard.enrolledAt}, ${crewCard.issuedAt})`;
   return executor
     .select({
+      cardId: sql<string>`${crewCard.id}`.as('cardId'),
       holderId: sql<string>`${crewCard.holderId}`.as('holderId'),
       serial: sql<Buffer>`${crewCard.serial}`.as('serial'),
       windowStart: sql<Date>`${crewCard.enrolledAt}`.as('windowStart'),

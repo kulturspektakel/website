@@ -544,7 +544,7 @@ const detailSort = (d: Detail) => `detail:${d.label}`;
  * the label stays over its numbers. `after` follows the button (e.g. the
  * change's slot).
  */
-function SortHeader({
+export function SortHeader({
   sorted,
   onClick,
   end = false,

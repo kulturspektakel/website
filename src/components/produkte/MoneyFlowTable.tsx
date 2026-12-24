@@ -1,8 +1,7 @@
-import {HStack, Table, Text} from '@chakra-ui/react';
 import {formatCents} from '../../utils/currency';
-import {eventYear} from '../../utils/salesFilter';
+import {MetricsTable, metricsExport, type MetricRow} from './MetricsTable';
 import type {SalesEvent} from './SalesFilterBar';
-import {Growth, numberFormat, SkeletonCell} from './SalesTable';
+import {numberFormat} from './SalesTable';
 import type {ExportRow} from './SectionHeading';
 
 /**
@@ -48,17 +47,11 @@ const NO_FLOW: MoneyFlow = {
   remaining: 0,
 };
 
-const ROWS: {
-  sign: string;
-  label: string;
-  description: string;
-  value: (f: MoneyFlow) => number;
-  /** Printed small under the amount. */
-  note?: (f: MoneyFlow) => string;
-  /** The balance line that closes the sum. */
-  total?: boolean;
-}[] = [
+const euros = {format: formatCents, exportValue: (n: number) => n / 100};
+
+const ROWS: MetricRow<MoneyFlow>[] = [
   {
+    ...euros,
     sign: '',
     label: 'Bereits auf Karten',
     description:
@@ -67,36 +60,42 @@ const ROWS: {
     note: (f) => `${numberFormat.format(f.cardsWithMoney)} Karten`,
   },
   {
+    ...euros,
     sign: '+',
     label: 'Aufladungen',
     description: 'Bar oder per Kartenzahlung aufgeladen',
     value: (f) => f.topUps,
   },
   {
+    ...euros,
     sign: '−',
     label: 'Verkäufe',
     description: 'Produkte aus der Produktliste, ohne Pfand',
     value: (f) => f.orders,
   },
   {
+    ...euros,
     sign: '−',
     label: 'Verkäufe (manuell)',
     description: 'Betrag eingetippt statt Produkte gewählt',
     value: (f) => f.unlinkedCharges,
   },
   {
+    ...euros,
     sign: '−',
     label: 'Auszahlungen',
     description: 'Guthaben und Pfand, bar zurückgegeben',
     value: (f) => f.cashouts,
   },
   {
+    ...euros,
     sign: '−',
     label: 'Spenden',
     description: 'Guthaben und Pfand, gespendet statt ausgezahlt',
     value: (f) => f.donations,
   },
   {
+    ...euros,
     sign: '−',
     label: 'Nicht erfasst',
     description:
@@ -111,6 +110,7 @@ const ROWS: {
       f.remaining,
   },
   {
+    ...euros,
     sign: '=',
     label: 'Restguthaben',
     description: 'Guthaben und Pfand, das am Ende noch auf den Karten lag',
@@ -120,12 +120,10 @@ const ROWS: {
 ];
 
 /**
- * The money flow as a statement: what was on the cards, plus top-ups, minus
- * what left them, equals what's left. A column per picked
- * festival (newest first); when comparing, each amount has its change against
- * the next-older festival below it. Balance changes no logged transaction
- * accounts for are a row of their own ("Nicht erfasst"), so the sum still
- * closes on what's left.
+ * The money flow as a statement (see `MetricsTable`): what was on the cards,
+ * plus top-ups, minus what left them, equals what's left. Balance changes no
+ * logged transaction accounts for are a row of their own ("Nicht erfasst"),
+ * so the sum still closes on what's left.
  */
 export function MoneyFlowTable({
   flows,
@@ -134,90 +132,18 @@ export function MoneyFlowTable({
 }: {
   flows: ReadonlyMap<string, MoneyFlow>;
   events: SalesEvent[];
-  /** `flows` is from the previous filter while the new one loads. */
   /** Festivals whose numbers are still loading (see `pendingEventIds`). */
   pending?: ReadonlySet<string>;
 }) {
-  // A festival missing from `flows` had no transactions, unless it's still
-  // loading.
-  const flowOf = (eventId: string) =>
-    pending?.has(eventId) ? undefined : (flows.get(eventId) ?? NO_FLOW);
-
   return (
-    <Table.ScrollArea borderWidth="1px" borderRadius="md">
-      <Table.Root size="sm">
-        <Table.Header>
-          <Table.Row>
-            <Table.ColumnHeader w="8" pe="0" />
-            <Table.ColumnHeader>Geldfluss</Table.ColumnHeader>
-            {events.map((e) => (
-              // Fits 182.394,02 €.
-              <Table.ColumnHeader key={e.id} textAlign="end" w="32" minW="32">
-                {eventYear(e.start)}
-              </Table.ColumnHeader>
-            ))}
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {ROWS.map((row) => (
-            <Table.Row
-              key={row.label}
-              fontWeight={row.total ? 'semibold' : undefined}
-              // The total closes the sum, like a statement's balance line.
-              borderTopWidth={row.total ? '2px' : undefined}
-              verticalAlign="top"
-            >
-              <Table.Cell w="8" pe="0" textAlign="center" color="fg.muted">
-                <span aria-hidden>{row.sign}</span>
-              </Table.Cell>
-              <Table.Cell minW="44">
-                {row.label}
-                {/* The scroll area keeps cells on one line; the explanation
-                    wraps instead of widening the table. */}
-                <Text
-                  fontSize="xs"
-                  fontWeight="normal"
-                  color="fg.muted"
-                  whiteSpace="normal"
-                >
-                  {row.description}
-                </Text>
-              </Table.Cell>
-              {events.map((e, i) => {
-                const flow = flowOf(e.id);
-                const prev = events[i + 1] && flowOf(events[i + 1].id);
-                if (!flow) return <SkeletonCell key={e.id} w="20" />;
-                return (
-                  <Table.Cell key={e.id} textAlign="end">
-                    {formatCents(row.value(flow))}
-                    {(row.note || prev) && (
-                      // One line under the amount: the note, then the change,
-                      // so the changes line up at the end in every row.
-                      <HStack
-                        justify="flex-end"
-                        gap="2"
-                        fontSize="xs"
-                        fontWeight="normal"
-                      >
-                        {row.note && (
-                          <Text color="fg.muted">{row.note(flow)}</Text>
-                        )}
-                        {prev && (
-                          <Growth
-                            current={row.value(flow)}
-                            previous={row.value(prev)}
-                          />
-                        )}
-                      </HStack>
-                    )}
-                  </Table.Cell>
-                );
-              })}
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table.Root>
-    </Table.ScrollArea>
+    <MetricsTable
+      title="Geldfluss"
+      rows={ROWS}
+      values={flows}
+      empty={NO_FLOW}
+      events={events}
+      pending={pending}
+    />
   );
 }
 
@@ -229,15 +155,18 @@ export function moneyFlowExport(
   flows: ReadonlyMap<string, MoneyFlow>,
   events: SalesEvent[],
 ): ExportRow[] {
-  const line = (label: string, value: (f: MoneyFlow) => number) => {
-    const row: ExportRow = {Posten: label};
-    for (const e of events) {
-      row[eventYear(e.start)] = value(flows.get(e.id) ?? NO_FLOW);
-    }
-    return row;
-  };
-  return [
-    ...ROWS.map((r) => line(r.label, (f) => r.value(f) / 100)),
-    line('Karten mit Guthaben vor erster Nutzung', (f) => f.cardsWithMoney),
-  ];
+  return metricsExport(
+    [
+      ...ROWS,
+      {
+        label: 'Karten mit Guthaben vor erster Nutzung',
+        description: '',
+        value: (f) => f.cardsWithMoney,
+      },
+    ],
+    flows,
+    NO_FLOW,
+    events,
+    'Posten',
+  );
 }
