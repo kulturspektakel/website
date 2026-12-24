@@ -6,13 +6,13 @@ import {db} from './db.server';
 import {event, order, orderItem} from './db/schema';
 
 /** Payments that make an order item free. */
-const FREE_PAYMENTS = [
+export const FREE_PAYMENTS = [
   OrderPayment.FREE_CREW,
   OrderPayment.FREE_BAND,
   OrderPayment.VOUCHER,
 ];
 
-const isFree = inArray(order.payment, FREE_PAYMENTS);
+export const isFree = inArray(order.payment, FREE_PAYMENTS);
 const isPaid = notInArray(order.payment, FREE_PAYMENTS);
 
 /** Order items' units summed. */

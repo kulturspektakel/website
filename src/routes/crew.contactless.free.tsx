@@ -11,26 +11,30 @@ import {keepPreviousData, useQuery} from '@tanstack/react-query';
 import {createFileRoute} from '@tanstack/react-router';
 import {createServerFn} from '@tanstack/react-start';
 import {Suspense, useMemo, useState, type ReactNode} from 'react';
+import type {IconType} from 'react-icons';
+import {FaApple} from 'react-icons/fa6';
+import {LuIdCard} from 'react-icons/lu';
 import {crewAuth} from '../server/crewAuth';
 import {
-  crewCardOrdersPerHour,
   crewCardsPerEvent,
   crewCardUsage,
-} from '../server/crewCardStats.server';
+  freeByKind,
+  freeOrdersPerHour,
+  valuePerEvent,
+} from '../server/freeOrderStats.server';
 import {festivalWindows} from '../server/salesWindows.server';
 import {formatCents} from '../utils/currency';
+import {OrderPayment, type CrewCardType} from '../utils/enums';
 import {
   pendingEventIds,
   salesFilterSchema,
   validateSalesSearch,
   type SalesFilter,
 } from '../utils/salesFilter';
-import type {CrewCardType} from '../utils/enums';
 import {seo} from '../utils/seo';
 import {Avatar} from '../components/chakra-snippets/avatar';
 import {Tooltip} from '../components/chakra-snippets/tooltip';
-import {LuNfc, LuWallet} from 'react-icons/lu';
-import type {IconType} from 'react-icons';
+import type {HourlyPoint} from '../components/produkte/HourlySalesChart';
 import {
   HourlySalesChart,
   hourlyAxis,
@@ -48,108 +52,142 @@ import {
   useSalesFilter,
   type SalesEvent,
 } from '../components/produkte/SalesFilterBar';
-import {numberFormat, SortHeader} from '../components/produkte/SalesTable';
+import {
+  numberFormat,
+  percentFormat,
+  SalesTable,
+  salesTableExport,
+  SortHeader,
+  type SalesTableRow,
+} from '../components/produkte/SalesTable';
 import {
   hourlyExport,
   SectionHeading,
 } from '../components/produkte/SectionHeading';
 
 /**
- * Per festival, what the crew cards were used for (`perEvent`), orders per
- * festival hour (`hourly`), and every crew card holder with their usage over
- * them all (`people`).
+ * Everything given away for free in the picked festivals: per festival and
+ * kind (`kinds`), the free and paid value to compare (`values`), who ordered
+ * with crew cards (`crew`), free orders per hour and kind (`hourly`), and
+ * every crew card holder with their usage over all festivals (`people`).
  * Carries the `filter` it's for (see `pendingEventIds`).
  */
-const getCrewCardStats = createServerFn()
+const getFreeStats = createServerFn()
   .middleware([crewAuth])
   .validator(salesFilterSchema)
   .handler(async ({data}) => {
     const w = await festivalWindows(data);
-    if (!w) return {filter: data, perEvent: [], hourly: [], people: []};
-    const [perEvent, hourly, people] = await Promise.all([
+    if (!w) {
+      return {
+        filter: data,
+        kinds: [],
+        values: [],
+        crew: [],
+        hourly: [],
+        people: [],
+      };
+    }
+    const [kinds, values, crew, hourly, people] = await Promise.all([
+      freeByKind(w),
+      valuePerEvent(w),
       crewCardsPerEvent(w),
-      crewCardOrdersPerHour(w),
+      freeOrdersPerHour(w),
       crewCardUsage(w),
     ]);
-    return {filter: data, perEvent, hourly, people};
+    return {filter: data, kinds, values, crew, hourly, people};
   });
 
-type CrewCardStats = Awaited<
-  ReturnType<typeof getCrewCardStats>
->['perEvent'][number];
+type FreeStats = Awaited<ReturnType<typeof getFreeStats>>;
+type FreeKind = FreeStats['kinds'][number]['kind'];
 
-const NO_STATS: CrewCardStats = {
-  eventId: '',
-  orders: 0,
-  units: 0,
-  value: 0,
+/** The kinds of free orders, in the order they're listed and stacked. */
+const KINDS: {kind: FreeKind; label: string; color: string}[] = [
+  {kind: OrderPayment.FREE_CREW, label: 'Crew', color: 'blue.solid'},
+  {kind: OrderPayment.FREE_BAND, label: 'Bands', color: 'orange.solid'},
+  {kind: OrderPayment.VOUCHER, label: 'Gutscheine', color: 'teal.solid'},
+];
+const kindLabel = (kind: string) =>
+  KINDS.find((k) => k.kind === kind)?.label ?? kind;
+
+/** A festival's numbers besides the kinds: its share given away, and crew. */
+type Figures = {
+  free: number;
+  paid: number;
+  people: number;
+  cards: number;
+  walletCards: number;
+};
+
+const NO_FIGURES: Figures = {
+  free: 0,
+  paid: 0,
   people: 0,
   cards: 0,
   walletCards: 0,
-  notForMe: 0,
 };
 
-const STATS_ROWS: MetricRow<CrewCardStats>[] = [
+const FIGURE_ROWS: MetricRow<Figures>[] = [
   {
-    label: 'Bestellungen',
-    description: 'Mit einer Crew-Karte bezahlt',
-    value: (s) => s.orders,
+    label: 'Kostenlos-Anteil',
+    description: 'Anteil am gesamten Warenwert',
+    value: (f) => (f.free + f.paid > 0 ? f.free / (f.free + f.paid) : 0),
+    format: (n) => percentFormat.format(n),
   },
   {
-    label: 'Produkte',
-    description: 'Stück in diesen Bestellungen',
-    value: (s) => s.units,
-  },
-  {
-    label: 'Warenwert',
-    description: 'Die Produkte zum Listenpreis',
-    value: (s) => s.value,
-    format: formatCents,
-    exportValue: (n) => n / 100,
-  },
-  {
-    label: 'Personen',
-    description:
-      'Mit einer Crew-Karte bestellt; Chip und Wallet einer Person zählen einmal',
-    value: (s) => s.people,
-    note: (s) =>
-      `${numberFormat.format(s.cards)} Karten, ${numberFormat.format(s.walletCards)} Wallet`,
-  },
-  {
-    label: 'Ø pro Person',
-    description: 'Warenwert pro Person, die bestellt hat',
-    value: (s) => (s.people > 0 ? s.value / s.people : 0),
-    format: formatCents,
-    exportValue: (n) => n / 100,
-  },
-  {
-    label: 'Nicht für mich',
-    description: 'Bestellungen, die als für jemand anderen markiert wurden',
-    value: (s) => s.notForMe,
+    label: 'CrewCards',
+    description: 'Anzahl Personen mit CrewCard',
+    value: (f) => f.people,
+    note: (f) =>
+      `${numberFormat.format(f.cards - f.walletCards)} Chips, ${numberFormat.format(f.walletCards)} Wallet`,
   },
 ];
 
-export const Route = createFileRoute('/crew/contactless/crewcard')({
+export const Route = createFileRoute('/crew/contactless/free')({
   validateSearch: validateSalesSearch,
-  component: CrewCardDashboard,
-  head: () => seo({title: 'Crew-Karten'}),
+  component: FreeDashboard,
+  head: () => seo({title: 'Kostenlos'}),
 });
 
-function CrewCardDashboard() {
+function FreeDashboard() {
   const salesFilter = useSalesFilter();
   const {events, selected, filter} = salesFilter;
+  // Kinds unticked in the table, left out of its sum and the chart.
+  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
 
   const {data} = useQuery({
-    queryKey: ['crewCardStats', filter],
-    queryFn: () => getCrewCardStats({data: filter!}),
+    queryKey: ['freeStats', filter],
+    queryFn: () => getFreeStats({data: filter!}),
     enabled: filter != null,
     // Keep the stats up while a new filter loads instead of flashing a spinner.
     placeholderData: keepPreviousData,
   });
-  const stats = useMemo(
-    () => new Map(data?.perEvent.map((s) => [s.eventId, s])),
+  // The kinds as the table's rows: everything in them is free.
+  const kindRows = useMemo<SalesTableRow[]>(
+    () =>
+      (data?.kinds ?? []).map((k) => ({
+        eventId: k.eventId,
+        key: k.kind,
+        label: kindLabel(k.kind),
+        units: k.units,
+        free: k.units,
+        freeValue: k.value,
+        orders: k.orders,
+      })),
     [data],
   );
+  const figures = useMemo(() => {
+    const byEvent = new Map<string, Figures>();
+    const of = (eventId: string) => {
+      let f = byEvent.get(eventId);
+      if (!f) byEvent.set(eventId, (f = {...NO_FIGURES}));
+      return f;
+    };
+    for (const v of data?.values ?? []) {
+      Object.assign(of(v.eventId), {free: v.free, paid: v.paid});
+    }
+    for (const c of data?.crew ?? []) Object.assign(of(c.eventId), c);
+    return byEvent;
+  }, [data]);
   const pending = useMemo(
     () => (filter && data ? pendingEventIds(filter, data.filter) : undefined),
     [filter, data],
@@ -159,7 +197,7 @@ function CrewCardDashboard() {
     <Container maxW="2xl" py="6">
       <Stack gap="8">
         <Stack gap="4">
-          <Heading size="2xl">Crew-Karten</Heading>
+          <Heading size="2xl">Kostenlos</Heading>
           {events?.length === 0 ? (
             <Text color="fg.muted">Keine Veranstaltungen</Text>
           ) : !events || !filter ? (
@@ -173,25 +211,53 @@ function CrewCardDashboard() {
           <>
             <Stack gap="3">
               <SectionHeading
-                title="Nutzung"
+                title="Arten"
                 getRows={() =>
-                  metricsExport(STATS_ROWS, stats, NO_STATS, selected, 'Posten')
+                  salesTableExport(kindRows, 'Art', selected, excluded, 'free')
+                }
+              />
+              {kindRows.length === 0 ? (
+                <Text color="fg.muted">Nichts kostenlos ausgegeben</Text>
+              ) : (
+                <SalesTable
+                  rows={kindRows}
+                  itemLabel="Art"
+                  events={selected}
+                  excluded={excluded}
+                  onExcludedChange={setExcluded}
+                  pending={pending}
+                  measure="free"
+                />
+              )}
+            </Stack>
+            <FreePerHour
+              rows={data.hourly}
+              events={selected}
+              filter={filter}
+              excluded={excluded}
+            />
+            <Stack gap="3">
+              <SectionHeading
+                title="Kennzahlen"
+                getRows={() =>
+                  metricsExport(
+                    FIGURE_ROWS,
+                    figures,
+                    NO_FIGURES,
+                    selected,
+                    'Posten',
+                  )
                 }
               />
               <MetricsTable
-                title="Nutzung"
-                rows={STATS_ROWS}
-                values={stats}
-                empty={NO_STATS}
+                title="Kennzahlen"
+                rows={FIGURE_ROWS}
+                values={figures}
+                empty={NO_FIGURES}
                 events={selected}
                 pending={pending}
               />
             </Stack>
-            <OrdersPerHour
-              rows={data.hourly}
-              events={selected}
-              filter={filter}
-            />
             <PeopleSection people={data.people} />
           </>
         )}
@@ -201,30 +267,51 @@ function CrewCardDashboard() {
 }
 
 /**
- * Crew card orders per festival hour: bars for one festival, a line each for
- * several. Like the sales chart, the axis is the hours anyone ordered in, and
- * a festival's quiet hour within its window is a zero.
+ * Free orders per festival hour, for the ticked kinds: for one festival, bars
+ * stacked by kind; for several, a line each. Like the sales chart, the axis
+ * is the hours anything was given away in, and a festival's quiet hour within
+ * its window is a zero.
  */
-function OrdersPerHour({
+function FreePerHour({
   rows,
   events,
   filter,
+  excluded,
 }: {
-  rows: {eventId: string; hour: number; orders: number}[];
+  rows: FreeStats['hourly'];
   events: SalesEvent[];
   filter: SalesFilter;
+  excluded: ReadonlySet<string>;
 }) {
+  const single = events.length === 1;
+  // The axis doesn't depend on what's ticked, so ticking only re-sums below.
+  const axis = useMemo(
+    () =>
+      hourlyAxis(rows, events, filter, (eventId) =>
+        single ? KINDS.map((k) => k.kind) : [eventId],
+      ),
+    [rows, events, filter, single],
+  );
   const data = useMemo(
     () =>
-      hourlyPoints(
-        hourlyAxis(rows, events, filter, (eventId) => [eventId]),
-        (p, r) => {
-          p[r.eventId] = r.orders;
-        },
-      ),
-    [rows, events, filter],
+      hourlyPoints(axis, (p: HourlyPoint, r) => {
+        if (excluded.has(r.kind)) return;
+        const key = single ? r.kind : r.eventId;
+        p[key] = Number(p[key] ?? 0) + r.orders;
+      }),
+    [axis, excluded, single],
   );
-  const series = useMemo(() => yearSeries(events), [events]);
+  const series = useMemo(
+    () =>
+      single
+        ? KINDS.filter((k) => !excluded.has(k.kind)).map((k) => ({
+            name: k.kind,
+            label: k.label,
+            color: k.color,
+          }))
+        : yearSeries(events),
+    [single, excluded, events],
+  );
 
   return (
     <Stack gap="3">
@@ -232,12 +319,12 @@ function OrdersPerHour({
         title="Bestellungen pro Stunde"
         getRows={() => hourlyExport(data, series)}
       />
-      {data.length > 0 && (
+      {data.length > 0 && series.length > 0 && (
         <Suspense fallback={<Loading />}>
           <HourlySalesChart
             data={data}
             series={series}
-            variant={events.length === 1 ? 'split' : 'compare'}
+            variant={single ? 'split' : 'compare'}
           />
         </Suspense>
       )}
@@ -245,9 +332,7 @@ function OrdersPerHour({
   );
 }
 
-type PersonUsage = Awaited<
-  ReturnType<typeof getCrewCardStats>
->['people'][number];
+type PersonUsage = FreeStats['people'][number];
 
 /** The people table's columns, each with what it sorts by. */
 const PEOPLE_COLUMNS: {
@@ -287,7 +372,7 @@ const PEOPLE_COLUMNS: {
   },
   {
     key: 'cards',
-    label: 'Karten',
+    label: 'Typ',
     sort: (p) => cardTypes(p),
     cell: (p) => (
       <HStack gap="1.5" color="fg.muted">
@@ -328,8 +413,8 @@ const PEOPLE_COLUMNS: {
 
 /** The card types in the order they're listed, chip first. */
 const CARD_TYPES: {type: CrewCardType; label: string; Icon: IconType}[] = [
-  {type: 'PHYSICAL', label: 'Chip', Icon: LuNfc},
-  {type: 'APPLE_WALLET', label: 'Wallet', Icon: LuWallet},
+  {type: 'PHYSICAL', label: 'Chip', Icon: LuIdCard},
+  {type: 'APPLE_WALLET', label: 'Wallet', Icon: FaApple},
 ];
 
 /** A person's card types as text, for sorting and the export: "Chip, Wallet". */
@@ -377,12 +462,12 @@ function PeopleSection({people}: {people: PersonUsage[]}) {
   return (
     <Stack gap="3">
       <SectionHeading
-        title="Personen"
+        title="CrewCards"
         getRows={() =>
           sorted.map((p) => ({
             Person: p.name,
             Slack: p.slack ? 'ja' : 'nein',
-            Karten: cardTypes(p),
+            Typ: cardTypes(p),
             Gesperrt: p.live ? 'nein' : 'ja',
             Bestellungen: p.orders,
             Produkte: p.units,

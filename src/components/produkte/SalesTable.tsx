@@ -75,17 +75,20 @@ export type SalesTableRow = {
   label: string;
   units: number;
   free: number;
-  // Needed for `measure="revenue"`:
+  // Needed for `measure="revenue"` and `"free"`:
   /** What the paid units brought in, in cents. */
   revenue?: number;
   /** What the free units would have cost at list price, in cents. */
   freeValue?: number;
-  /** How many paid orders. */
+  /** How many orders: paid ones for revenue, free ones for free. */
   orders?: number;
 };
 
-/** What the table counts: units sold, or what they brought in (cents). */
-type Measure = 'units' | 'revenue';
+/**
+ * What the table counts: units sold, what they brought in, or what was given
+ * away at list price (cents; for rows of free items, value in `freeValue`).
+ */
+type Measure = 'units' | 'revenue' | 'free';
 
 type Item = ReturnType<typeof sumByItem>[number];
 
@@ -151,12 +154,12 @@ export function salesTableExport(
 const NO_PENDING: ReadonlySet<string> = new Set();
 
 /**
- * A row per item (product or bude, by `key`), ordered by the `measure` (units,
- * or euros) across all picked festivals, or by the column header clicked.
+ * A row per item (product, bude, kind of free order; by `key`), ordered by
+ * the `measure` across all picked festivals, or by the column header clicked.
  * `rows` may hold several per item and festival (e.g. one per hour); they're
- * summed. A single festival shows its total and a bar splitting its units into
- * paid and free (exact numbers in the bar's tooltip); in euros it also gets
- * the free share, paid orders and average order as columns. Several get a
+ * summed. A single festival shows its total, the measure's detail columns,
+ * and (units, revenue) a bar splitting its units into paid and free (exact
+ * numbers in the bar's tooltip). Several get a
  * total column each (newest first), with a dash for a year the item didn't
  * sell in and each year's change against the next-older one. A sum row closes
  * every column, counting only the ticked items. A `pending` festival is still
@@ -330,7 +333,7 @@ export function SalesTable({
                 </Tooltip>
               </SortHeader>
             ))}
-            {single && (
+            {single && m.shareBar && (
               <Table.ColumnHeader w="40" minW="40">
                 <ShareLegend />
               </Table.ColumnHeader>
@@ -374,9 +377,17 @@ export function SalesTable({
                   totals={product.byEvent.get(events[0].id)}
                   pending={columns[0].pending}
                   details={details}
-                  bar={(t) => (
-                    <ShareBar paid={t.paid} free={t.free} max={maxTotal} />
-                  )}
+                  bar={
+                    m.shareBar
+                      ? (t) => (
+                          <ShareBar
+                            paid={t.paid}
+                            free={t.free}
+                            max={maxTotal}
+                          />
+                        )
+                      : undefined
+                  }
                 />
               )}
             </Table.Row>
@@ -400,6 +411,7 @@ export function SalesTable({
                 totals={sums.get(events[0].id)}
                 pending={columns[0].pending}
                 details={details}
+                bar={m.shareBar ? () => null : undefined}
               />
             )}
           </Table.Row>
@@ -477,6 +489,8 @@ type MeasureConfig = {
   /** Below this, a change is shown muted (see `Growth`). */
   minGrowthBase: number;
   details: Detail[];
+  /** Whether a single festival gets the bar splitting units paid and free. */
+  shareBar: boolean;
   /** A festival's cells in the export (`undefined`: it didn't sell). */
   exportCells: (year: string, t?: Totals) => ExportRow;
 };
@@ -489,6 +503,7 @@ const MEASURES: Record<Measure, MeasureConfig> = {
     width: (slot) => (slot ? '36' : '24'),
     minGrowthBase: MIN_GROWTH_BASE,
     details: NO_DETAILS,
+    shareBar: true,
     exportCells: (year, t) => ({
       [year]: t?.total ?? null,
       [`${year} bezahlt`]: t?.paid ?? null,
@@ -524,9 +539,45 @@ const MEASURES: Record<Measure, MeasureConfig> = {
         sort: (t) => (t.orders > 0 ? t.revenue / t.orders : null),
       },
     ],
+    shareBar: true,
     exportCells: (year, t) => ({
       [year]: t ? t.revenue / 100 : null,
       [`${year} kostenlos`]: t ? t.freeValue / 100 : null,
+      [`${year} Bestellungen`]: t?.orders ?? null,
+    }),
+  },
+  free: {
+    value: (t) => t.freeValue,
+    format: formatCents,
+    singleLabel: 'Warenwert',
+    width: (slot) => (slot ? '40' : '28'),
+    minGrowthBase: 5000,
+    details: [
+      {
+        label: 'Produkte',
+        description: 'Kostenlos ausgegebene Stück',
+        value: (t) => numberFormat.format(t.total),
+        sort: (t) => t.total,
+      },
+      {
+        label: 'Bestellungen',
+        description: 'Kostenlose Bestellungen',
+        value: (t) => numberFormat.format(t.orders),
+        sort: (t) => t.orders,
+      },
+      {
+        label: 'Ø Bestellung',
+        description: 'Warenwert pro Bestellung, zum Listenpreis',
+        value: (t) =>
+          t.orders > 0 ? formatCents(t.freeValue / t.orders) : '–',
+        sort: (t) => (t.orders > 0 ? t.freeValue / t.orders : null),
+      },
+    ],
+    // Everything in it is free.
+    shareBar: false,
+    exportCells: (year, t) => ({
+      [year]: t ? t.freeValue / 100 : null,
+      [`${year} Produkte`]: t?.total ?? null,
       [`${year} Bestellungen`]: t?.orders ?? null,
     }),
   },
@@ -598,8 +649,8 @@ export function SortHeader({
 }
 
 /**
- * A single festival's cells after its amount: the details, then the bar
- * (none in the sum row).
+ * A single festival's cells after its amount: the details, then the bar's
+ * cell if there's a `bar` (it may render nothing, as in the sum row).
  */
 function DetailCells({
   totals,
@@ -618,7 +669,7 @@ function DetailCells({
         {details.map((d) => (
           <SkeletonCell key={d.label} />
         ))}
-        <SkeletonCell />
+        {bar && <SkeletonCell />}
       </>
     );
   }
@@ -633,7 +684,7 @@ function DetailCells({
           {totals ? d.value(totals) : '–'}
         </Table.Cell>
       ))}
-      <Table.Cell>{totals && bar?.(totals)}</Table.Cell>
+      {bar && <Table.Cell>{totals && bar(totals)}</Table.Cell>}
     </>
   );
 }

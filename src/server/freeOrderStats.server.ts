@@ -12,7 +12,15 @@ import {
 import {db} from './db.server';
 import {cardWindows, WALLET_CARD_ID_PREFIX} from './crewCards.server';
 import {crewCard, crewCardHolder, order, orderItem, viewer} from './db/schema';
-import {hourOf, type FestivalWindows} from './salesWindows.server';
+import {
+  FREE_PAYMENTS,
+  freeValue,
+  hourOf,
+  isFree,
+  revenue,
+  units,
+  type FestivalWindows,
+} from './salesWindows.server';
 import type {CrewCardType} from '../utils/enums';
 
 /**
@@ -30,11 +38,63 @@ const cardWindowContains = (cw: ReturnType<typeof cardWindows>) =>
     or(isNull(cw.windowEnd), lt(order.createdAt, cw.windowEnd)),
   );
 
+/** Free payments as the page splits them: crew cards, bands, vouchers. */
+export type FreeKind = (typeof FREE_PAYMENTS)[number];
+
 /**
- * Per festival, what the crew cards were used for: orders, their units and
- * value at list price, the people who ordered (a chip and a wallet pass of
- * the same person are one), the different cards (wallet ones among them),
- * and the orders marked as for someone else.
+ * Per festival and kind of free payment: the free orders, their units and
+ * their value at list price.
+ */
+export function freeByKind(w: FestivalWindows) {
+  return db
+    .select({
+      eventId: w.eventId,
+      kind: sql<FreeKind>`${order.payment}`,
+      orders: sql<number>`count(distinct ${order.id})`.mapWith(Number),
+      units,
+      value:
+        sql<number>`sum(${orderItem.amount} * ${orderItem.perUnitPrice})`.mapWith(
+          Number,
+        ),
+    })
+    .from(orderItem)
+    .innerJoin(order, eq(order.id, orderItem.orderId))
+    .innerJoin(w.relation, and(isFree, w.contains(order.createdAt)))
+    .groupBy(w.eventId, order.payment);
+}
+
+/**
+ * Per festival, the value at list price of everything given away and of
+ * everything sold, to put the free part in proportion.
+ */
+export function valuePerEvent(w: FestivalWindows) {
+  return db
+    .select({eventId: w.eventId, free: freeValue, paid: revenue})
+    .from(orderItem)
+    .innerJoin(order, eq(order.id, orderItem.orderId))
+    .innerJoin(w.relation, w.contains(order.createdAt))
+    .groupBy(w.eventId);
+}
+
+/** Free orders per festival, hour (epoch ms of its start) and kind. */
+export function freeOrdersPerHour(w: FestivalWindows) {
+  const hour = hourOf(order.createdAt);
+  return db
+    .select({
+      eventId: w.eventId,
+      hour,
+      kind: sql<FreeKind>`${order.payment}`,
+      orders: sql<number>`count(*)`.mapWith(Number),
+    })
+    .from(order)
+    .innerJoin(w.relation, and(isFree, w.contains(order.createdAt)))
+    .groupBy(w.eventId, hour, order.payment);
+}
+
+/**
+ * Per festival, who ordered with a crew card: the people (a chip and a
+ * wallet pass of the same person are one) and the different cards (wallet
+ * ones among them).
  */
 export function crewCardsPerEvent(w: FestivalWindows) {
   const serial = order.crewCardSerial;
@@ -42,42 +102,17 @@ export function crewCardsPerEvent(w: FestivalWindows) {
   return db
     .select({
       eventId: w.eventId,
-      orders: sql<number>`count(distinct ${order.id})`.mapWith(Number),
-      units: sql<number>`sum(${orderItem.amount})`.mapWith(Number),
-      value:
-        sql<number>`sum(${orderItem.amount} * ${orderItem.perUnitPrice})`.mapWith(
-          Number,
-        ),
       people: sql<number>`count(distinct ${cw.holderId})`.mapWith(Number),
       cards: sql<number>`count(distinct ${serial})`.mapWith(Number),
       walletCards:
         sql<number>`count(distinct ${serial}) filter (where get_byte(${serial}, 0) = ${WALLET_CARD_ID_PREFIX})`.mapWith(
           Number,
         ),
-      notForMe:
-        sql<number>`count(distinct ${order.id}) filter (where ${order.notForMe})`.mapWith(
-          Number,
-        ),
-    })
-    .from(orderItem)
-    .innerJoin(order, eq(order.id, orderItem.orderId))
-    .innerJoin(w.relation, crewOrders(w))
-    .leftJoin(cw, cardWindowContains(cw))
-    .groupBy(w.eventId);
-}
-
-/** Crew card orders per festival and hour (epoch ms of its start). */
-export function crewCardOrdersPerHour(w: FestivalWindows) {
-  const hour = hourOf(order.createdAt);
-  return db
-    .select({
-      eventId: w.eventId,
-      hour,
-      orders: sql<number>`count(*)`.mapWith(Number),
     })
     .from(order)
     .innerJoin(w.relation, crewOrders(w))
-    .groupBy(w.eventId, hour);
+    .leftJoin(cw, cardWindowContains(cw))
+    .groupBy(w.eventId);
 }
 
 /**
