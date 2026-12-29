@@ -1,9 +1,9 @@
 import {
+  Box,
   HStack,
   Textarea,
   Text,
   Link as ChakraLink,
-  Box,
 } from '@chakra-ui/react';
 import DistanceWarning from './DistanceWarning';
 import DuplicateApplicationWarning from './DuplicateApplicationWarning';
@@ -27,6 +27,9 @@ const baseSchema = z.object({
   city: z.string('Bitte Ort eingeben').trim().min(1, 'Bitte Ort eingeben'),
 });
 
+// Catches typos like 44 instead of 4.
+const MAX_ARTISTS = 30;
+
 const djBaseSchema = baseSchema.extend({
   genreCategory: z.literal(GenreCategory.DJ),
 });
@@ -36,14 +39,19 @@ const bandBaseSchema = baseSchema.extend({
     Object.values(GenreCategory).filter((v) => v !== GenreCategory.DJ),
     {message: 'Bitte Musikrichtung wählen'},
   ),
-  numberOfArtists: z
+  // Asked as two counts instead of "total" + "davon nicht männlich": applicants
+  // kept entering their total twice, which read as an all-non-male band. The
+  // server stores the sum as numberOfArtists.
+  numberOfMaleArtists: z
     .number({message: 'Bitte Anzahl eingeben'})
     .int('Bitte ganze Zahl eingeben')
-    .min(1, 'Mindestens 1'),
+    .min(0, 'Anzahl ungültig')
+    .max(MAX_ARTISTS, 'Anzahl zu hoch'),
   numberOfNonMaleArtists: z
     .number({message: 'Bitte Anzahl eingeben'})
     .int('Bitte ganze Zahl eingeben')
-    .min(0, 'Anzahl ungültig'),
+    .min(0, 'Anzahl ungültig')
+    .max(MAX_ARTISTS, 'Anzahl zu hoch'),
   repertoire: z.enum(Object.values(BandRepertoire), {
     message: 'Bitte Repertoire wählen',
   }),
@@ -78,7 +86,7 @@ export default function Step1() {
 
       <DuplicateApplicationWarning bandname={values.bandname} />
 
-      <HStack w="100%" alignItems="flex-end">
+      <HStack w="100%" alignItems="flex-start">
         <ConnectedField
           name={isDJ ? 'genre' : 'genreCategory'}
           required={!isDJ}
@@ -86,7 +94,13 @@ export default function Step1() {
           options={isDJ ? undefined : BAND_GENRE_CATEGORY_OPTIONS}
         />
         {values.genreCategory !== 'DJ' && (
-          <ConnectedField name="genre" placeholder="genaues Genre (optional)" />
+          <ConnectedField
+            name="genre"
+            placeholder="genaues Genre (optional)"
+            // Invisible label so the input lines up with the select next to
+            // it, also when an error pushes that column's height.
+            label={<span aria-hidden>&nbsp;</span>}
+          />
         )}
       </HStack>
       {values.genreCategory !== 'DJ' && (
@@ -143,50 +157,48 @@ export default function Step1() {
 
       {values.genreCategory !== 'DJ' && (
         <>
-          <HStack w="100%" align="top">
+          <Box w="100%">
+            <Text fontWeight="medium">
+              Wie viele Personen seid ihr auf der Bühne?
+            </Text>
+            <Text fontSize="sm" color="offwhite.600" mt="1">
+              Die Festival-Branche hat eine geringe Geschlechter&shy;diversität
+              (
+              <ChakraLink
+                href="https://www.tagesspiegel.de/gesellschaft/panorama/kaum-frauen-auf-festivalbuhnen-5021074.html"
+                target="_blank"
+              >
+                mehr Informationen
+              </ChakraLink>
+              ). Wir wählen die Bands nicht nach Geschlechter&shy;verteilung
+              aus, trotzdem wollen wir einen besseren Überblick über die
+              Situation bekommen. Personen und Gruppen die auf
+              Festival&shy;bühnen unter&shy;repräsentiert sind möchten wir
+              explizit ermutigen sich bei uns zu bewerben.
+            </Text>
+          </Box>
+          <HStack w="100%" alignItems="flex-start">
             <ConnectedField
-              label="Anzahl Bandmitglieder"
-              required
-              name="numberOfArtists"
-              type="number"
-              min={1}
-            />
-            <ConnectedField
-              label={
-                <>
-                  davon <strong>nicht</strong> männlich
-                </>
-              }
+              label="weiblich / nicht-binär"
+              helperText="und alle anderen, die nicht männlich sind"
               required
               name="numberOfNonMaleArtists"
               type="number"
               min={0}
-              max={values.numberOfArtists ?? 100}
-              validate={(v: number) => {
-                if (values.numberOfArtists && v > values.numberOfArtists) {
-                  return 'Anzahl zu hoch';
+              validate={(v: number | undefined) => {
+                if ((values.numberOfMaleArtists ?? 0) + (v ?? 0) < 1) {
+                  return 'Mindestens 1 Person';
                 }
               }}
             />
+            <ConnectedField
+              label="männlich"
+              required
+              name="numberOfMaleArtists"
+              type="number"
+              min={0}
+            />
           </HStack>
-          {values.numberOfArtists != null &&
-            values.numberOfNonMaleArtists != null &&
-            values.numberOfNonMaleArtists === values.numberOfArtists && (
-              <Box fontWeight="bold" textAlign="center">
-                🌈 Yay, für mehr Diversität auf Festivalbühnen!
-              </Box>
-            )}
-          <Text fontSize="sm" color="offwhite.600">
-            Die Festival-Branche hat eine geringe Geschlechter&shy;diversität (
-            <ChakraLink href="https://bit.ly/2HxZMgl" target="_blank">
-              mehr Informationen
-            </ChakraLink>
-            ). Wir wählen die Bands nicht nach Geschlechter&shy;verteilung aus,
-            trotzdem wollen wir einen besseren Überblick über die Situation
-            bekommen. Personen und Gruppen die auf Festival&shy;bühnen
-            unter&shy;repräsentiert sind möchten wir explizit ermutigen sich bei
-            uns zu bewerben.
-          </Text>
         </>
       )}
     </>

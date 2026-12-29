@@ -51,10 +51,31 @@ const serverSchema = z
     eventId: z.string(),
   })
   .and(step3Schema)
-  .transform(({spotifyArtist, ...data}) => ({
-    ...data,
-    spotifyArtist: spotifyArtist ? spotifyArtist.id : null,
-  }));
+  // Same rule as the field-level check in Step1, which only runs in the
+  // browser. It can't live in the step schemas: they are extended per step,
+  // and zod doesn't allow extending a refined object.
+  .refine(
+    (data) =>
+      !('numberOfMaleArtists' in data) ||
+      data.numberOfMaleArtists + data.numberOfNonMaleArtists >= 1,
+    {message: 'Mindestens 1 Person', path: ['numberOfNonMaleArtists']},
+  )
+  .transform(({spotifyArtist, ...data}) => {
+    const shared = {
+      ...data,
+      spotifyArtist: spotifyArtist ? spotifyArtist.id : null,
+    };
+    if (!('numberOfMaleArtists' in shared)) {
+      return shared;
+    }
+    // The form asks for male and non-male counts; only the total and the
+    // non-male count are stored.
+    const {numberOfMaleArtists, ...rest} = shared;
+    return {
+      ...rest,
+      numberOfArtists: numberOfMaleArtists + rest.numberOfNonMaleArtists,
+    };
+  });
 
 export type ServerSchemaInput = z.input<typeof serverSchema>;
 
