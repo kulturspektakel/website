@@ -4,7 +4,6 @@ import {z} from 'zod';
 import {toFormikValidationSchema} from '../utils/formikZod';
 import {isValid, printFormat} from 'iban-ts';
 import Steps from '../components/Steps';
-import {useState} from 'react';
 import {Field} from '../components/chakra-snippets/field';
 import {Slider} from '../components/chakra-snippets/slider';
 import {ConnectedField} from '../components/forms/ConnectedField';
@@ -14,6 +13,7 @@ import {ConnectedRadioCard} from '../components/forms/ConnectedRadioCard';
 import ReloadWarning from '../components/ReloadWarning';
 import {createFileRoute, useNavigate} from '@tanstack/react-router';
 import {seo} from '../utils/seo';
+import {parseStep, useFormStep} from '../components/useFormStep';
 import {useMutation} from '@tanstack/react-query';
 import {createServerFn} from '@tanstack/react-start';
 import {enqueueGcpTask} from '../server/enqueueGcpTask.server';
@@ -119,8 +119,11 @@ const createMembership = createServerFn({method: 'POST'})
 
 export const Route = createFileRoute('/_main/mitgliedsantrag')({
   component: Mitgliedsantrag,
-  validateSearch: (search): {membership?: z.infer<typeof membershipEnum>} => ({
+  validateSearch: (
+    search,
+  ): {membership?: z.infer<typeof membershipEnum>; step?: number} => ({
     membership: membershipEnum.safeParse(search.membership)?.data,
+    step: parseStep(search.step),
   }),
   head: () =>
     seo({
@@ -133,6 +136,8 @@ type Membership = z.infer<typeof schemaStep2>;
 
 function Mitgliedsantrag() {
   const navigate = useNavigate();
+  const routeNavigate = Route.useNavigate();
+  const search = Route.useSearch();
   const {isPending, isSuccess, mutate} = useMutation<
     void,
     Error,
@@ -145,12 +150,18 @@ function Mitgliedsantrag() {
     mutationFn: (data) => createMembership({data}),
   });
 
-  const [step, setStep] = useState(0);
+  const {step, goToStep, goBack} = useFormStep(
+    Math.min(search.step ?? 0, STEPS.length - 1),
+    (step, options) =>
+      routeNavigate({
+        search: (prev) => ({...prev, step: step || undefined}),
+        ...options,
+      }),
+  );
   const currencyFormatter = new Intl.NumberFormat('de-DE', {
     style: 'currency',
     currency: 'EUR',
   });
-  const {membership} = Route.useSearch();
 
   return (
     <div>
@@ -165,13 +176,13 @@ function Mitgliedsantrag() {
       />
 
       <Formik<Partial<Membership>>
-        initialValues={{membership}}
+        initialValues={{membership: search.membership}}
         validateOnChange={false}
         validateOnBlur={false}
         validationSchema={toFormikValidationSchema(STEPS[step])}
         onSubmit={async (values) => {
           if (step < STEPS.length - 1) {
-            setStep(step + 1);
+            goToStep(step + 1);
           } else {
             mutate(schema.parse(values));
           }
@@ -394,7 +405,7 @@ function Mitgliedsantrag() {
                   <Button
                     disabled={isPending || isSubmitting || isSuccess}
                     variant="subtle"
-                    onClick={() => setStep(step - 1)}
+                    onClick={goBack}
                   >
                     Zurück
                   </Button>

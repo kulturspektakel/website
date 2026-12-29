@@ -23,10 +23,11 @@ import Step3, {
   djSchema as step3DjSchema,
   bandSchema as step3BandSchema,
 } from '../components/booking/Step3';
-import {createElement, useEffect, useState} from 'react';
+import {createElement, useEffect} from 'react';
 
 import ReloadWarning from '../components/ReloadWarning';
 import Steps from '../components/Steps';
+import {parseStep, useFormStep} from '../components/useFormStep';
 import {FaTriangleExclamation} from 'react-icons/fa6';
 import {Alert} from '../components/chakra-snippets/alert';
 import {
@@ -102,18 +103,27 @@ export function parseBookingParams(params: {applicationType: string}) {
 
 export const Route = createFileRoute('/_main/booking_/$applicationType')({
   component: BookingForm,
-  validateSearch: (search: any) => {
-    if (search.utm_source && typeof search.utm_source === 'string') {
-      switch (search.utm_source) {
-        case 'fb':
-          return {utm_source: HeardAboutBookingFrom.Facebook};
-        case 'ig':
-          return {utm_source: HeardAboutBookingFrom.Instagram};
-      }
-    }
-  },
+  validateSearch: (
+    search,
+  ): {utm_source?: HeardAboutBookingFrom; step?: number} => ({
+    utm_source: parseUtmSource(search.utm_source),
+    step: parseStep(search.step),
+  }),
   parseParams: parseBookingParams,
 });
+
+// Links use the short `fb`/`ig`. The parsed value is written back to the URL
+// when changing steps, so the enum values have to parse as well.
+function parseUtmSource(value: unknown) {
+  switch (value) {
+    case 'fb':
+    case HeardAboutBookingFrom.Facebook:
+      return HeardAboutBookingFrom.Facebook;
+    case 'ig':
+    case HeardAboutBookingFrom.Instagram:
+      return HeardAboutBookingFrom.Instagram;
+  }
+}
 
 // Formik only marks fields present in `values` as touched on submit, so a
 // required field that was never edited would fail validation without showing
@@ -155,7 +165,20 @@ const STEP_SCHEMAS = [
 ] as const;
 
 function BookingForm() {
-  const [currentStep, setCurrentStep] = useState(0);
+  const search = Route.useSearch();
+  const routeNavigate = Route.useNavigate();
+  const {
+    step: currentStep,
+    goToStep,
+    goBack,
+  } = useFormStep(
+    Math.min(search.step ?? 0, STEPS.length - 1),
+    (step, options) =>
+      routeNavigate({
+        search: (prev) => ({...prev, step: step || undefined}),
+        ...options,
+      }),
+  );
   const {applicationType} = Route.useParams();
   const isDJ = useIsDJ();
   const {event} = useLoaderData({from: '/_main'});
@@ -175,7 +198,6 @@ function BookingForm() {
   });
   const isLastStep = currentStep === STEPS.length - 1;
   const navigate = useNavigate();
-  const utmSource = Route.useSearch();
 
   return (
     <VStack gap="5">
@@ -193,7 +215,7 @@ function BookingForm() {
 
       <Formik<Partial<z.infer<typeof step3Schema>>>
         initialValues={{
-          heardAboutBookingFrom: utmSource?.utm_source,
+          heardAboutBookingFrom: search.utm_source,
           genreCategory: isDJ ? GenreCategory.DJ : undefined,
         }}
         onSubmit={async (values) => {
@@ -203,7 +225,7 @@ function BookingForm() {
               eventId: event.id,
             } as ServerSchemaInput);
           } else {
-            setCurrentStep(currentStep + 1);
+            goToStep(currentStep + 1);
           }
         }}
         validationSchema={toFormikValidationSchema<unknown>(
@@ -224,7 +246,7 @@ function BookingForm() {
                 {currentStep > 0 && (
                   <Button
                     disabled={isPending || isSuccess}
-                    onClick={() => setCurrentStep(currentStep - 1)}
+                    onClick={goBack}
                     variant="subtle"
                   >
                     Zurück
