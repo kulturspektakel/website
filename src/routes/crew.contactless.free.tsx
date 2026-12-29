@@ -23,8 +23,8 @@ import type {IconType} from 'react-icons';
 import {FaApple} from 'react-icons/fa6';
 import {LuIdCard} from 'react-icons/lu';
 import {z} from 'zod';
-import {crewAuth} from '../server/crewAuth';
-import {suspendLostCards} from '../server/crewCards.server';
+import {crewAuth, crewViewerAuth} from '../server/crewAuth';
+import {suspendCardsFromDashboard} from '../server/slack/crewCardLost';
 import {
   crewCardOrders,
   crewCardsPerEvent,
@@ -131,18 +131,16 @@ const getFreeStats = createServerFn()
 
 /**
  * Suspends a crew card as lost, or with `allOfHolder` all of its holder's
- * live cards: the same as "Deaktivieren" in #crewcards (`suspendLostCards`).
- * Returns how many cards it suspended (none if they weren't live anymore).
+ * live cards: the same as "Deaktivieren" in #crewcards, posting who did it
+ * there (`suspendCardsFromDashboard`). Returns how many cards it suspended
+ * (none if they weren't live anymore).
  */
 const suspendCrewCard = createServerFn({method: 'POST'})
-  .middleware([crewAuth])
+  .middleware([crewViewerAuth])
   .validator(z.object({cardId: z.string(), allOfHolder: z.boolean()}))
-  .handler(async ({data}) => {
-    const suspended = await suspendLostCards(data.cardId, {
-      allOfHolder: data.allOfHolder,
-    });
-    return suspended.length;
-  });
+  .handler(({data, context}) =>
+    suspendCardsFromDashboard({userId: context.viewer.id, ...data}),
+  );
 
 /**
  * A crew card holder's orders in the picked festivals, the ones the people
@@ -896,7 +894,13 @@ function OrdersDialog({
       size={{base: 'full', md: 'lg'}}
       scrollBehavior="inside"
     >
-      <DialogContent>
+      <DialogContent
+        // Undoes what `full` sets that `lg` doesn't reset, so from md up
+        // it's a normal dialog: as tall as its list, rounded, with margins.
+        minH={{md: 'auto'}}
+        borderRadius={{md: 'l3'}}
+        css={{'--dialog-margin': {md: 'var(--dialog-base-margin)'}}}
+      >
         <DialogHeader>
           <DialogTitle>Bestellungen von {person.name}</DialogTitle>
         </DialogHeader>

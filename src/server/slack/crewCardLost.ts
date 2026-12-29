@@ -1,8 +1,9 @@
-import {postResponseUrl, slackApiRequest} from '../slack.server';
+import {postResponseUrl, sendMessage, slackApiRequest} from '../slack.server';
 import {cardWithHolderCards, suspendLostCards} from '../crewCards.server';
 import {holderName} from '../cardUtils.server';
 import {byteArrayToString, formatSerial} from '../../utils/cardUtils';
 import {CrewCardType} from '../../utils/enums';
+import {SlackChannel} from '../../utils/slackChannels';
 
 /** The button in #crewcards and the modal it opens. */
 export const LOST_CARD_ACTION = 'suspend-lost-crew-card';
@@ -182,4 +183,31 @@ export async function handleLostCardSubmission({
       ? `🚫 <@${userId}> hat ${suspended.map((card) => cardLabel(card)).join(' und ')} deaktiviert.`
       : ALREADY_SUSPENDED;
   await replaceButton(responseUrl, blocks, note);
+}
+
+/**
+ * Suspends a card as `lost` from the crew dashboard (or all of its holder's,
+ * see `suspendLostCards`), and posts who did it to #crewcards: there's no
+ * Slack message with a button to note it in. A failed post doesn't fail the
+ * suspension. Returns how many cards it suspended.
+ */
+export async function suspendCardsFromDashboard({
+  userId,
+  cardId,
+  allOfHolder,
+}: {
+  /** The crew member's Slack id. */
+  userId: string;
+  cardId: string;
+  allOfHolder: boolean;
+}) {
+  const card = await cardWithHolderCards(cardId);
+  const suspended = await suspendLostCards(cardId, {allOfHolder});
+  if (card && suspended.length > 0) {
+    const text = `🚫 <@${userId}> hat ${suspended.map((c) => cardLabel(c)).join(' und ')} von *${holderName(card.holder)}* im Dashboard deaktiviert.`;
+    await sendMessage({channel: SlackChannel.crewcards, text}).catch((e) =>
+      console.error('[crewcard] #crewcards post failed', e),
+    );
+  }
+  return suspended.length;
 }
