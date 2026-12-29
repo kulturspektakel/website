@@ -1,7 +1,29 @@
-import {and, eq, gte, isNotNull, isNull, lt, or, sql} from 'drizzle-orm';
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from 'drizzle-orm';
 import {db} from './db.server';
-import {cardWindows, WALLET_CARD_ID_PREFIX} from './crewCards.server';
-import {crewCard, crewCardHolder, order, orderItem, viewer} from './db/schema';
+import {
+  cardWindows,
+  holderOrderIds,
+  WALLET_CARD_ID_PREFIX,
+} from './crewCards.server';
+import {
+  crewCard,
+  crewCardHolder,
+  order,
+  orderItem,
+  productList,
+  viewer,
+} from './db/schema';
 import {
   FREE_PAYMENTS,
   freeValue,
@@ -116,7 +138,8 @@ export function crewCardsPerEvent(w: FestivalWindows) {
  * holder. `cards`: per card type they ever had, its status: `active` if
  * one of those cards is unsuspended and unexpired, else `expired` if one is
  * merely expired, else `suspended`; `liveCardId`, `liveValidUntil`: its unsuspended card. `slack`: a Slack user (with
- * their Slack `profilePicture`), not just a nickname. Most used first.
+ * their Slack `profilePicture`), not just a nickname. `privileged`: works at the
+ * Bonbude. Most used first.
  */
 export async function crewCardUsage(w: FestivalWindows) {
   const cw = cardWindows(db);
@@ -153,6 +176,8 @@ export async function crewCardUsage(w: FestivalWindows) {
         // A Slack user, rather than someone known only by a nickname.
         slack: sql<boolean>`${crewCardHolder.viewerId} is not null`,
         profilePicture: viewer.profilePicture,
+        // Works at the Bonbude.
+        privileged: crewCardHolder.privileged,
       })
       .from(crewCardHolder)
       .innerJoin(crewCard, eq(crewCard.holderId, crewCardHolder.id))
@@ -197,4 +222,60 @@ export async function crewCardUsage(w: FestivalWindows) {
       value: usage.get(h.id)?.value ?? 0,
     }))
     .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+}
+
+/**
+ * A holder's orders in the windows, newest first: those of all their cards
+ * (see `holderOrderIds`), so the ones `crewCardUsage` counts. Each with its
+ * festival, Bude and items at list price.
+ */
+export async function crewCardOrders(w: FestivalWindows, holderId: string) {
+  const rows = await db
+    .select({
+      id: order.id,
+      createdAt: order.createdAt,
+      eventId: w.eventId,
+      name: orderItem.name,
+      amount: orderItem.amount,
+      perUnitPrice: orderItem.perUnitPrice,
+      bude: productList.name,
+      emoji: productList.emoji,
+    })
+    .from(order)
+    .innerJoin(w.relation, w.contains(order.createdAt))
+    .innerJoin(orderItem, eq(orderItem.orderId, order.id))
+    .leftJoin(productList, eq(productList.id, orderItem.productListId))
+    .where(inArray(order.id, holderOrderIds(holderId)))
+    .orderBy(desc(order.createdAt), orderItem.id);
+  const orders = new Map<
+    number,
+    {
+      id: number;
+      createdAt: Date;
+      eventId: string;
+      bude: string | null;
+      emoji: string | null;
+      items: {name: string; amount: number; value: number}[];
+    }
+  >();
+  for (const r of rows) {
+    let o = orders.get(r.id);
+    if (!o) {
+      o = {
+        id: r.id,
+        createdAt: r.createdAt,
+        eventId: r.eventId,
+        bude: r.bude,
+        emoji: r.emoji,
+        items: [],
+      };
+      orders.set(r.id, o);
+    }
+    o.items.push({
+      name: r.name,
+      amount: r.amount,
+      value: r.amount * r.perUnitPrice,
+    });
+  }
+  return [...orders.values()];
 }

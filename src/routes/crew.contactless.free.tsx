@@ -1,4 +1,5 @@
 import {
+  Badge,
   Box,
   Button,
   Container,
@@ -25,6 +26,7 @@ import {z} from 'zod';
 import {crewAuth} from '../server/crewAuth';
 import {suspendLostCards} from '../server/crewCards.server';
 import {
+  crewCardOrders,
   crewCardsPerEvent,
   crewCardUsage,
   freeByKind,
@@ -35,12 +37,14 @@ import {festivalWindows} from '../server/salesWindows.server';
 import {formatCents} from '../utils/currency';
 import {OrderPayment, type CrewCardType} from '../utils/enums';
 import {
+  eventYear,
   pendingEventIds,
   salesFilterSchema,
   validateSalesSearch,
   type SalesFilter,
 } from '../utils/salesFilter';
 import {formatLastValidDay} from '../utils/cardUtils';
+import {locale, timeZone} from '../utils/dateUtils';
 import {seo} from '../utils/seo';
 import {Avatar} from '../components/chakra-snippets/avatar';
 import {
@@ -138,6 +142,18 @@ const suspendCrewCard = createServerFn({method: 'POST'})
       allOfHolder: data.allOfHolder,
     });
     return suspended.length;
+  });
+
+/**
+ * A crew card holder's orders in the picked festivals, the ones the people
+ * table counts (see `crewCardOrders`).
+ */
+const getCrewCardOrders = createServerFn()
+  .middleware([crewAuth])
+  .validator(salesFilterSchema.extend({holderId: z.string()}))
+  .handler(async ({data: {holderId, ...filter}}) => {
+    const w = await festivalWindows(filter);
+    return w ? crewCardOrders(w, holderId) : [];
   });
 
 type FreeStats = Awaited<ReturnType<typeof getFreeStats>>;
@@ -301,7 +317,11 @@ function FreeDashboard() {
                 pending={pending}
               />
             </Stack>
-            <PeopleSection people={data.people} />
+            <PeopleSection
+              people={data.people}
+              filter={data.filter}
+              events={selected}
+            />
           </>
         )}
       </Stack>
@@ -383,13 +403,14 @@ const PEOPLE_COLUMNS: {
   label: string;
   end?: boolean;
   sort: (p: PersonUsage) => number | string;
-  cell: (p: PersonUsage, onSuspend: (s: Suspension) => void) => ReactNode;
+  cell: (p: PersonUsage, actions: PersonActions) => ReactNode;
 }[] = [
   {
     key: 'name',
     label: 'Person',
     sort: (p) => p.name,
-    cell: (p) => (
+    // Someone who ordered opens their orders.
+    cell: (p, {showOrders}) => (
       <HStack gap="2">
         {/* Slack users with their picture; the others get its room, so the
             names line up. */}
@@ -404,7 +425,29 @@ const PEOPLE_COLUMNS: {
         ) : (
           <Box w="6" flexShrink="0" />
         )}
-        {p.name}
+        {p.orders > 0 ? (
+          <Button
+            variant="plain"
+            size="sm"
+            h="auto"
+            p="0"
+            fontWeight="inherit"
+            color="inherit"
+            textDecoration="underline dotted"
+            textUnderlineOffset="3px"
+            _hover={{textDecorationStyle: 'solid'}}
+            onClick={() => showOrders(p)}
+          >
+            {p.name}
+          </Button>
+        ) : (
+          p.name
+        )}
+        {p.privileged && (
+          <Badge size="sm" colorPalette="purple">
+            Bonbude
+          </Badge>
+        )}
       </HStack>
     ),
   },
@@ -414,7 +457,7 @@ const PEOPLE_COLUMNS: {
     // By how well their cards still work, then by type.
     sort: (p) => `${STATUSES[personStatus(p)].rank} ${cardTypes(p)}`,
     // An active card's icon opens its menu (see `CardMenu`).
-    cell: (p, onSuspend) => (
+    cell: (p, {suspend: onSuspend}) => (
       <HStack gap="1.5">
         {cardsOf(p).map((card) => {
           const {type, label, Icon, status} = card;
@@ -539,9 +582,24 @@ const cardTypes = (p: PersonUsage) =>
  * cards; people who didn't order show zeros. Most used first, or by the column
  * clicked: numbers biggest first, text A–Z, again reversed, then back.
  */
-function PeopleSection({people}: {people: PersonUsage[]}) {
+function PeopleSection({
+  people,
+  filter,
+  events,
+}: {
+  people: PersonUsage[];
+  /** The filter `people` is for, so their orders match. */
+  filter: SalesFilter;
+  events: SalesEvent[];
+}) {
   // The person and which of their cards to suspend, while asking.
   const [suspending, setSuspending] = useState<Suspension | null>(null);
+  // The person whose orders are open.
+  const [ordersOf, setOrdersOf] = useState<PersonUsage | null>(null);
+  const actions: PersonActions = {
+    suspend: setSuspending,
+    showOrders: setOrdersOf,
+  };
   const [sort, setSort] = useState<{key: string; desc: boolean} | null>(null);
   const sorted = useMemo(() => {
     const column = sort && PEOPLE_COLUMNS.find((c) => c.key === sort.key);
@@ -579,6 +637,7 @@ function PeopleSection({people}: {people: PersonUsage[]}) {
           sorted.map((p) => ({
             Person: p.name,
             Slack: p.slack ? 'ja' : 'nein',
+            Bonbude: p.privileged ? 'ja' : 'nein',
             Typ: cardTypes(p),
             Bestellungen: p.orders,
             Produkte: p.units,
@@ -615,7 +674,7 @@ function PeopleSection({people}: {people: PersonUsage[]}) {
                       key={c.key}
                       textAlign={c.end ? 'end' : undefined}
                     >
-                      {c.cell(person, setSuspending)}
+                      {c.cell(person, actions)}
                     </Table.Cell>
                   ))}
                 </Table.Row>
@@ -630,9 +689,23 @@ function PeopleSection({people}: {people: PersonUsage[]}) {
           onClose={() => setSuspending(null)}
         />
       )}
+      {ordersOf && (
+        <OrdersDialog
+          person={ordersOf}
+          filter={filter}
+          events={events}
+          onClose={() => setOrdersOf(null)}
+        />
+      )}
     </Stack>
   );
 }
+
+/** What a people table cell can start. */
+type PersonActions = {
+  suspend: (s: Suspension) => void;
+  showOrders: (p: PersonUsage) => void;
+};
 
 /**
  * The card picked to suspend, and whose it is; with `allOfHolder` all of
@@ -770,6 +843,115 @@ function SuspendDialog({
             Deaktivieren
           </Button>
         </DialogFooter>
+      </DialogContent>
+    </DialogRoot>
+  );
+}
+
+/** An order's time: "Sa. 12. Juli, 18:34". */
+const orderTime = (at: Date) =>
+  new Date(at).toLocaleString(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  });
+
+/**
+ * A person's orders in the picked festivals, newest first: when, at which
+ * Bude, what and its list price. With several festivals, grouped by year.
+ */
+function OrdersDialog({
+  person,
+  filter,
+  events,
+  onClose,
+}: {
+  person: PersonUsage;
+  filter: SalesFilter;
+  events: SalesEvent[];
+  onClose: () => void;
+}) {
+  const {data: orders} = useQuery({
+    queryKey: ['crewCardOrders', filter, person.id],
+    queryFn: () => getCrewCardOrders({data: {...filter, holderId: person.id}}),
+  });
+  const groups = useMemo(
+    () =>
+      events.flatMap((e) => {
+        const ofEvent = (orders ?? []).filter((o) => o.eventId === e.id);
+        return ofEvent.length > 0 ? [{event: e, orders: ofEvent}] : [];
+      }),
+    [orders, events],
+  );
+
+  return (
+    <DialogRoot
+      open
+      onOpenChange={(e) => !e.open && onClose()}
+      // Fullscreen on phones, where a long list needs all the room.
+      placement={{base: 'top', md: 'center'}}
+      size={{base: 'full', md: 'lg'}}
+      scrollBehavior="inside"
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Bestellungen von {person.name}</DialogTitle>
+        </DialogHeader>
+        <DialogCloseTrigger />
+        <DialogBody>
+          {!orders ? (
+            <Loading />
+          ) : orders.length === 0 ? (
+            <Text color="fg.muted">Keine Bestellungen</Text>
+          ) : (
+            <Stack gap="6">
+              {groups.map(({event, orders}) => (
+                <Stack key={event.id} gap="2">
+                  {groups.length > 1 && (
+                    <Heading size="sm">{eventYear(event.start)}</Heading>
+                  )}
+                  <Table.Root size="sm">
+                    <Table.Body>
+                      {orders.map((o) => (
+                        <Table.Row key={o.id}>
+                          <Table.Cell
+                            color="fg.muted"
+                            whiteSpace="nowrap"
+                            verticalAlign="top"
+                          >
+                            {orderTime(o.createdAt)}
+                          </Table.Cell>
+                          <Table.Cell verticalAlign="top">
+                            {o.bude && (
+                              <Text color="fg.muted" fontSize="xs">
+                                {o.emoji} {o.bude}
+                              </Text>
+                            )}
+                            {o.items
+                              .map((i) => `${i.amount}× ${i.name}`)
+                              .join(', ')}
+                          </Table.Cell>
+                          <Table.Cell
+                            textAlign="end"
+                            whiteSpace="nowrap"
+                            verticalAlign="top"
+                          >
+                            {formatCents(
+                              o.items.reduce((sum, i) => sum + i.value, 0),
+                            )}
+                          </Table.Cell>
+                        </Table.Row>
+                      ))}
+                    </Table.Body>
+                  </Table.Root>
+                </Stack>
+              ))}
+            </Stack>
+          )}
+        </DialogBody>
       </DialogContent>
     </DialogRoot>
   );
