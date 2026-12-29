@@ -1,14 +1,4 @@
-import {
-  and,
-  eq,
-  gte,
-  inArray,
-  isNotNull,
-  isNull,
-  lt,
-  or,
-  sql,
-} from 'drizzle-orm';
+import {and, eq, gte, isNotNull, isNull, lt, or, sql} from 'drizzle-orm';
 import {db} from './db.server';
 import {cardWindows, WALLET_CARD_ID_PREFIX} from './crewCards.server';
 import {crewCard, crewCardHolder, order, orderItem, viewer} from './db/schema';
@@ -22,6 +12,9 @@ import {
   type FestivalWindows,
 } from './salesWindows.server';
 import type {CrewCardType} from '../utils/enums';
+
+/** Whether a holder's cards of a type still work, see `crewCardUsage`. */
+export type CrewCardStatus = 'active' | 'expired' | 'suspended';
 
 /**
  * Orders paid with a crew card (they carry its serial) that fall in one of
@@ -116,13 +109,14 @@ export function crewCardsPerEvent(w: FestivalWindows) {
 }
 
 /**
- * Every person with a live crew card or one used in the windows, with their
- * cards' types and, over all picked festivals and all their cards (chip and
- * wallet alike), their orders, units and value at list price. An order
- * belongs to the card whose window (see `cardWindows`) contains it, so a
- * re-assigned chip's orders stay with each holder. `live`: whether they
- * still have an unsuspended card. `slack`: a Slack user (with their Slack
- * `profilePicture`), not just a nickname. Most used first.
+ * Every crew card holder, with their cards' types and, over all picked
+ * festivals and all their cards (chip and wallet alike), their orders, units
+ * and value at list price. An order belongs to the card whose window (see
+ * `cardWindows`) contains it, so a re-assigned chip's orders stay with each
+ * holder. `cards`: per card type they ever had, its status: `active` if
+ * one of those cards is unsuspended and unexpired, else `expired` if one is
+ * merely expired, else `suspended`; `liveCardId`, `liveValidUntil`: its unsuspended card. `slack`: a Slack user (with
+ * their Slack `profilePicture`), not just a nickname. Most used first.
  */
 export async function crewCardUsage(w: FestivalWindows) {
   const cw = cardWindows(db);
@@ -143,37 +137,61 @@ export async function crewCardUsage(w: FestivalWindows) {
     .groupBy(cw.holderId);
   const usage = new Map(used.map((u) => [u.holderId, u]));
 
-  const live = sql`${crewCard.suspendedAt} is null`;
-  const holders = await db
-    .select({
-      id: crewCardHolder.id,
-      name: sql<string>`coalesce(${viewer.displayName}, ${crewCardHolder.nickname}::text, '')`,
-      // A Slack user, rather than someone known only by a nickname.
-      slack: sql<boolean>`${crewCardHolder.viewerId} is not null`,
-      profilePicture: viewer.profilePicture,
-      // Their live cards' types, or all of them if none is live. As text:
-      // an array of an enum comes back as an unparsed string.
-      cardTypes: sql<CrewCardType[]>`coalesce(
-        array_agg(distinct ${crewCard.cardType}::text) filter (where ${live}),
-        array_agg(distinct ${crewCard.cardType}::text)
-      )`,
-      live: sql<boolean>`bool_or(${live})`,
-    })
-    .from(crewCardHolder)
-    .innerJoin(crewCard, eq(crewCard.holderId, crewCardHolder.id))
-    .leftJoin(viewer, eq(viewer.id, crewCardHolder.viewerId))
-    .groupBy(crewCardHolder.id, viewer.displayName, viewer.profilePicture)
-    .having(
-      or(
-        sql`bool_or(${live})`,
-        usage.size > 0
-          ? inArray(crewCardHolder.id, [...usage.keys()])
-          : undefined,
-      ),
-    );
+  const unsuspended = sql`${crewCard.suspendedAt} is null`;
+  const active = sql`${unsuspended} and ${crewCard.validUntil} > now()`;
+  // Per holder and card type, its best card's status.
+  const statusOf = sql<CrewCardStatus>`case
+    when bool_or(${active}) then 'active'
+    when bool_or(${unsuspended}) then 'expired'
+    else 'suspended'
+  end`;
+  const [holders, types] = await Promise.all([
+    db
+      .select({
+        id: crewCardHolder.id,
+        name: sql<string>`coalesce(${viewer.displayName}, ${crewCardHolder.nickname}::text, '')`,
+        // A Slack user, rather than someone known only by a nickname.
+        slack: sql<boolean>`${crewCardHolder.viewerId} is not null`,
+        profilePicture: viewer.profilePicture,
+      })
+      .from(crewCardHolder)
+      .innerJoin(crewCard, eq(crewCard.holderId, crewCardHolder.id))
+      .leftJoin(viewer, eq(viewer.id, crewCardHolder.viewerId))
+      .groupBy(crewCardHolder.id, viewer.displayName, viewer.profilePicture),
+    db
+      .select({
+        holderId: crewCard.holderId,
+        type: crewCard.cardType,
+        status: statusOf,
+        // The type's unsuspended card (a holder has at most one), to suspend,
+        // and until when it's valid.
+        liveCardId: sql<
+          string | null
+        >`(array_agg(${crewCard.id}) filter (where ${unsuspended}))[1]`,
+        liveValidUntil:
+          sql<Date | null>`max(${crewCard.validUntil}) filter (where ${unsuspended})`.mapWith(
+            crewCard.validUntil,
+          ),
+      })
+      .from(crewCard)
+      .groupBy(crewCard.holderId, crewCard.cardType),
+  ]);
+  const cards = new Map<
+    string,
+    {
+      type: CrewCardType;
+      status: CrewCardStatus;
+      liveCardId: string | null;
+      liveValidUntil: Date | null;
+    }[]
+  >();
+  for (const {holderId, ...card} of types) {
+    cards.set(holderId, [...(cards.get(holderId) ?? []), card]);
+  }
   return holders
     .map((h) => ({
       ...h,
+      cards: cards.get(h.id) ?? [],
       orders: usage.get(h.id)?.orders ?? 0,
       units: usage.get(h.id)?.units ?? 0,
       value: usage.get(h.id)?.value ?? 0,

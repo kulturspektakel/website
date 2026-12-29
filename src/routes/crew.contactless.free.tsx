@@ -1,20 +1,29 @@
 import {
   Box,
+  Button,
   Container,
   Heading,
   HStack,
+  IconButton,
   Stack,
   Table,
   Text,
 } from '@chakra-ui/react';
-import {keepPreviousData, useQuery} from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import {createFileRoute} from '@tanstack/react-router';
 import {createServerFn} from '@tanstack/react-start';
 import {Suspense, useMemo, useState, type ReactNode} from 'react';
 import type {IconType} from 'react-icons';
 import {FaApple} from 'react-icons/fa6';
 import {LuIdCard} from 'react-icons/lu';
+import {z} from 'zod';
 import {crewAuth} from '../server/crewAuth';
+import {suspendLostCards} from '../server/crewCards.server';
 import {
   crewCardsPerEvent,
   crewCardUsage,
@@ -31,8 +40,26 @@ import {
   validateSalesSearch,
   type SalesFilter,
 } from '../utils/salesFilter';
+import {formatLastValidDay} from '../utils/cardUtils';
 import {seo} from '../utils/seo';
 import {Avatar} from '../components/chakra-snippets/avatar';
+import {
+  MenuContent,
+  MenuItem,
+  MenuRoot,
+  MenuSeparator,
+  MenuTrigger,
+} from '../components/chakra-snippets/menu';
+import {
+  DialogBody,
+  DialogCloseTrigger,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogRoot,
+  DialogTitle,
+} from '../components/chakra-snippets/dialog';
+import {toaster} from '../components/chakra-snippets/toaster';
 import {Tooltip} from '../components/chakra-snippets/tooltip';
 import type {HourlyPoint} from '../components/produkte/HourlySalesChart';
 import {
@@ -64,6 +91,7 @@ import {
   hourlyExport,
   SectionHeading,
 } from '../components/produkte/SectionHeading';
+import {errorToast} from '../components/toast';
 
 /**
  * Everything given away for free in the picked festivals: per festival and
@@ -95,6 +123,21 @@ const getFreeStats = createServerFn()
       crewCardUsage(w),
     ]);
     return {filter: data, kinds, values, crew, hourly, people};
+  });
+
+/**
+ * Suspends a crew card as lost, or with `allOfHolder` all of its holder's
+ * live cards: the same as "Deaktivieren" in #crewcards (`suspendLostCards`).
+ * Returns how many cards it suspended (none if they weren't live anymore).
+ */
+const suspendCrewCard = createServerFn({method: 'POST'})
+  .middleware([crewAuth])
+  .validator(z.object({cardId: z.string(), allOfHolder: z.boolean()}))
+  .handler(async ({data}) => {
+    const suspended = await suspendLostCards(data.cardId, {
+      allOfHolder: data.allOfHolder,
+    });
+    return suspended.length;
   });
 
 type FreeStats = Awaited<ReturnType<typeof getFreeStats>>;
@@ -340,7 +383,7 @@ const PEOPLE_COLUMNS: {
   label: string;
   end?: boolean;
   sort: (p: PersonUsage) => number | string;
-  cell: (p: PersonUsage) => ReactNode;
+  cell: (p: PersonUsage, onSuspend: (s: Suspension) => void) => ReactNode;
 }[] = [
   {
     key: 'name',
@@ -362,29 +405,54 @@ const PEOPLE_COLUMNS: {
           <Box w="6" flexShrink="0" />
         )}
         {p.name}
-        {!p.live && (
-          <Text as="span" color="fg.muted" fontSize="xs">
-            gesperrt
-          </Text>
-        )}
       </HStack>
     ),
   },
   {
     key: 'cards',
     label: 'Typ',
-    sort: (p) => cardTypes(p),
-    cell: (p) => (
-      <HStack gap="1.5" color="fg.muted">
-        {CARD_TYPES.filter((t) => p.cardTypes.includes(t.type)).map(
-          ({type, label, Icon}) => (
-            <Tooltip key={type} content={label} openOnTap>
-              <Box as="span" display="inline-flex">
-                <Icon aria-label={label} />
+    // By how well their cards still work, then by type.
+    sort: (p) => `${STATUSES[personStatus(p)].rank} ${cardTypes(p)}`,
+    // An active card's icon opens its menu (see `CardMenu`).
+    cell: (p, onSuspend) => (
+      <HStack gap="1.5">
+        {cardsOf(p).map((card) => {
+          const {type, label, Icon, status} = card;
+          if (suspendable(card)) {
+            return (
+              <CardMenu
+                key={type}
+                person={p}
+                card={card}
+                onSuspend={onSuspend}
+              />
+            );
+          }
+          // Expired or suspended: struck through in red, which one says the
+          // tooltip.
+          const text = `${label} ${STATUSES[status].label}`;
+          return (
+            <Tooltip key={type} content={text} openOnTap>
+              <Box
+                as="span"
+                display="inline-flex"
+                position="relative"
+                color={STATUSES[status].color}
+                _after={{
+                  content: '""',
+                  position: 'absolute',
+                  insetInline: '-1px',
+                  top: '50%',
+                  h: '1.5px',
+                  bg: 'fg.error',
+                  transform: 'rotate(-45deg)',
+                }}
+              >
+                <Icon aria-label={text} />
               </Box>
             </Tooltip>
-          ),
-        )}
+          );
+        })}
       </HStack>
     ),
   },
@@ -411,25 +479,69 @@ const PEOPLE_COLUMNS: {
   },
 ];
 
+type CardStatus = PersonUsage['cards'][number]['status'];
+
+/** How each card status reads, sorts and is colored. */
+const STATUSES: Record<
+  CardStatus,
+  {label: string; rank: number; color: string}
+> = {
+  active: {label: 'aktiv', rank: 0, color: 'fg.muted'},
+  expired: {label: 'abgelaufen', rank: 1, color: 'fg.subtle'},
+  suspended: {label: 'gesperrt', rank: 2, color: 'fg.subtle'},
+};
+
 /** The card types in the order they're listed, chip first. */
 const CARD_TYPES: {type: CrewCardType; label: string; Icon: IconType}[] = [
   {type: 'PHYSICAL', label: 'Chip', Icon: LuIdCard},
   {type: 'APPLE_WALLET', label: 'Wallet', Icon: FaApple},
 ];
 
-/** A person's card types as text, for sorting and the export: "Chip, Wallet". */
+/** A person's card types in `CARD_TYPES` order, each with its status. */
+const cardsOf = (p: PersonUsage) =>
+  CARD_TYPES.flatMap((t) => {
+    const card = p.cards.find((c) => c.type === t.type);
+    return card ? [{...card, ...t}] : [];
+  });
+
+type Card = ReturnType<typeof cardsOf>[number];
+
+/**
+ * Whether a card can be suspended here: only active ones, an expired one
+ * doesn't work at the tills anyway.
+ */
+const suspendable = (c: Card) => c.status === 'active' && c.liveCardId != null;
+
+/** A person's best card status: active if any card type still is. */
+const personStatus = (p: PersonUsage) =>
+  p.cards.reduce<CardStatus>(
+    (best, c) =>
+      STATUSES[c.status].rank < STATUSES[best].rank ? c.status : best,
+    'suspended',
+  );
+
+/**
+ * A person's card types as text, for sorting and the export, the ones not
+ * active with their status: "Chip gesperrt, Wallet".
+ */
 const cardTypes = (p: PersonUsage) =>
-  CARD_TYPES.filter((t) => p.cardTypes.includes(t.type))
-    .map((t) => t.label)
+  cardsOf(p)
+    .map((c) =>
+      c.status === 'active'
+        ? c.label
+        : `${c.label} ${STATUSES[c.status].label}`,
+    )
     .join(', ');
 
 /**
- * Everyone with a live crew card, and everyone who ordered with one in the
- * picked festivals, with their usage over all of them and all their cards;
- * people who didn't order show zeros. Most used first, or by the column
+ * Every crew card holder, each card type marked if it's expired or
+ * suspended, with their usage over the picked festivals and all their
+ * cards; people who didn't order show zeros. Most used first, or by the column
  * clicked: numbers biggest first, text A–Z, again reversed, then back.
  */
 function PeopleSection({people}: {people: PersonUsage[]}) {
+  // The person and which of their cards to suspend, while asking.
+  const [suspending, setSuspending] = useState<Suspension | null>(null);
   const [sort, setSort] = useState<{key: string; desc: boolean} | null>(null);
   const sorted = useMemo(() => {
     const column = sort && PEOPLE_COLUMNS.find((c) => c.key === sort.key);
@@ -468,7 +580,6 @@ function PeopleSection({people}: {people: PersonUsage[]}) {
             Person: p.name,
             Slack: p.slack ? 'ja' : 'nein',
             Typ: cardTypes(p),
-            Gesperrt: p.live ? 'nein' : 'ja',
             Bestellungen: p.orders,
             Produkte: p.units,
             Warenwert: p.value / 100,
@@ -504,7 +615,7 @@ function PeopleSection({people}: {people: PersonUsage[]}) {
                       key={c.key}
                       textAlign={c.end ? 'end' : undefined}
                     >
-                      {c.cell(person)}
+                      {c.cell(person, setSuspending)}
                     </Table.Cell>
                   ))}
                 </Table.Row>
@@ -513,6 +624,153 @@ function PeopleSection({people}: {people: PersonUsage[]}) {
           </Table.Root>
         </Table.ScrollArea>
       )}
+      {suspending && (
+        <SuspendDialog
+          suspension={suspending}
+          onClose={() => setSuspending(null)}
+        />
+      )}
     </Stack>
+  );
+}
+
+/**
+ * The card picked to suspend, and whose it is; with `allOfHolder` all of
+ * their active cards (with at most one unsuspended card per type, "all of
+ * the holder's" is just the active ones).
+ */
+type Suspension = {person: PersonUsage; card: Card; allOfHolder: boolean};
+
+/**
+ * An active card's icon as a menu: until when it's valid, and to suspend it
+ * or, if the person has more than one active card, all of them.
+ */
+function CardMenu({
+  person,
+  card,
+  onSuspend,
+}: {
+  person: PersonUsage;
+  card: Card;
+  onSuspend: (s: Suspension) => void;
+}) {
+  const {label, Icon, status, liveValidUntil} = card;
+  const active = cardsOf(person).filter(suspendable);
+  return (
+    <MenuRoot>
+      <MenuTrigger asChild>
+        <IconButton
+          variant="ghost"
+          size="2xs"
+          minW="auto"
+          h="auto"
+          p="0.5"
+          mx="-0.5"
+          color={STATUSES[status].color}
+          aria-label={`${label} von ${person.name}`}
+        >
+          <Icon />
+        </IconButton>
+      </MenuTrigger>
+      <MenuContent>
+        {liveValidUntil && (
+          <>
+            <MenuItem value="valid" disabled>
+              {label} gültig bis {formatLastValidDay(liveValidUntil)}
+            </MenuItem>
+            <MenuSeparator />
+          </>
+        )}
+        <MenuItem
+          value="suspend"
+          color="fg.error"
+          onClick={() => onSuspend({person, card, allOfHolder: false})}
+        >
+          {label} deaktivieren
+        </MenuItem>
+        {active.length > 1 && (
+          <MenuItem
+            value="suspend-all"
+            color="fg.error"
+            onClick={() => onSuspend({person, card, allOfHolder: true})}
+          >
+            Alle CrewCards deaktivieren
+          </MenuItem>
+        )}
+      </MenuContent>
+    </MenuRoot>
+  );
+}
+
+/**
+ * Asks before suspending, as the #crewcards modal does: it can't be undone.
+ * Reloads the stats after, so the card shows as suspended.
+ */
+function SuspendDialog({
+  suspension: {person, card, allOfHolder},
+  onClose,
+}: {
+  suspension: Suspension;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const what = allOfHolder
+    ? cardsOf(person)
+        .filter(suspendable)
+        .map((c) => c.label)
+        .join(' und ')
+    : card.label;
+  const suspend = useMutation({
+    mutationFn: () =>
+      suspendCrewCard({data: {cardId: card.liveCardId!, allOfHolder}}),
+    onSuccess: async (count) => {
+      onClose();
+      toaster.create(
+        count > 0
+          ? {type: 'success', title: `${what} von ${person.name} deaktiviert`}
+          : {type: 'info', title: 'Diese CrewCard war schon deaktiviert'},
+      );
+      await queryClient.invalidateQueries({queryKey: ['freeStats']});
+    },
+    onError: errorToast('CrewCard konnte nicht deaktiviert werden'),
+  });
+
+  return (
+    <DialogRoot
+      open
+      onOpenChange={(e) => !e.open && !suspend.isPending && onClose()}
+      placement="center"
+      role="alertdialog"
+    >
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>CrewCard deaktivieren?</DialogTitle>
+        </DialogHeader>
+        <DialogCloseTrigger disabled={suspend.isPending} />
+        <DialogBody>
+          <Text>
+            {what} von <b>{person.name}</b> deaktivieren? Deaktivierte CrewCards
+            funktionieren an den Kassen nicht mehr, ein Wallet-Pass wird auf dem
+            iPhone ungültig. Das lässt sich nicht rückgängig machen.
+          </Text>
+        </DialogBody>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            onClick={onClose}
+            disabled={suspend.isPending}
+          >
+            Abbrechen
+          </Button>
+          <Button
+            colorPalette="red"
+            loading={suspend.isPending}
+            onClick={() => suspend.mutate()}
+          >
+            Deaktivieren
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </DialogRoot>
   );
 }
