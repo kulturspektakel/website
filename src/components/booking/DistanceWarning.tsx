@@ -79,9 +79,10 @@ function DistanceReason() {
   return (
     <Alert status="warning" title="Anreisekosten" variant="surface">
       Unser Festival findet in Gauting statt und die meisten Bands kommen aus
-      der Region. Da wir in der Regel keine Aufwandsentschädigungen für weite
-      Anreisen zahlen können, bitten wir euch zu überlegen ob die Anreise für
-      euch realistisch und finanzierbar ist.
+      der Region. Bei einer weiten Anreise stehen die Fahrt- und
+      Übernachtungskosten meist in keinem Verhältnis zu dem, was wir als kleines
+      Festival bieten können. Bitte überlegt euch daher, ob sich die Anreise für
+      euch lohnt.
       <Box mt="3" w="100%">
         <ConnectedField
           required
