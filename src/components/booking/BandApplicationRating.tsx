@@ -3,20 +3,13 @@ import {useLoaderData, useParams} from '@tanstack/react-router';
 import {Box, HStack, RatingGroup, Text} from '@chakra-ui/react';
 import {Avatar} from '../chakra-snippets/avatar';
 import {Tooltip} from '../chakra-snippets/tooltip';
+import {RATING_LABELS} from '../../utils/bookingLabels';
 import {
   type BookingRating,
   bookingCollections,
   ratingKey,
   toastOnFailure,
 } from './bookingCollections';
-
-// Per-star tooltip labels for the 1–4 rating.
-export const RATING_LABELS = [
-  'auf keinen Fall',
-  'eher nicht',
-  'eher schon',
-  'auf jeden Fall',
-];
 
 // Avatar slots in the rater strip; beyond this the last slot becomes a "+N"
 // chip listing the remaining names on hover.

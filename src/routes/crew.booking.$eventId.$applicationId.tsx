@@ -45,12 +45,11 @@ import {
   FaBandcamp,
   FaSoundcloud,
 } from 'react-icons/fa6';
+import {DemoEmbedType, GenreCategory} from '../utils/enums';
 import {
-  BandRepertoire,
-  DemoEmbedType,
-  GenreCategory,
-  PreviouslyPlayed,
-} from '../utils/enums';
+  PREVIOUSLY_PLAYED_LABELS,
+  REPERTOIRE_LABELS,
+} from '../utils/bookingLabels';
 import {and, desc, eq, gte, ne} from 'drizzle-orm';
 import {db} from '../server/db.server';
 import {
@@ -344,23 +343,6 @@ type TimelineEntry =
     };
 
 type DetailData = Awaited<ReturnType<typeof loadBandApplicationDetail>>;
-
-// ---------------------------------------------------------------------------
-// Enum labels (German, copied from the legacy Ant-Design modal)
-// ---------------------------------------------------------------------------
-
-const PREVIOUSLY_PLAYED_LABELS: Record<PreviouslyPlayed, string> = {
-  [PreviouslyPlayed.Yes]: 'Ja',
-  [PreviouslyPlayed.OtherFormation]: 'In einer anderen Band',
-  [PreviouslyPlayed.No]: 'Nein',
-};
-
-const REPERTOIRE_LABELS: Record<BandRepertoire, string> = {
-  [BandRepertoire.ExclusivelyOwnSongs]: 'Nur eigene Songs',
-  [BandRepertoire.MostlyOwnSongs]: 'Hauptsächlich eigene Songs',
-  [BandRepertoire.MostlyCoverSongs]: 'Hauptsächlich Coversongs',
-  [BandRepertoire.ExclusivelyCoverSongs]: 'Nur Coversongs',
-};
 
 // ---------------------------------------------------------------------------
 // Route

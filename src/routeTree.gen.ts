@@ -70,6 +70,7 @@ import { Route as ApiTwilioIncomingRouteImport } from './routes/api.twilio.incom
 import { Route as ApiTwilioLegStatusRouteImport } from './routes/api.twilio.leg-status'
 import { Route as ApiTwilioScreenRouteImport } from './routes/api.twilio.screen'
 import { Route as CrewBookingEventIdRouteImport } from './routes/crew.booking.$eventId'
+import { Route as CrewBookingStatsRouteImport } from './routes/crew.booking.stats'
 import { Route as CrewContactlessIndexRouteImport } from './routes/crew.contactless.index'
 import { Route as CrewContactlessFreeRouteImport } from './routes/crew.contactless.free'
 import { Route as CrewContactlessListsRouteImport } from './routes/crew.contactless.lists'
@@ -402,6 +403,11 @@ const CrewBookingEventIdRoute = CrewBookingEventIdRouteImport.update({
   path: '/booking/$eventId',
   getParentRoute: () => CrewRoute,
 } as any)
+const CrewBookingStatsRoute = CrewBookingStatsRouteImport.update({
+  id: '/booking/stats',
+  path: '/booking/stats',
+  getParentRoute: () => CrewRoute,
+} as any)
 const CrewContactlessIndexRoute = CrewContactlessIndexRouteImport.update({
   id: '/contactless/',
   path: '/contactless/',
@@ -602,6 +608,7 @@ export interface FileRoutesByFullPath {
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
   '/api/twilio/screen': typeof ApiTwilioScreenRoute
   '/crew/booking/$eventId': typeof CrewBookingEventIdRouteWithChildren
+  '/crew/booking/stats': typeof CrewBookingStatsRoute
   '/crew/contactless/free': typeof CrewContactlessFreeRoute
   '/crew/contactless/lists': typeof CrewContactlessListsRouteWithChildren
   '/crew/contactless/token': typeof CrewContactlessTokenRoute
@@ -686,6 +693,7 @@ export interface FileRoutesByTo {
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
   '/api/twilio/screen': typeof ApiTwilioScreenRoute
   '/crew/booking/$eventId': typeof CrewBookingEventIdRouteWithChildren
+  '/crew/booking/stats': typeof CrewBookingStatsRoute
   '/crew/contactless/free': typeof CrewContactlessFreeRoute
   '/crew/contactless/token': typeof CrewContactlessTokenRoute
   '/lineup': typeof MainLineupIndexRoute
@@ -772,6 +780,7 @@ export interface FileRoutesById {
   '/api/twilio/leg-status': typeof ApiTwilioLegStatusRoute
   '/api/twilio/screen': typeof ApiTwilioScreenRoute
   '/crew/booking/$eventId': typeof CrewBookingEventIdRouteWithChildren
+  '/crew/booking/stats': typeof CrewBookingStatsRoute
   '/crew/contactless/free': typeof CrewContactlessFreeRoute
   '/crew/contactless/lists': typeof CrewContactlessListsRouteWithChildren
   '/crew/contactless/token': typeof CrewContactlessTokenRoute
@@ -861,6 +870,7 @@ export interface FileRouteTypes {
     | '/api/twilio/leg-status'
     | '/api/twilio/screen'
     | '/crew/booking/$eventId'
+    | '/crew/booking/stats'
     | '/crew/contactless/free'
     | '/crew/contactless/lists'
     | '/crew/contactless/token'
@@ -945,6 +955,7 @@ export interface FileRouteTypes {
     | '/api/twilio/leg-status'
     | '/api/twilio/screen'
     | '/crew/booking/$eventId'
+    | '/crew/booking/stats'
     | '/crew/contactless/free'
     | '/crew/contactless/token'
     | '/lineup'
@@ -1030,6 +1041,7 @@ export interface FileRouteTypes {
     | '/api/twilio/leg-status'
     | '/api/twilio/screen'
     | '/crew/booking/$eventId'
+    | '/crew/booking/stats'
     | '/crew/contactless/free'
     | '/crew/contactless/lists'
     | '/crew/contactless/token'
@@ -1508,6 +1520,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CrewBookingEventIdRouteImport
       parentRoute: typeof CrewRoute
     }
+    '/crew/booking/stats': {
+      id: '/crew/booking/stats'
+      path: '/booking/stats'
+      fullPath: '/crew/booking/stats'
+      preLoaderRoute: typeof CrewBookingStatsRouteImport
+      parentRoute: typeof CrewRoute
+    }
     '/crew/contactless/': {
       id: '/crew/contactless/'
       path: '/contactless'
@@ -1872,6 +1891,7 @@ interface CrewRouteChildren {
   CrewNoiseRoute: typeof CrewNoiseRouteWithChildren
   CrewIndexRoute: typeof CrewIndexRoute
   CrewBookingEventIdRoute: typeof CrewBookingEventIdRouteWithChildren
+  CrewBookingStatsRoute: typeof CrewBookingStatsRoute
   CrewContactlessFreeRoute: typeof CrewContactlessFreeRoute
   CrewContactlessListsRoute: typeof CrewContactlessListsRouteWithChildren
   CrewContactlessTokenRoute: typeof CrewContactlessTokenRoute
@@ -1883,6 +1903,7 @@ const CrewRouteChildren: CrewRouteChildren = {
   CrewNoiseRoute: CrewNoiseRouteWithChildren,
   CrewIndexRoute: CrewIndexRoute,
   CrewBookingEventIdRoute: CrewBookingEventIdRouteWithChildren,
+  CrewBookingStatsRoute: CrewBookingStatsRoute,
   CrewContactlessFreeRoute: CrewContactlessFreeRoute,
   CrewContactlessListsRoute: CrewContactlessListsRouteWithChildren,
   CrewContactlessTokenRoute: CrewContactlessTokenRoute,

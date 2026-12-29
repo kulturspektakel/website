@@ -1,15 +1,24 @@
+import type {ReactNode} from 'react';
 import {HStack, Table, Text} from '@chakra-ui/react';
 import {eventYear} from '../../utils/salesFilter';
 import type {SalesEvent} from './SalesFilterBar';
-import {Growth, numberFormat, SkeletonCell} from './SalesTable';
+import {Growth, numberFormat, percentFormat, SkeletonCell} from './SalesTable';
 import type {ExportRow} from './SectionHeading';
 
 /** One line of a `MetricsTable`, read off a festival's values `T`. */
 export type MetricRow<T> = {
   label: string;
-  description: string;
-  value: (v: T) => number;
-  /** How the value prints; a plain number by default. */
+  /** Before the label, e.g. a person's avatar. */
+  icon?: ReactNode;
+  description?: string;
+  /** Null where it doesn't apply: a dash, with no change and no export. */
+  value: (v: T) => number | null;
+  /**
+   * A share (0–1): printed as a percentage, and its change is never muted
+   * as too small a base (see `Growth`), which is meant for counts.
+   */
+  share?: boolean;
+  /** How the value prints; a plain number (or a `share`'s percentage). */
   format?: (n: number) => string;
   /** The value in the export, e.g. cents as euros; as is by default. */
   exportValue?: (n: number) => number;
@@ -65,7 +74,10 @@ export function MetricsTable<T>({
         </Table.Header>
         <Table.Body>
           {rows.map((row) => {
-            const format = row.format ?? ((n) => numberFormat.format(n));
+            const format =
+              row.format ??
+              ((n: number) =>
+                (row.share ? percentFormat : numberFormat).format(n));
             return (
               <Table.Row
                 key={row.label}
@@ -79,17 +91,27 @@ export function MetricsTable<T>({
                   </Table.Cell>
                 )}
                 <Table.Cell minW="44">
-                  {row.label}
+                  {row.icon ? (
+                    <HStack gap="2">
+                      {row.icon}
+                      {row.label}
+                    </HStack>
+                  ) : (
+                    row.label
+                  )}
                   {/* The scroll area keeps cells on one line; the explanation
                       wraps instead of widening the table. */}
-                  <Text
-                    fontSize="xs"
-                    fontWeight="normal"
-                    color="fg.muted"
-                    whiteSpace="normal"
-                  >
-                    {row.description}
-                  </Text>
+                  {row.description && (
+                    <Text
+                      fontSize="xs"
+                      lineHeight="shorter"
+                      fontWeight="normal"
+                      color="fg.muted"
+                      whiteSpace="normal"
+                    >
+                      {row.description}
+                    </Text>
+                  )}
                 </Table.Cell>
                 {events.map((e, i) => {
                   const v = valueOf(e.id);
@@ -97,9 +119,11 @@ export function MetricsTable<T>({
                   if (v === undefined) {
                     return <SkeletonCell key={e.id} w="20" />;
                   }
+                  const n = row.value(v);
+                  const p = prev ? row.value(prev) : null;
                   return (
                     <Table.Cell key={e.id} textAlign="end">
-                      {format(row.value(v))}
+                      {n == null ? '–' : format(n)}
                       {(row.note || prev) && (
                         // One line under the value: the note, then the
                         // change, so the changes line up at the end.
@@ -112,10 +136,11 @@ export function MetricsTable<T>({
                           {row.note && (
                             <Text color="fg.muted">{row.note(v)}</Text>
                           )}
-                          {prev && (
+                          {n != null && p != null && (
                             <Growth
-                              current={row.value(v)}
-                              previous={row.value(prev)}
+                              current={n}
+                              previous={p}
+                              minBase={row.share ? 0 : undefined}
                             />
                           )}
                         </HStack>
@@ -144,7 +169,8 @@ export function metricsExport<T>(
     const row: ExportRow = {[title]: r.label};
     for (const e of events) {
       const n = r.value(values.get(e.id) ?? empty);
-      row[eventYear(e.start)] = r.exportValue ? r.exportValue(n) : n;
+      row[eventYear(e.start)] =
+        n == null ? null : r.exportValue ? r.exportValue(n) : n;
     }
     return row;
   });

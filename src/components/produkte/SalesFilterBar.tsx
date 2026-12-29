@@ -156,7 +156,6 @@ export function SalesFilterBar({
   const [draft, setDraft] = useState<[number, number] | null>(null);
 
   const label = (hours: number) => festivalHourLabel(dayLabels, hours);
-  const years = selected.map((e) => eventYear(e.start));
   // A mark at each midnight inside the range, named after the day it starts.
   const marks = [];
   for (let h = (Math.floor(min / 24) + 1) * 24; h < max; h += 24) {
@@ -165,30 +164,11 @@ export function SalesFilterBar({
 
   return (
     <HStack gap="4" wrap="wrap" align="center">
-      <MenuRoot closeOnSelect={false}>
-        <MenuTrigger asChild>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-label={`Veranstaltungen: ${years.join(', ')}`}
-          >
-            {years.join(', ')}
-            <LuChevronDown />
-          </Button>
-        </MenuTrigger>
-        <MenuContent>
-          {events.map((e) => (
-            <MenuCheckboxItem
-              key={e.id}
-              value={e.id}
-              checked={selected.some((s) => s.id === e.id)}
-              onCheckedChange={() => onToggleEvent(e.id)}
-            >
-              {e.name}
-            </MenuCheckboxItem>
-          ))}
-        </MenuContent>
-      </MenuRoot>
+      <EventPicker
+        events={events}
+        selected={selected}
+        onToggleEvent={onToggleEvent}
+      />
       {max > min && (
         <Slider
           flex="1"
@@ -215,5 +195,46 @@ export function SalesFilterBar({
         />
       )}
     </HStack>
+  );
+}
+
+type PickableEvent = {id: string; name: string; start: Date};
+
+/** A menu to tick the festivals to compare, labelled with the picked years. */
+export function EventPicker({
+  events,
+  selected,
+  onToggleEvent,
+}: {
+  events: PickableEvent[];
+  selected: PickableEvent[];
+  onToggleEvent: (id: string) => void;
+}) {
+  const years = selected.map((e) => eventYear(e.start));
+  return (
+    <MenuRoot closeOnSelect={false}>
+      <MenuTrigger asChild>
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={`Veranstaltungen: ${years.join(', ')}`}
+        >
+          {years.join(', ')}
+          <LuChevronDown />
+        </Button>
+      </MenuTrigger>
+      <MenuContent>
+        {events.map((e) => (
+          <MenuCheckboxItem
+            key={e.id}
+            value={e.id}
+            checked={selected.some((s) => s.id === e.id)}
+            onCheckedChange={() => onToggleEvent(e.id)}
+          >
+            {e.name}
+          </MenuCheckboxItem>
+        ))}
+      </MenuContent>
+    </MenuRoot>
   );
 }

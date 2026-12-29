@@ -3,8 +3,8 @@ import {GenreCategory} from './enums';
 // Single source of truth for the German genre-category labels and icons, shared
 // by the booking form (Step1) and the crew booking table. Ordered for display
 // in selects/filters; `DJ` is last (the band form omits it — DJs apply through
-// a separate flow).
-const ENTRIES: [GenreCategory, {label: string; icon: string}][] = [
+// a separate flow). "Other" has no icon: none fits it.
+const ENTRIES: [GenreCategory, {label: string; icon?: string}][] = [
   [GenreCategory.Pop, {label: 'Pop', icon: '/genre/pop.svg'}],
   [GenreCategory.Rock, {label: 'Rock', icon: '/genre/rock.svg'}],
   [GenreCategory.Indie, {label: 'Indie', icon: '/genre/indie.svg'}],
@@ -26,17 +26,14 @@ const ENTRIES: [GenreCategory, {label: string; icon: string}][] = [
   ],
   [
     GenreCategory.Reggae_Ska,
-    {label: 'Reggae / Ska', icon: '/genre/reggae.svg'},
+    {label: 'Reggae / Ska', icon: '/genre/hippie.svg'},
   ],
-  [
-    GenreCategory.Other,
-    {label: 'andere Musikrichtung', icon: '/genre/hippie.svg'},
-  ],
+  [GenreCategory.Other, {label: 'andere Musikrichtung'}],
   [GenreCategory.DJ, {label: 'DJ', icon: '/genre/disco.svg'}],
 ];
 
 export const GENRE_CATEGORY_ICONS = new Map<GenreCategory, string>(
-  ENTRIES.map(([value, {icon}]) => [value, icon]),
+  ENTRIES.flatMap(([value, {icon}]) => (icon ? [[value, icon]] : [])),
 );
 
 export const GENRE_CATEGORY_LABELS = new Map<GenreCategory, string>(

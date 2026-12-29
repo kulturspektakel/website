@@ -41,17 +41,15 @@ export function BandName({
       {bandname}
     </Text>
   );
+  const genreIcon = GENRE_CATEGORY_ICONS.get(genreCategory);
   return (
     <HStack gap="2" minW="0" align="center">
       <Avatar
         src={imageUrl ?? undefined}
+        // A genre without an icon leaves the square empty.
         fallback={
           <Flex align="center" justify="center" boxSize="full">
-            <Image
-              src={GENRE_CATEGORY_ICONS.get(genreCategory)}
-              alt=""
-              boxSize="70%"
-            />
+            {genreIcon && <Image src={genreIcon} alt="" boxSize="70%" />}
           </Flex>
         }
         bg="bg.emphasized"

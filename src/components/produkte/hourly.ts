@@ -12,6 +12,7 @@ import type {SalesEvent} from './SalesFilterBar';
 
 // Recharts is only fetched once a chart first renders (see HourlySalesChart).
 export const HourlySalesChart = lazy(() => import('./HourlySalesChart'));
+export const StackedSharesChart = lazy(() => import('./StackedSharesChart'));
 
 // Years compared in a chart: the newest in the accent, older ones in greys,
 // darkest first.
