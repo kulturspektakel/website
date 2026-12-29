@@ -3,7 +3,11 @@ import useIsDJ from './useIsDJ';
 import {ConnectedField} from '../forms/ConnectedField';
 import {z} from 'zod';
 import {useSearch} from '@tanstack/react-router';
-import {HeardAboutBookingFrom, PreviouslyPlayed} from '../../utils/enums';
+import {
+  BookingContactRole,
+  HeardAboutBookingFrom,
+  PreviouslyPlayed,
+} from '../../utils/enums';
 
 import {
   djSchema as step2DjSchema,
@@ -11,6 +15,9 @@ import {
 } from './Step2';
 
 const commonStep3 = z.object({
+  contactRole: z.enum(Object.values(BookingContactRole), {
+    message: 'Bitte auswählen',
+  }),
   contactName: z.string('Bitte Name eingeben').min(1, 'Bitte Name eingeben'),
   email: z.email('Bitte gültige E-Mail-Adresse eingeben'),
   contactPhone: z
@@ -34,6 +41,17 @@ export const schema = z.discriminatedUnion('genreCategory', [
   djSchema,
   bandSchema,
 ]);
+
+function contactRoleOptions(isDJ: boolean) {
+  const labels: Record<BookingContactRole, string> = {
+    [BookingContactRole.Artist]: isDJ ? 'Ich bin der/die DJ' : 'Bandmitglied',
+    [BookingContactRole.Management]: 'Management',
+    [BookingContactRole.BookingAgency]: 'Booking-Agentur',
+    [BookingContactRole.Label]: 'Label',
+    [BookingContactRole.Other]: 'Sonstiges',
+  };
+  return Object.entries(labels).map(([value, label]) => ({value, label}));
+}
 
 const HEARD_ABOUT: Map<HeardAboutBookingFrom, string> = new Map([
   [HeardAboutBookingFrom.BYon, 'BY-on'],
@@ -59,10 +77,17 @@ export default function Step3() {
   return (
     <>
       <ConnectedField
+        label="Wer füllt die Bewerbung aus?"
+        required
+        name="contactRole"
+        autoFocus
+        options={contactRoleOptions(isDJ)}
+      />
+
+      <ConnectedField
         label={isDJ ? `Vollständiger Name` : `Ansprechpartner*in`}
         required
         name="contactName"
-        autoFocus
       />
 
       <ConnectedField

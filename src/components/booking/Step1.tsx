@@ -25,6 +25,14 @@ const baseSchema = z.object({
     .string('Bitte Beschreibung eingeben')
     .min(1, 'Bitte Beschreibung eingeben'),
   city: z.string('Bitte Ort eingeben').trim().min(1, 'Bitte Ort eingeben'),
+  // Required by DistanceWarning, and only when it's shown: the distance is
+  // only known in the browser.
+  distanceReason: z
+    .string()
+    .trim()
+    .max(1000)
+    .optional()
+    .transform((v) => v || undefined),
 });
 
 // Catches typos like 44 instead of 4.

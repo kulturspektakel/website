@@ -46,6 +46,10 @@ const bytea = customType<{data: Buffer; driverData: Buffer}>({
 });
 
 export const bandRepertoire = pgEnum('BandRepertoire', enums.BandRepertoire);
+export const bookingContactRole = pgEnum(
+  'BookingContactRole',
+  enums.BookingContactRole,
+);
 export const cardTransactionType = pgEnum(
   'CardTransactionType',
   enums.CardTransactionType,
@@ -232,8 +236,13 @@ export const bandApplication = pgTable(
     numberOfNonMaleArtists: integer(),
     contactName: text().notNull(),
     contactPhone: text().notNull(),
+    // Null for applications from before the form asked.
+    contactRole: bookingContactRole(),
     knowsKultFrom: text(),
     distance: doublePrecision(),
+    // Why a band from far away thinks the trip works (the booking form asks
+    // from 300 km on). Null when not asked, and for older applications.
+    distanceReason: text(),
     facebookLikes: integer(),
     website: text(),
     genreCategory: genreCategory().notNull(),

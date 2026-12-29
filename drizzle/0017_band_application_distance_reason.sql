@@ -1,0 +1,1 @@
+ALTER TABLE "BandApplication" ADD COLUMN "distanceReason" text;

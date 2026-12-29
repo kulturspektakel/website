@@ -1,4 +1,9 @@
-import {BandRepertoire, HeardAboutBookingFrom, PreviouslyPlayed} from './enums';
+import {
+  BandRepertoire,
+  BookingContactRole,
+  HeardAboutBookingFrom,
+  PreviouslyPlayed,
+} from './enums';
 
 // How the crew pages (the application detail, the booking stats) name the
 // application form's answers. The form words its options for the applicants.
@@ -23,6 +28,14 @@ export const HEARD_ABOUT_LABELS: Record<HeardAboutBookingFrom, string> = {
   [HeardAboutBookingFrom.Friends]: 'Freunde / Bekannte',
   [HeardAboutBookingFrom.Newspaper]: 'Zeitung',
   [HeardAboutBookingFrom.Website]: 'Webseite',
+};
+
+export const CONTACT_ROLE_LABELS: Record<BookingContactRole, string> = {
+  [BookingContactRole.Artist]: 'Band / DJ selbst',
+  [BookingContactRole.Management]: 'Management',
+  [BookingContactRole.BookingAgency]: 'Booking-Agentur',
+  [BookingContactRole.Label]: 'Label',
+  [BookingContactRole.Other]: 'Sonstiges',
 };
 
 // Per-star labels for the booking team's 1–4 rating.

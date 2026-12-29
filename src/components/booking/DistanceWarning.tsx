@@ -1,9 +1,9 @@
 import {Alert} from '../chakra-snippets/alert';
-import {Checkbox} from '../chakra-snippets/checkbox';
-import {Field} from '../chakra-snippets/field';
+import {Box, Textarea} from '@chakra-ui/react';
+import {ConnectedField} from '../forms/ConnectedField';
+import useIsDJ from './useIsDJ';
 import {createServerFn} from '@tanstack/react-start';
 import {useQuery} from '@tanstack/react-query';
-import {useField} from 'formik';
 
 const getDistance = createServerFn()
   .validator((data: string) => data)
@@ -51,6 +51,10 @@ const getDistance = createServerFn()
     );
   });
 
+// From here on, applicants have to say why the trip works for them: about 1%
+// of bands from 300 km or more end up playing, compared with ~10% locally.
+const DISTANCE_REASON_THRESHOLD_METERS = 300_000;
+
 export default function DistanceWarning(props: {origin?: string}) {
   const {data} = useQuery({
     queryKey: ['distance', props.origin],
@@ -58,22 +62,19 @@ export default function DistanceWarning(props: {origin?: string}) {
     enabled: !!props.origin,
   });
 
-  if (!data || data < 80_000) {
+  if (!data || data < DISTANCE_REASON_THRESHOLD_METERS) {
     return null;
   }
 
-  return <DistanceWarningAlert />;
+  return <DistanceReason />;
 }
 
-// Separate component so the field-level validation is only registered with
-// Formik while the warning is shown; unmounting unregisters it.
-function DistanceWarningAlert() {
-  const [field, {error, touched}, {setValue}] = useField<boolean | undefined>({
-    name: 'distanceConfirmed',
-    validate: (value) =>
-      value ? undefined : 'Bitte bestätigt, dass die Anreise machbar ist',
-  });
-  const showError = touched && Boolean(error);
+// Separate component so the required check is only registered with Formik
+// while the field is shown; unmounting unregisters it. The value is kept when
+// the field unmounts (changing steps, retyping the city), so a reason may be
+// stored for an application that ended up closer than the threshold.
+function DistanceReason() {
+  const isDJ = useIsDJ();
 
   return (
     <Alert status="warning" title="Anreisekosten" variant="surface">
@@ -81,21 +82,23 @@ function DistanceWarningAlert() {
       der Region. Da wir in der Regel keine Aufwandsentschädigungen für weite
       Anreisen zahlen können, bitten wir euch zu überlegen ob die Anreise für
       euch realistisch und finanzierbar ist.
-      <Field
-        mt="3"
-        required
-        invalid={showError}
-        errorText={showError ? error : undefined}
-      >
-        <Checkbox
-          name={field.name}
-          checked={!!field.value}
-          onCheckedChange={({checked}) => setValue(checked === true)}
-          inputProps={{onBlur: field.onBlur}}
-        >
-          Das bekommen wir hin!
-        </Checkbox>
-      </Field>
+      <Box mt="3" w="100%">
+        <ConnectedField
+          required
+          name="distanceReason"
+          as={Textarea}
+          maxLength={1000}
+          label={
+            isDJ
+              ? 'Warum passt die Anreise für dich trotzdem?'
+              : 'Warum passt die Anreise für euch trotzdem?'
+          }
+          helperText="z.B. Tour oder andere Auftritte in der Gegend, Bezug zu Gauting oder München"
+          validate={(value: string | undefined) =>
+            value?.trim() ? undefined : 'Bitte kurz begründen'
+          }
+        />
+      </Box>
     </Alert>
   );
 }

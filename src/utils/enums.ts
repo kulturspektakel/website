@@ -3,6 +3,17 @@
 // `src/server/db/schema.ts` builds its `pgEnum`s from them. Adding a value:
 // change it here, then `yarn db:generate` and `yarn db:migrate`.
 
+/** Who filled out the booking form, relative to the band or DJ applying. */
+export const BookingContactRole = {
+  Artist: 'Artist',
+  Management: 'Management',
+  BookingAgency: 'BookingAgency',
+  Label: 'Label',
+  Other: 'Other',
+} as const;
+export type BookingContactRole =
+  (typeof BookingContactRole)[keyof typeof BookingContactRole];
+
 export const BandRepertoire = {
   ExclusivelyOwnSongs: 'ExclusivelyOwnSongs',
   MostlyOwnSongs: 'MostlyOwnSongs',

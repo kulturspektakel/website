@@ -113,6 +113,20 @@
       "when": 1797427931187,
       "tag": "0015_band_name_matching_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798581026778,
+      "tag": "0016_booking_contact_role",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798581434580,
+      "tag": "0017_band_application_distance_reason",
+      "breakpoints": true
     }
   ]
 }

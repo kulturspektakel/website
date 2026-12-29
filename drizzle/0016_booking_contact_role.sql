@@ -1,0 +1,2 @@
+CREATE TYPE "public"."BookingContactRole" AS ENUM('Artist', 'Management', 'BookingAgency', 'Label', 'Other');--> statement-breakpoint
+ALTER TABLE "BandApplication" ADD COLUMN "contactRole" "BookingContactRole";

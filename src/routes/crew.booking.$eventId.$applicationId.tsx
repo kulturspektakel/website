@@ -47,6 +47,7 @@ import {
 } from 'react-icons/fa6';
 import {DemoEmbedType, GenreCategory} from '../utils/enums';
 import {
+  CONTACT_ROLE_LABELS,
   PREVIOUSLY_PLAYED_LABELS,
   REPERTOIRE_LABELS,
 } from '../utils/bookingLabels';
@@ -154,11 +155,13 @@ const loadBandApplicationDetail = createServerFn()
         genreCategory: true,
         city: true,
         distance: true,
+        distanceReason: true,
         latitude: true,
         longitude: true,
         email: true,
         contactName: true,
         contactPhone: true,
+        contactRole: true,
         facebook: true,
         facebookLikes: true,
         website: true,
@@ -519,6 +522,11 @@ function LeftColumn({
           {data.city}
           {data.distance != null && ` (${data.distance.toFixed()} km)`}
         </Fact>
+        {data.distanceReason && (
+          <Section title="Warum passt die weite Anreise?">
+            <ExpandableText>{data.distanceReason}</ExpandableText>
+          </Section>
+        )}
         {data.latitude != null && data.longitude != null && data.apiKey && (
           <Box h="56" borderRadius="md" overflow="hidden">
             {/* KULT_LOCATION as the second marker, so the map always frames the
@@ -534,7 +542,15 @@ function LeftColumn({
         )}
 
         <Section title="Kontakt">
-          <Text>{data.contactName}</Text>
+          <Text>
+            {data.contactName}
+            {data.contactRole && (
+              <Text as="span" color="fg.muted">
+                {' '}
+                ({CONTACT_ROLE_LABELS[data.contactRole]})
+              </Text>
+            )}
+          </Text>
           {data.contactPhone && <Text>{data.contactPhone}</Text>}
           <CopyToClipboard
             text={data.email}
