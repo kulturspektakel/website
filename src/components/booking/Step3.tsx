@@ -2,12 +2,14 @@ import {Textarea} from '@chakra-ui/react';
 import useIsDJ from './useIsDJ';
 import {ConnectedField} from '../forms/ConnectedField';
 import {z} from 'zod';
+import {useFormikContext} from 'formik';
 import {useSearch} from '@tanstack/react-router';
 import {
   BookingContactRole,
   HeardAboutBookingFrom,
   PreviouslyPlayed,
 } from '../../utils/enums';
+import {contactRoleLabel} from '../../utils/bookingLabels';
 
 import {
   djSchema as step2DjSchema,
@@ -42,15 +44,11 @@ export const schema = z.discriminatedUnion('genreCategory', [
   bandSchema,
 ]);
 
-function contactRoleOptions(isDJ: boolean) {
-  const labels: Record<BookingContactRole, string> = {
-    [BookingContactRole.Artist]: isDJ ? 'Ich bin der/die DJ' : 'Bandmitglied',
-    [BookingContactRole.Management]: 'Management',
-    [BookingContactRole.BookingAgency]: 'Booking-Agentur',
-    [BookingContactRole.Label]: 'Label',
-    [BookingContactRole.Other]: 'Sonstiges',
-  };
-  return Object.entries(labels).map(([value, label]) => ({value, label}));
+function contactRoleOptions(isSoloOrDJ: boolean) {
+  return Object.values(BookingContactRole).map((value) => ({
+    value,
+    label: contactRoleLabel(value, isSoloOrDJ),
+  }));
 }
 
 const HEARD_ABOUT: Map<HeardAboutBookingFrom, string> = new Map([
@@ -70,6 +68,13 @@ const PLAYED_PREVIOUSLY: Map<PreviouslyPlayed, string> = new Map([
 
 export default function Step3() {
   const isDJ = useIsDJ();
+  const {values} = useFormikContext<{
+    numberOfMaleArtists?: number;
+    numberOfNonMaleArtists?: number;
+  }>();
+  const isSolo =
+    (values.numberOfMaleArtists ?? 0) + (values.numberOfNonMaleArtists ?? 0) ===
+    1;
   const search = useSearch({
     from: '/_main/booking_/$applicationType',
   });
@@ -81,7 +86,7 @@ export default function Step3() {
         required
         name="contactRole"
         autoFocus
-        options={contactRoleOptions(isDJ)}
+        options={contactRoleOptions(isDJ || isSolo)}
       />
 
       <ConnectedField

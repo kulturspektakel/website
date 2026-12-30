@@ -30,13 +30,24 @@ export const HEARD_ABOUT_LABELS: Record<HeardAboutBookingFrom, string> = {
   [HeardAboutBookingFrom.Website]: 'Webseite',
 };
 
-export const CONTACT_ROLE_LABELS: Record<BookingContactRole, string> = {
-  [BookingContactRole.Artist]: 'Band / DJ selbst',
+const CONTACT_ROLE_LABELS: Record<BookingContactRole, string> = {
+  [BookingContactRole.Artist]: 'Bandmitglied',
   [BookingContactRole.Management]: 'Management',
   [BookingContactRole.BookingAgency]: 'Booking-Agentur',
   [BookingContactRole.Label]: 'Label',
   [BookingContactRole.Other]: 'Sonstiges',
 };
+
+// Used by the form and the crew side alike. "Künstler:in" for DJs and
+// one-person acts: "Bandmitglied" made a solo act pick "Sonstiges".
+export function contactRoleLabel(
+  role: BookingContactRole,
+  isSoloOrDJ: boolean,
+) {
+  return role === BookingContactRole.Artist && isSoloOrDJ
+    ? 'Künstler:in'
+    : CONTACT_ROLE_LABELS[role];
+}
 
 // Per-star labels for the booking team's 1–4 rating.
 export const RATING_LABELS = [

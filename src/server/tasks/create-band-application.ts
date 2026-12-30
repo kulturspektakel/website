@@ -4,7 +4,7 @@ import {bandApplication} from '../../server/db/schema';
 import {enqueueGcpTask} from '../../server/enqueueGcpTask.server';
 import {slackApiRequest} from '../../server/slack.server';
 import {SlackChannel} from '../../utils/slackChannels';
-import {CONTACT_ROLE_LABELS} from '../../utils/bookingLabels';
+import {contactRoleLabel} from '../../utils/bookingLabels';
 import type {BookingContactRole} from '../../utils/enums';
 
 export type CreateBandApplicationPayload = {id: string};
@@ -113,6 +113,7 @@ async function postSlackAnnouncement(
     contactName: string;
     contactPhone: string;
     contactRole: BookingContactRole | null;
+    numberOfArtists: number | null;
     email: string;
   },
   isDJ: boolean,
@@ -145,7 +146,7 @@ async function postSlackAnnouncement(
         elements: [
           {
             type: 'mrkdwn',
-            text: `*AnsprechpartnerIn:* ${application.contactName}${application.contactRole ? ` [${CONTACT_ROLE_LABELS[application.contactRole]}]` : ''} (${application.contactPhone}) ${application.email}`,
+            text: `*AnsprechpartnerIn:* ${application.contactName}${application.contactRole ? ` [${contactRoleLabel(application.contactRole, isDJ || application.numberOfArtists === 1)}]` : ''} (${application.contactPhone}) ${application.email}`,
           },
         ],
       },
