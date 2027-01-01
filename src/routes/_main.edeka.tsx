@@ -1,10 +1,19 @@
 import {Button, Heading, Image, List, Text, VStack} from '@chakra-ui/react';
 import {createFileRoute} from '@tanstack/react-router';
-import {FaApple} from 'react-icons/fa6';
+import {createServerFn} from '@tanstack/react-start';
+import {FaApple, FaGoogle} from 'react-icons/fa6';
 import {seo} from '../utils/seo';
+import {isGoogleWalletConfigured} from '../server/googleWallet/client.server';
+
+// The Google button only once the issuer account is set up (see
+// terraform/production.tf).
+const loader = createServerFn().handler(() => ({
+  googleWallet: isGoogleWalletConfigured(),
+}));
 
 export const Route = createFileRoute('/_main/edeka')({
   component: Edeka,
+  loader: () => loader(),
   head: () =>
     seo({
       title: 'EDEKA Vereinskarte',
@@ -14,6 +23,7 @@ export const Route = createFileRoute('/_main/edeka')({
 });
 
 function Edeka() {
+  const {googleWallet} = Route.useLoaderData();
   return (
     <VStack gap="6" maxW="xl" mx="auto" textAlign="center">
       <Heading size="3xl">EDEKA Vereinskarte</Heading>
@@ -43,6 +53,13 @@ function Edeka() {
         <Text fontSize="sm" opacity="0.5">
           Passiert nichts? Öffne den Link in Safari.
         </Text>
+        {googleWallet && (
+          <Button asChild mt="3">
+            <a href="/api/edeka/wallet/google">
+              <FaGoogle /> Zu Google Wallet hinzufügen
+            </a>
+          </Button>
+        )}
       </VStack>
       <VStack gap="2">
         <Text fontSize="sm" opacity="0.7">

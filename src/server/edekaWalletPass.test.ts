@@ -1,6 +1,10 @@
+import {createVerify} from 'node:crypto';
 import forge from 'node-forge';
 import {expect, test, vi} from 'vitest';
-import {handleEdekaWalletPass} from './edekaWalletPass';
+import {
+  handleEdekaGoogleWallet,
+  handleEdekaWalletPass,
+} from './edekaWalletPass';
 import {edekaPassJson} from './appleWallet/edekaPass.server';
 
 test('serves the signed pass, or goes back to /edeka without a key', async () => {
@@ -32,4 +36,45 @@ test('the pass is signed as the CrewCard pass type and knows the store', () => {
     latitude: 48.0873751,
     longitude: 11.4057043,
   });
+});
+
+test('Google Wallet: a signed save link for the shared object, or back to /edeka', async () => {
+  vi.stubEnv('GOOGLE_WALLET_ISSUER_ID', '');
+  expect((await handleEdekaGoogleWallet()).headers.get('Location')).toBe(
+    '/edeka',
+  );
+
+  const keys = forge.pki.rsa.generateKeyPair(2048);
+  vi.stubEnv('GOOGLE_WALLET_ISSUER_ID', '3388000000012345678');
+  vi.stubEnv(
+    'GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_JSON',
+    JSON.stringify({
+      client_email: 'google-wallet@example.iam.gserviceaccount.com',
+      private_key: forge.pki.privateKeyToPem(keys.privateKey),
+    }),
+  );
+  const location = (await handleEdekaGoogleWallet()).headers.get('Location')!;
+  expect(location).toMatch(/^https:\/\/pay\.google\.com\/gp\/v\/save\//);
+
+  const [header, claims, signature] = location.split('/').pop()!.split('.');
+  expect(
+    createVerify('RSA-SHA256')
+      .update(`${header}.${claims}`)
+      .verify(forge.pki.publicKeyToPem(keys.publicKey), signature, 'base64url'),
+  ).toBe(true);
+  expect(JSON.parse(Buffer.from(claims, 'base64url').toString())).toMatchObject(
+    {
+      iss: 'google-wallet@example.iam.gserviceaccount.com',
+      aud: 'google',
+      typ: 'savetowallet',
+      payload: {
+        loyaltyObjects: [
+          {
+            id: '3388000000012345678.edeka-stockdorf-vereinskarte',
+            classId: '3388000000012345678.edeka-stockdorf-vereinskarte',
+          },
+        ],
+      },
+    },
+  );
 });

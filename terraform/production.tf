@@ -126,6 +126,43 @@ resource "google_cloud_tasks_queue" "scrapers" {
   depends_on = [google_project_service.apis]
 }
 
+# ---- Google Wallet ---------------------------------------------------------
+#
+# The app signs "Save to Google Wallet" links and calls the Wallet API as this
+# SA (src/server/googleWallet/). Two steps can't be terraformed, because Google
+# only offers them in the Google Pay & Wallet console
+# (https://pay.google.com/business/console):
+#   1. Sign up for the issuer account; put its issuer ID into the local below.
+#   2. Users → Invite a user → this SA's email, access level "Developer".
+# Until both are done the app hides its Google Wallet buttons.
+locals {
+  # Not a secret: it's part of every pass id.
+  google_wallet_issuer_id = "3388000000023282269"
+}
+
+resource "google_service_account" "google_wallet" {
+  account_id   = "google-wallet"
+  display_name = "Google Wallet issuer (Vercel app)"
+  depends_on   = [google_project_service.apis]
+}
+
+resource "google_service_account_key" "google_wallet" {
+  service_account_id = google_service_account.google_wallet.name
+}
+
+resource "google_secret_manager_secret" "google_wallet_sa_key" {
+  secret_id = "GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_JSON"
+  replication {
+    auto {}
+  }
+  depends_on = [google_project_service.apis]
+}
+
+resource "google_secret_manager_secret_version" "google_wallet_sa_key" {
+  secret      = google_secret_manager_secret.google_wallet_sa_key.id
+  secret_data = base64decode(google_service_account_key.google_wallet.private_key)
+}
+
 # ---- Env config for the Vercel app ----------------------------------------
 #
 # Non-secret config that the app reads from its environment. Terraform owns
@@ -136,13 +173,15 @@ resource "google_cloud_tasks_queue" "scrapers" {
 output "env_vars" {
   description = "Non-secret env config read by scripts/sync-env.js."
   value = {
-    GCP_PROJECT_ID                  = local.project_id
-    SITE_URL                        = local.site_url
-    GCP_LOCATION                    = local.region
-    GCP_TASKS_QUEUE                 = google_cloud_tasks_queue.default.name
-    GCP_TASKS_SCRAPER_QUEUE         = google_cloud_tasks_queue.scrapers.name
-    GCP_TASKS_SERVICE_ACCOUNT_EMAIL = google_service_account.tasks.email
-    VITE_SENTRY_DSN                 = local.sentry_dsn
+    GCP_PROJECT_ID                      = local.project_id
+    SITE_URL                            = local.site_url
+    GCP_LOCATION                        = local.region
+    GCP_TASKS_QUEUE                     = google_cloud_tasks_queue.default.name
+    GCP_TASKS_SCRAPER_QUEUE             = google_cloud_tasks_queue.scrapers.name
+    GCP_TASKS_SERVICE_ACCOUNT_EMAIL     = google_service_account.tasks.email
+    VITE_SENTRY_DSN                     = local.sentry_dsn
+    GOOGLE_WALLET_ISSUER_ID             = local.google_wallet_issuer_id
+    GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL = google_service_account.google_wallet.email
   }
 }
 

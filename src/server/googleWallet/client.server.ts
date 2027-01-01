@@ -1,0 +1,123 @@
+import {createSign} from 'node:crypto';
+
+/**
+ * Google Wallet, shared by every pass type (the EDEKA card now, CrewCards
+ * later).
+ *
+ * Google keeps the passes: a pass is a class (the design, shared) plus an
+ * object (one card, referencing the class), both created through the REST API.
+ * The user adds an object by opening a "Save to Google Wallet" link, a JWT
+ * signed with the service account's key. Setup (issuer account, service
+ * account, key) is in terraform/production.tf. Without it (e.g. before the
+ * issuer account exists) the feature is off.
+ */
+const WALLET_API = 'https://walletobjects.googleapis.com/walletobjects/v1';
+const WALLET_SCOPE = 'https://www.googleapis.com/auth/wallet_object.issuer';
+
+type ServiceAccountKey = {client_email: string; private_key: string};
+
+function serviceAccountKey(): ServiceAccountKey | null {
+  const json = process.env.GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_JSON;
+  return json ? JSON.parse(json) : null;
+}
+
+export function isGoogleWalletConfigured(): boolean {
+  return Boolean(process.env.GOOGLE_WALLET_ISSUER_ID && serviceAccountKey());
+}
+
+/** Class and object ids are `<issuer id>.<our id>`. */
+export function googleWalletId(id: string): string {
+  const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID;
+  if (!issuerId) {
+    throw new Error('GOOGLE_WALLET_ISSUER_ID is not set');
+  }
+  return `${issuerId}.${id}`;
+}
+
+const base64url = (value: unknown) =>
+  Buffer.from(JSON.stringify(value)).toString('base64url');
+
+/**
+ * The "Save to Google Wallet" link for the given payload, e.g.
+ * `{loyaltyObjects: [{id}]}` for an object that already exists. Referencing
+ * existing objects keeps the JWT (and so the URL) short.
+ */
+export function saveToGoogleWalletUrl(
+  payload: Record<string, Array<Record<string, unknown>>>,
+): string {
+  const key = serviceAccountKey();
+  if (!key) {
+    throw new Error('Google Wallet is not configured');
+  }
+  const unsigned = `${base64url({alg: 'RS256', typ: 'JWT'})}.${base64url({
+    iss: key.client_email,
+    aud: 'google',
+    typ: 'savetowallet',
+    iat: Math.floor(Date.now() / 1000),
+    origins: ['www.kulturspektakel.de'],
+    payload,
+  })}`;
+  const signature = createSign('RSA-SHA256')
+    .update(unsigned)
+    .sign(key.private_key, 'base64url');
+  return `https://pay.google.com/gp/v/save/${unsigned}.${signature}`;
+}
+
+type WalletResource =
+  'loyaltyClass' | 'loyaltyObject' | 'genericClass' | 'genericObject';
+
+async function walletApi(
+  method: 'GET' | 'POST' | 'PUT',
+  path: string,
+  body?: unknown,
+): Promise<Response> {
+  const key = serviceAccountKey();
+  if (!key) {
+    throw new Error('Google Wallet is not configured');
+  }
+  // Lazy: only the sync script and (later) pass updates call the API.
+  const {JWT} = await import('google-auth-library');
+  const {token} = await new JWT({
+    email: key.client_email,
+    key: key.private_key,
+    scopes: [WALLET_SCOPE],
+  }).getAccessToken();
+  return fetch(`${WALLET_API}/${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+}
+
+/** Creates the class or object, or replaces it with `body` if it exists. */
+export async function upsertGoogleWallet(
+  resource: WalletResource,
+  body: {id: string},
+): Promise<'created' | 'updated'> {
+  const existing = await walletApi(
+    'GET',
+    `${resource}/${encodeURIComponent(body.id)}`,
+  );
+  if (existing.status !== 404 && !existing.ok) {
+    throw new Error(
+      `GET ${resource} ${body.id}: ${existing.status} ${await existing.text()}`,
+    );
+  }
+  const res =
+    existing.status === 404
+      ? await walletApi('POST', resource, body)
+      : await walletApi(
+          'PUT',
+          `${resource}/${encodeURIComponent(body.id)}`,
+          body,
+        );
+  if (!res.ok) {
+    throw new Error(
+      `Saving ${resource} ${body.id}: ${res.status} ${await res.text()}`,
+    );
+  }
+  return existing.status === 404 ? 'created' : 'updated';
+}

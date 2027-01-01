@@ -83,6 +83,7 @@ import { Route as MainCardHashKultRouteImport } from './routes/_main.card.$hash.
 import { Route as MainLineupYearSlugRouteImport } from './routes/_main.lineup.$year_.$slug'
 import { Route as MainSpendenQuittungIdRouteImport } from './routes/_main.spenden_.quittung.$id'
 import { Route as ApiEdekaWalletAppleRouteImport } from './routes/api.edeka.wallet.apple'
+import { Route as ApiEdekaWalletGoogleRouteImport } from './routes/api.edeka.wallet.google'
 import { Route as ApiSpendenQuittungIdRouteImport } from './routes/api.spenden.quittung.$id'
 import { Route as CrewBookingEventIdApplicationIdRouteImport } from './routes/crew.booking.$eventId.$applicationId'
 import { Route as CrewContactlessListsIndexRouteImport } from './routes/crew.contactless.lists.index'
@@ -471,6 +472,11 @@ const ApiEdekaWalletAppleRoute = ApiEdekaWalletAppleRouteImport.update({
   path: '/api/edeka/wallet/apple',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiEdekaWalletGoogleRoute = ApiEdekaWalletGoogleRouteImport.update({
+  id: '/api/edeka/wallet/google',
+  path: '/api/edeka/wallet/google',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSpendenQuittungIdRoute = ApiSpendenQuittungIdRouteImport.update({
   id: '/api/spenden/quittung/$id',
   path: '/api/spenden/quittung/$id',
@@ -634,6 +640,7 @@ export interface FileRoutesByFullPath {
   '/lineup/$year/$slug': typeof MainLineupYearSlugRoute
   '/spenden/quittung/$id': typeof MainSpendenQuittungIdRoute
   '/api/edeka/wallet/apple': typeof ApiEdekaWalletAppleRoute
+  '/api/edeka/wallet/google': typeof ApiEdekaWalletGoogleRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
   '/crew/contactless/lists/$listId': typeof CrewContactlessListsListIdRouteWithChildren
@@ -720,6 +727,7 @@ export interface FileRoutesByTo {
   '/lineup/$year/$slug': typeof MainLineupYearSlugRoute
   '/spenden/quittung/$id': typeof MainSpendenQuittungIdRoute
   '/api/edeka/wallet/apple': typeof ApiEdekaWalletAppleRoute
+  '/api/edeka/wallet/google': typeof ApiEdekaWalletGoogleRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
   '/crew/noise/device/$device': typeof CrewNoiseDeviceDeviceRoute
@@ -810,6 +818,7 @@ export interface FileRoutesById {
   '/_main/lineup/$year_/$slug': typeof MainLineupYearSlugRoute
   '/_main/spenden_/quittung/$id': typeof MainSpendenQuittungIdRoute
   '/api/edeka/wallet/apple': typeof ApiEdekaWalletAppleRoute
+  '/api/edeka/wallet/google': typeof ApiEdekaWalletGoogleRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
   '/crew/contactless/lists/$listId': typeof CrewContactlessListsListIdRouteWithChildren
@@ -902,6 +911,7 @@ export interface FileRouteTypes {
     | '/lineup/$year/$slug'
     | '/spenden/quittung/$id'
     | '/api/edeka/wallet/apple'
+    | '/api/edeka/wallet/google'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
     | '/crew/contactless/lists/$listId'
@@ -988,6 +998,7 @@ export interface FileRouteTypes {
     | '/lineup/$year/$slug'
     | '/spenden/quittung/$id'
     | '/api/edeka/wallet/apple'
+    | '/api/edeka/wallet/google'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
     | '/crew/noise/device/$device'
@@ -1077,6 +1088,7 @@ export interface FileRouteTypes {
     | '/_main/lineup/$year_/$slug'
     | '/_main/spenden_/quittung/$id'
     | '/api/edeka/wallet/apple'
+    | '/api/edeka/wallet/google'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
     | '/crew/contactless/lists/$listId'
@@ -1111,6 +1123,7 @@ export interface RootRouteChildren {
   ApiSamlLogoutRoute: typeof ApiSamlLogoutRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
   ApiEdekaWalletAppleRoute: typeof ApiEdekaWalletAppleRoute
+  ApiEdekaWalletGoogleRoute: typeof ApiEdekaWalletGoogleRoute
   ApiSpendenQuittungIdRoute: typeof ApiSpendenQuittungIdRoute
   ApiCrewcardWalletAppleTokenRoute: typeof ApiCrewcardWalletAppleTokenRoute
   ApiCrewcardWalletAppleV1SplatRoute: typeof ApiCrewcardWalletAppleV1SplatRoute
@@ -1636,6 +1649,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiEdekaWalletAppleRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/edeka/wallet/google': {
+      id: '/api/edeka/wallet/google'
+      path: '/api/edeka/wallet/google'
+      fullPath: '/api/edeka/wallet/google'
+      preLoaderRoute: typeof ApiEdekaWalletGoogleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/spenden/quittung/$id': {
       id: '/api/spenden/quittung/$id'
       path: '/api/spenden/quittung/$id'
@@ -2064,6 +2084,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSamlLogoutRoute: ApiSamlLogoutRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
   ApiEdekaWalletAppleRoute: ApiEdekaWalletAppleRoute,
+  ApiEdekaWalletGoogleRoute: ApiEdekaWalletGoogleRoute,
   ApiSpendenQuittungIdRoute: ApiSpendenQuittungIdRoute,
   ApiCrewcardWalletAppleTokenRoute: ApiCrewcardWalletAppleTokenRoute,
   ApiCrewcardWalletAppleV1SplatRoute: ApiCrewcardWalletAppleV1SplatRoute,

@@ -45,6 +45,10 @@ const ENV_VARS = {
   GCP_TASKS_QUEUE: 'terraform',
   GCP_TASKS_SCRAPER_QUEUE: 'terraform',
   GCP_TASKS_SERVICE_ACCOUNT_EMAIL: 'terraform',
+  // Google Wallet issuer (set in terraform once the issuer account exists) and
+  // the SA that signs save links / calls the Wallet API.
+  GOOGLE_WALLET_ISSUER_ID: 'terraform',
+  GOOGLE_WALLET_SERVICE_ACCOUNT_EMAIL: 'terraform',
   // Sentry DSN is public (client + server), so it's non-secret config.
   VITE_SENTRY_DSN: 'terraform',
 
@@ -66,6 +70,8 @@ const ENV_VARS = {
   GOOGLE_SERVICE_ACCOUNT_EMAIL: 'secret',
   GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY: 'secret',
   GOOGLE_SHEETS_KEY: 'secret',
+  // Terraform-created key of the google-wallet SA (terraform/production.tf).
+  GOOGLE_WALLET_SERVICE_ACCOUNT_KEY_JSON: 'secret',
   JWT_SECRET: 'secret',
   // Neon Realtime (live queries on /crew/booking). The URL isn't secret, but it
   // comes from the Neon console together with the secret, so both live in GSM.
@@ -190,7 +196,7 @@ function renderEnv(envVars) {
   ];
   for (const name of Object.keys(envVars).sort()) {
     const value = envVars[name];
-    if (name === 'GCP_TASKS_SERVICE_ACCOUNT_KEY_JSON') {
+    if (name.endsWith('_SERVICE_ACCOUNT_KEY_JSON')) {
       // Compact-JSON single-line, single-quoted so the `\n` escapes inside
       // private_key survive dotenv parsing.
       const compact = JSON.stringify(JSON.parse(value));
