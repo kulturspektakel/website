@@ -1,0 +1,46 @@
+{
+  "formatVersion": 1,
+  "passTypeIdentifier": "pass.de.kulturspektakel.crew",
+  "teamIdentifier": "S279DHCCVB",
+  "serialNumber": "",
+  "organizationName": "Kulturspektakel Gauting e.V.",
+  "description": "Kulturspektakel Vereinskarte für EDEKA Stockdorf",
+  "logoText": "Kulturspektakel",
+  "foregroundColor": "rgb(255, 255, 255)",
+  "labelColor": "rgb(255, 217, 0)",
+  "backgroundColor": "rgb(0, 80, 160)",
+  "storeCard": {
+    "secondaryFields": [
+      {
+        "key": "donation",
+        "label": "VEREINSKARTE",
+        "value": "1 % deines Einkaufs geht ans Kulturspektakel"
+      }
+    ],
+    "backFields": [
+      {
+        "key": "about",
+        "label": "Kulturspektakel Vereinskarte",
+        "value": "Vereinskarte des Kulturspektakel Gauting e.V. für EDEKA Stockdorf. 1 % deines Einkaufs wird an das Kulturspektakel gespendet."
+      },
+      {
+        "key": "address",
+        "label": "Adresse",
+        "value": "EDEKA Stefan Alex\nGautinger Straße 23\n82131 Stockdorf"
+      },
+      {
+        "key": "code-back",
+        "label": "EAN-13",
+        "value": "9941003051075"
+      }
+    ]
+  },
+  "locations": [
+    {
+      "latitude": 48.0873751,
+      "longitude": 11.4057043,
+      "relevantText": "Edeka Vereinskarte"
+    }
+  ],
+  "maxDistance": 150
+}

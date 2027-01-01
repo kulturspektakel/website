@@ -21,6 +21,7 @@ import { Route as MainAngebotRouteImport } from './routes/_main.angebot'
 import { Route as MainAwarenessRouteImport } from './routes/_main.awareness'
 import { Route as MainBadgesRouteImport } from './routes/_main.badges'
 import { Route as MainBookingRouteImport } from './routes/_main.booking'
+import { Route as MainEdekaRouteImport } from './routes/_main.edeka'
 import { Route as MainEventsRouteImport } from './routes/_main.events'
 import { Route as MainInfosRouteImport } from './routes/_main.infos'
 import { Route as MainLearnRouteImport } from './routes/_main.learn'
@@ -81,6 +82,7 @@ import { Route as MainCardHashCrewRouteImport } from './routes/_main.card.$hash.
 import { Route as MainCardHashKultRouteImport } from './routes/_main.card.$hash.kult'
 import { Route as MainLineupYearSlugRouteImport } from './routes/_main.lineup.$year_.$slug'
 import { Route as MainSpendenQuittungIdRouteImport } from './routes/_main.spenden_.quittung.$id'
+import { Route as ApiEdekaWalletAppleRouteImport } from './routes/api.edeka.wallet.apple'
 import { Route as ApiSpendenQuittungIdRouteImport } from './routes/api.spenden.quittung.$id'
 import { Route as CrewBookingEventIdApplicationIdRouteImport } from './routes/crew.booking.$eventId.$applicationId'
 import { Route as CrewContactlessListsIndexRouteImport } from './routes/crew.contactless.lists.index'
@@ -154,6 +156,11 @@ const MainBadgesRoute = MainBadgesRouteImport.update({
 const MainBookingRoute = MainBookingRouteImport.update({
   id: '/booking',
   path: '/booking',
+  getParentRoute: () => MainRoute,
+} as any)
+const MainEdekaRoute = MainEdekaRouteImport.update({
+  id: '/edeka',
+  path: '/edeka',
   getParentRoute: () => MainRoute,
 } as any)
 const MainEventsRoute = MainEventsRouteImport.update({
@@ -459,6 +466,11 @@ const MainSpendenQuittungIdRoute = MainSpendenQuittungIdRouteImport.update({
   path: '/spenden/quittung/$id',
   getParentRoute: () => MainRoute,
 } as any)
+const ApiEdekaWalletAppleRoute = ApiEdekaWalletAppleRouteImport.update({
+  id: '/api/edeka/wallet/apple',
+  path: '/api/edeka/wallet/apple',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSpendenQuittungIdRoute = ApiSpendenQuittungIdRouteImport.update({
   id: '/api/spenden/quittung/$id',
   path: '/api/spenden/quittung/$id',
@@ -560,6 +572,7 @@ export interface FileRoutesByFullPath {
   '/awareness': typeof MainAwarenessRoute
   '/badges': typeof MainBadgesRoute
   '/booking': typeof MainBookingRoute
+  '/edeka': typeof MainEdekaRoute
   '/events': typeof MainEventsRoute
   '/infos': typeof MainInfosRoute
   '/learn': typeof MainLearnRoute
@@ -620,6 +633,7 @@ export interface FileRoutesByFullPath {
   '/card/$hash/kult': typeof MainCardHashKultRoute
   '/lineup/$year/$slug': typeof MainLineupYearSlugRoute
   '/spenden/quittung/$id': typeof MainSpendenQuittungIdRoute
+  '/api/edeka/wallet/apple': typeof ApiEdekaWalletAppleRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
   '/crew/contactless/lists/$listId': typeof CrewContactlessListsListIdRouteWithChildren
@@ -646,6 +660,7 @@ export interface FileRoutesByTo {
   '/awareness': typeof MainAwarenessRoute
   '/badges': typeof MainBadgesRoute
   '/booking': typeof MainBookingRoute
+  '/edeka': typeof MainEdekaRoute
   '/events': typeof MainEventsRoute
   '/infos': typeof MainInfosRoute
   '/learn': typeof MainLearnRoute
@@ -704,6 +719,7 @@ export interface FileRoutesByTo {
   '/card/$hash/kult': typeof MainCardHashKultRoute
   '/lineup/$year/$slug': typeof MainLineupYearSlugRoute
   '/spenden/quittung/$id': typeof MainSpendenQuittungIdRoute
+  '/api/edeka/wallet/apple': typeof ApiEdekaWalletAppleRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
   '/crew/noise/device/$device': typeof CrewNoiseDeviceDeviceRoute
@@ -731,6 +747,7 @@ export interface FileRoutesById {
   '/_main/awareness': typeof MainAwarenessRoute
   '/_main/badges': typeof MainBadgesRoute
   '/_main/booking': typeof MainBookingRoute
+  '/_main/edeka': typeof MainEdekaRoute
   '/_main/events': typeof MainEventsRoute
   '/_main/infos': typeof MainInfosRoute
   '/_main/learn': typeof MainLearnRoute
@@ -792,6 +809,7 @@ export interface FileRoutesById {
   '/_main/card/$hash/kult': typeof MainCardHashKultRoute
   '/_main/lineup/$year_/$slug': typeof MainLineupYearSlugRoute
   '/_main/spenden_/quittung/$id': typeof MainSpendenQuittungIdRoute
+  '/api/edeka/wallet/apple': typeof ApiEdekaWalletAppleRoute
   '/api/spenden/quittung/$id': typeof ApiSpendenQuittungIdRoute
   '/crew/booking/$eventId/$applicationId': typeof CrewBookingEventIdApplicationIdRouteWithChildren
   '/crew/contactless/lists/$listId': typeof CrewContactlessListsListIdRouteWithChildren
@@ -822,6 +840,7 @@ export interface FileRouteTypes {
     | '/awareness'
     | '/badges'
     | '/booking'
+    | '/edeka'
     | '/events'
     | '/infos'
     | '/learn'
@@ -882,6 +901,7 @@ export interface FileRouteTypes {
     | '/card/$hash/kult'
     | '/lineup/$year/$slug'
     | '/spenden/quittung/$id'
+    | '/api/edeka/wallet/apple'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
     | '/crew/contactless/lists/$listId'
@@ -908,6 +928,7 @@ export interface FileRouteTypes {
     | '/awareness'
     | '/badges'
     | '/booking'
+    | '/edeka'
     | '/events'
     | '/infos'
     | '/learn'
@@ -966,6 +987,7 @@ export interface FileRouteTypes {
     | '/card/$hash/kult'
     | '/lineup/$year/$slug'
     | '/spenden/quittung/$id'
+    | '/api/edeka/wallet/apple'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
     | '/crew/noise/device/$device'
@@ -992,6 +1014,7 @@ export interface FileRouteTypes {
     | '/_main/awareness'
     | '/_main/badges'
     | '/_main/booking'
+    | '/_main/edeka'
     | '/_main/events'
     | '/_main/infos'
     | '/_main/learn'
@@ -1053,6 +1076,7 @@ export interface FileRouteTypes {
     | '/_main/card/$hash/kult'
     | '/_main/lineup/$year_/$slug'
     | '/_main/spenden_/quittung/$id'
+    | '/api/edeka/wallet/apple'
     | '/api/spenden/quittung/$id'
     | '/crew/booking/$eventId/$applicationId'
     | '/crew/contactless/lists/$listId'
@@ -1086,6 +1110,7 @@ export interface RootRouteChildren {
   ApiSamlLoginRoute: typeof ApiSamlLoginRoute
   ApiSamlLogoutRoute: typeof ApiSamlLogoutRoute
   ApiStripeWebhookRoute: typeof ApiStripeWebhookRoute
+  ApiEdekaWalletAppleRoute: typeof ApiEdekaWalletAppleRoute
   ApiSpendenQuittungIdRoute: typeof ApiSpendenQuittungIdRoute
   ApiCrewcardWalletAppleTokenRoute: typeof ApiCrewcardWalletAppleTokenRoute
   ApiCrewcardWalletAppleV1SplatRoute: typeof ApiCrewcardWalletAppleV1SplatRoute
@@ -1175,6 +1200,13 @@ declare module '@tanstack/react-router' {
       path: '/booking'
       fullPath: '/booking'
       preLoaderRoute: typeof MainBookingRouteImport
+      parentRoute: typeof MainRoute
+    }
+    '/_main/edeka': {
+      id: '/_main/edeka'
+      path: '/edeka'
+      fullPath: '/edeka'
+      preLoaderRoute: typeof MainEdekaRouteImport
       parentRoute: typeof MainRoute
     }
     '/_main/events': {
@@ -1597,6 +1629,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MainSpendenQuittungIdRouteImport
       parentRoute: typeof MainRoute
     }
+    '/api/edeka/wallet/apple': {
+      id: '/api/edeka/wallet/apple'
+      path: '/api/edeka/wallet/apple'
+      fullPath: '/api/edeka/wallet/apple'
+      preLoaderRoute: typeof ApiEdekaWalletAppleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/spenden/quittung/$id': {
       id: '/api/spenden/quittung/$id'
       path: '/api/spenden/quittung/$id'
@@ -1741,6 +1780,7 @@ interface MainRouteChildren {
   MainAwarenessRoute: typeof MainAwarenessRoute
   MainBadgesRoute: typeof MainBadgesRoute
   MainBookingRoute: typeof MainBookingRoute
+  MainEdekaRoute: typeof MainEdekaRoute
   MainEventsRoute: typeof MainEventsRoute
   MainInfosRoute: typeof MainInfosRoute
   MainLearnRoute: typeof MainLearnRoute
@@ -1769,6 +1809,7 @@ const MainRouteChildren: MainRouteChildren = {
   MainAwarenessRoute: MainAwarenessRoute,
   MainBadgesRoute: MainBadgesRoute,
   MainBookingRoute: MainBookingRoute,
+  MainEdekaRoute: MainEdekaRoute,
   MainEventsRoute: MainEventsRoute,
   MainInfosRoute: MainInfosRoute,
   MainLearnRoute: MainLearnRoute,
@@ -2022,6 +2063,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSamlLoginRoute: ApiSamlLoginRoute,
   ApiSamlLogoutRoute: ApiSamlLogoutRoute,
   ApiStripeWebhookRoute: ApiStripeWebhookRoute,
+  ApiEdekaWalletAppleRoute: ApiEdekaWalletAppleRoute,
   ApiSpendenQuittungIdRoute: ApiSpendenQuittungIdRoute,
   ApiCrewcardWalletAppleTokenRoute: ApiCrewcardWalletAppleTokenRoute,
   ApiCrewcardWalletAppleV1SplatRoute: ApiCrewcardWalletAppleV1SplatRoute,
