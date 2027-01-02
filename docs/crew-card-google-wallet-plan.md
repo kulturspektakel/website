@@ -12,7 +12,7 @@ voided when suspended, and tap to pay at the terminals via Smart Tap.
 | Issuing | `/crewcard` issues **nothing** yet. It replies with two buttons, "Apple Wallet" and "Google Wallet". Clicking one issues the card of that type (or hands out the live one again) and replaces the message with **only** that platform's 5-minute add link. Applies to Apple too. |
 | Google object creation | When the add link is clicked: the route upserts the object, then redirects to the short "Save to Google Wallet" link |
 | Saved-state tracking | **None.** Object id is `<issuer id>.<CrewCard.id>`. Updates PATCH every live Google card and treat 404 (never saved) as a no-op. |
-| Notifications | Like Apple: a new "Neuigkeiten" message is sent with `addMessage` + `TEXT_AND_NOTIFY`. Google limits notifications to about 3 per 24 h; messages over the limit still update the pass, just silently. |
+| Notifications | Like Apple: a new "Neuigkeiten" message is sent with `addMessage` + `TEXT_AND_NOTIFY`. Google allows 3 notifications per pass per 24 h and rejects more (`QuotaExceededException`); those messages are then added as plain `TEXT`, shown on the pass without notifying. |
 | Smart Tap key | **Reuse `pass-nfc.key`** (ECDSA P-256), so the terminals keep one private key. Rotating it means rotating both wallets together. |
 | Design | Generic pass mirroring the Apple pass (red `#e41339`, same logo). Labels come from `CrewCard.pkpasstemplate/pass.json` so both stay in sync. |
 | Scope | Website, DB, Slack and console setup in detail; terminal firmware only as notes (last section) |

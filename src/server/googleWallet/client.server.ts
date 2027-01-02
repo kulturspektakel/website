@@ -151,27 +151,45 @@ export async function patchGoogleWallet(
 }
 
 /**
- * Adds a message to an existing object. `TEXT_AND_NOTIFY` also notifies the
- * holder; Google limits that to about 3 per object per 24 hours and adds the
- * message without notifying beyond.
+ * Adds a message to an existing object. `notify` sends it as
+ * `TEXT_AND_NOTIFY`, which also notifies the holder. Google allows 3 of those
+ * per pass in 24 hours and rejects more with a `QuotaExceededException`
+ * (https://developers.google.com/wallet/generic/use-cases/trigger-push-notifications);
+ * the message is then added as plain `TEXT`, shown on the pass without
+ * notifying (`'added-silently'`).
  */
 export async function addGoogleWalletMessage(
   resource: WalletResource,
   objectId: string,
   message: {id: string; header: string; body: string; notify: boolean},
-): Promise<'added' | 'missing'> {
-  const res = await walletApi(
-    'POST',
-    `${resource}/${encodeURIComponent(objectId)}/addMessage`,
-    {
-      message: {
-        id: message.id,
-        header: message.header,
-        body: message.body,
-        messageType: message.notify ? 'TEXT_AND_NOTIFY' : 'TEXT',
+): Promise<'added' | 'added-silently' | 'missing'> {
+  const add = (messageType: 'TEXT_AND_NOTIFY' | 'TEXT') =>
+    walletApi(
+      'POST',
+      `${resource}/${encodeURIComponent(objectId)}/addMessage`,
+      {
+        message: {
+          id: message.id,
+          header: message.header,
+          body: message.body,
+          messageType,
+        },
       },
-    },
-  );
+    );
+
+  let res = await add(message.notify ? 'TEXT_AND_NOTIFY' : 'TEXT');
+  let fellBack = false;
+  if (message.notify && !res.ok && res.status !== 404) {
+    const error = await res.text();
+    // Matched on the text: the docs name the exception, not its status.
+    if (!/QuotaExceeded/i.test(error)) {
+      throw new Error(
+        `Adding a message to ${resource} ${objectId}: ${res.status} ${error}`,
+      );
+    }
+    res = await add('TEXT');
+    fellBack = true;
+  }
   if (res.status === 404) {
     return 'missing';
   }
@@ -180,5 +198,5 @@ export async function addGoogleWalletMessage(
       `Adding a message to ${resource} ${objectId}: ${res.status} ${await res.text()}`,
     );
   }
-  return 'added';
+  return fellBack ? 'added-silently' : 'added';
 }
