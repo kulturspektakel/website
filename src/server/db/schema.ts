@@ -284,6 +284,8 @@ export const bandApplication = pgTable(
     })
       .onUpdate('cascade')
       .onDelete('set null'),
+    // The booking pages and their live queries are all per festival.
+    index('BandApplication_eventId_idx').using('btree', table.eventId),
     foreignKey({
       columns: [table.eventId],
       foreignColumns: [event.id],
@@ -306,6 +308,10 @@ export const bandApplicationComment = pgTable(
     bandApplicationId: uuid().notNull(),
   },
   (table) => [
+    index('BandApplicationComment_bandApplicationId_idx').using(
+      'btree',
+      table.bandApplicationId,
+    ),
     foreignKey({
       columns: [table.bandApplicationId],
       foreignColumns: [bandApplication.id],
@@ -443,6 +449,8 @@ export const deviceLog = pgTable(
     deviceTime: timestamp({withTimezone: true, mode: 'date'}).notNull(),
   },
   (table) => [
+    // Contactless stats filter uploads by festival window.
+    index('DeviceLog_deviceTime_idx').using('btree', table.deviceTime),
     foreignKey({
       columns: [table.deviceId],
       foreignColumns: [device.id],
@@ -467,6 +475,12 @@ export const cardTransaction = pgTable(
     orderId: integer(),
   },
   (table) => [
+    // A card's transactions, newest first (the public card page).
+    index('CardTransaction_cardId_counter_idx').using(
+      'btree',
+      table.cardId,
+      table.counter,
+    ),
     foreignKey({
       columns: [table.clientId],
       foreignColumns: [deviceLog.clientId],
@@ -506,6 +520,8 @@ export const order = pgTable(
       table.crewCardSerial,
       table.createdAt,
     ),
+    // Sales stats filter orders by festival window, without a card serial.
+    index('Order_createdAt_idx').using('btree', table.createdAt),
     foreignKey({
       columns: [table.deviceId],
       foreignColumns: [device.id],
@@ -1020,6 +1036,9 @@ export const orderItem = pgTable(
     productListId: integer(),
   },
   (table) => [
+    // An order's items: drizzle loads `with: {orderItems}` as a lateral
+    // subquery per order, a full scan of this table each without this.
+    index('OrderItem_orderId_idx').using('btree', table.orderId),
     foreignKey({
       columns: [table.orderId],
       foreignColumns: [order.id],
