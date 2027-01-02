@@ -181,14 +181,28 @@ export default defineConfig({
           './.vercel/output/static/**/*.map',
         ],
       },
-    }).map((plugin) =>
-      plugin.name === 'sentry-vite-plugin'
-        ? {
-            ...plugin,
-            applyToEnvironment: (env: Environment) => env.name === 'client',
-          }
-        : plugin,
-    ),
+    })
+      // Dropped, to keep the server SDK lean (see `src/instrument.server.ts`):
+      // - `sentry-tanstackstart-server-instrumentation` bundles
+      //   `instrument.server.ts` into a Nitro startup plugin. `server.ts`
+      //   already imports it, so this would load a second, unbundled copy of
+      //   the SDK and run `Sentry.init` twice on every cold start.
+      // - `code-transformer` (Orchestrion) injects build-time tracing hooks
+      //   into server dependencies; server tracing is deliberately off.
+      .filter(
+        (plugin) =>
+          plugin.name !== 'sentry-tanstackstart-server-instrumentation' &&
+          plugin.name !== 'code-transformer',
+      )
+      .map((plugin) =>
+        plugin.name === 'sentry-vite-plugin' ||
+        plugin.name === 'sentry-vite-upload-staging'
+          ? {
+              ...plugin,
+              applyToEnvironment: (env: Environment) => env.name === 'client',
+            }
+          : plugin,
+      ),
   ],
   environments: {
     // Unlike the client's `hidden`, keep the `sourceMappingURL` comment so
