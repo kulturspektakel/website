@@ -15,7 +15,11 @@ import {CardActivity} from '../components/kultcard/CardActivities';
 import {db, type DbExecutor} from './db.server';
 import {computeBadges} from '../utils/useBadges';
 import {cardTransaction, crewCardHolder, deviceLog, order} from './db/schema';
-import {enrollmentOrderIds, holderOrderIds} from './crewCards.server';
+import {
+  enrollmentOrderIds,
+  holderOrderIds,
+  orderHolderId,
+} from './crewCards.server';
 
 export async function queryCardTransactions(
   cardId: string,
@@ -92,34 +96,37 @@ function eventOrders(
 }
 
 /**
- * A CrewCard holder (by id, or by the holder page's token) with their orders
- * at the event: the orders of all their cards, old and suspended ones included
- * (see `holderOrderIds`).
+ * A CrewCard holder (by id, the holder page's token, or one of their orders)
+ * with their orders at the event: the orders of all their cards, old and
+ * suspended ones included (see `holderOrderIds`).
  */
 export async function queryHolder(
-  by: {id: string} | {pageToken: string},
+  by: {id: string} | {pageToken: string} | {orderId: number},
   event: {start: Date; end: Date},
   executor: DbExecutor = db,
 ) {
-  const holderQuery = executor.query.crewCardHolder.findFirst({
-    where:
-      'id' in by
-        ? eq(crewCardHolder.id, by.id)
-        : eq(crewCardHolder.pageToken, by.pageToken),
-    columns: {id: true, viewerId: true, nickname: true, privileged: true},
-    with: {
-      viewer: {columns: {displayName: true, profilePicture: true}},
-    },
-  });
-  const ordersOf = (holderId: string) =>
-    eventOrders(holderOrderIds(holderId, executor), event, executor);
-
-  if ('id' in by) {
-    const [holder, orders] = await Promise.all([holderQuery, ordersOf(by.id)]);
-    return holder && {...holder, orders};
-  }
-  const holder = await holderQuery;
-  return holder && {...holder, orders: await ordersOf(holder.id)};
+  // Anything but an id is resolved by a scalar subquery inside both queries,
+  // not a lookup of its own first, so it's one round trip either way.
+  const holderId =
+    'id' in by
+      ? by.id
+      : 'pageToken' in by
+        ? executor
+            .select({id: crewCardHolder.id})
+            .from(crewCardHolder)
+            .where(eq(crewCardHolder.pageToken, by.pageToken))
+        : orderHolderId(by.orderId, executor);
+  const [holder, orders] = await Promise.all([
+    executor.query.crewCardHolder.findFirst({
+      where: eq(crewCardHolder.id, holderId),
+      columns: {id: true, viewerId: true, nickname: true, privileged: true},
+      with: {
+        viewer: {columns: {displayName: true, profilePicture: true}},
+      },
+    }),
+    eventOrders(holderOrderIds(holderId, executor), event, executor),
+  ]);
+  return holder && {...holder, orders};
 }
 
 /**

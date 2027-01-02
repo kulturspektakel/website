@@ -11,8 +11,10 @@ import {
   inArray,
   isNull,
   lt,
+  lte,
   or,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm';
 import {db, type DbExecutor, type DbTransaction} from './db.server';
 import {
@@ -437,9 +439,13 @@ export async function cardForPayload(serial: Buffer, validUntil: Date) {
  * Cards with their order window: `[windowStart, windowEnd)`, where the end is
  * the start of the serial's next card or of a newer enrollment (null: open).
  * The window runs per serial, so the cards can be narrowed to the serials a
- * holder ever had; filter on the holder outside the subquery.
+ * holder ever had; filter on the holder outside the subquery. `holderId` can
+ * be a scalar subquery (see `queryHolder`).
  */
-export function cardWindows(executor: DbExecutor, holderId?: string) {
+export function cardWindows(
+  executor: DbExecutor,
+  holderId?: string | SQLWrapper,
+) {
   const nextCard = sql<Date | null>`lead(${crewCard.enrolledAt}) over (partition by ${crewCard.serial} order by ${crewCard.enrolledAt}, ${crewCard.issuedAt})`;
   return executor
     .select({
@@ -478,7 +484,10 @@ export function cardWindows(executor: DbExecutor, holderId?: string) {
  * The ids of the orders paid with the holder's cards (all of them, old and
  * suspended ones too), as a subquery for `inArray(order.id, …)`.
  */
-export function holderOrderIds(holderId: string, executor: DbExecutor = db) {
+export function holderOrderIds(
+  holderId: string | SQLWrapper,
+  executor: DbExecutor = db,
+) {
   const w = cardWindows(executor, holderId);
   return executor
     .select({id: order.id})
@@ -512,25 +521,31 @@ export function enrollmentOrderIds(serial: Buffer, executor: DbExecutor = db) {
     .where(eq(crewCardEnrollment.serial, serial));
 }
 
-/** The holder of the card whose window an order paid with `serial` is in. */
-export async function holderForOrder(
-  serial: Buffer,
-  createdAt: Date,
-  executor: DbExecutor = db,
-): Promise<string | undefined> {
+/**
+ * The holder of the card whose window the order is in (none for an order not
+ * paid with a CrewCard, or of a chip nobody is assigned), as a scalar
+ * subquery, so the holder and their orders can be loaded in the same round
+ * trip as the lookup (see `queryHolder`). The windows are computed over all
+ * cards here, which is fine for a few hundred.
+ */
+export function orderHolderId(orderId: number, executor: DbExecutor = db) {
   const w = cardWindows(executor);
-  const [card] = await executor
-    .select({holderId: w.holderId})
-    .from(w)
-    .where(
-      and(
-        // The window's partition key, so Postgres narrows the cards first.
-        eq(w.serial, serial),
-        sql`${w.windowStart} <= ${createdAt}`,
-        or(isNull(w.windowEnd), sql`${w.windowEnd} > ${createdAt}`),
-      ),
-    );
-  return card?.holderId;
+  return (
+    executor
+      .select({holderId: w.holderId})
+      .from(order)
+      .innerJoin(
+        w,
+        and(
+          eq(w.serial, order.crewCardSerial),
+          lte(w.windowStart, order.createdAt),
+          or(isNull(w.windowEnd), gt(w.windowEnd, order.createdAt)),
+        ),
+      )
+      .where(eq(order.id, orderId))
+      // Windows of a serial don't overlap; this only keeps the subquery scalar.
+      .limit(1)
+  );
 }
 
 /**
