@@ -18,7 +18,7 @@ import {
   edekaGoogleWalletObject,
   edekaSaveToGoogleWalletUrl,
 } from '../src/server/googleWallet/edekaCard.server';
-import {crewCardGoogleWalletClass} from '../src/server/googleWallet/crewCard.server';
+import {crewCardGoogleWalletClass} from '../src/server/googleWallet/crewCardClass.server';
 
 if (!isGoogleWalletConfigured()) {
   console.error(

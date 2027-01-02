@@ -4,7 +4,6 @@ import type {WalletPassFields} from '../db/schema';
 import {
   addGoogleWalletMessage,
   googleWalletId,
-  googleWalletIssuerId,
   patchGoogleWallet,
   saveToGoogleWalletUrl,
   upsertGoogleWallet,
@@ -16,6 +15,7 @@ import {
   formatSerial,
   kultEpochOfDate,
 } from '../../utils/cardUtils';
+import {crewCardGoogleWalletClassId, label} from './crewCardClass.server';
 
 /**
  * CrewCards in Google Wallet: one generic class (`yarn wallet:google:sync`)
@@ -29,64 +29,12 @@ import {
  * labels from the Apple template, and over Smart Tap the same NFC payload the
  * Apple pass sends over VAS, so the terminals handle both alike.
  */
-const CLASS_ID = 'crewcard';
-
 // Google fetches images itself, so they come from production.
 const LOGO_URL = 'https://www.kulturspektakel.de/logos/logo.png';
-
-/** The Apple template's label for a field `key`, so both passes match. */
-function label(key: string): string {
-  const style = appleTemplate.generic as Record<
-    string,
-    Array<{key: string; label?: string}>
-  >;
-  const field = Object.values(style)
-    .flat()
-    .find((f) => f.key === key);
-  if (!field?.label) {
-    throw new Error(`CrewCard template has no label for ${key}`);
-  }
-  return field.label;
-}
 
 const localizedString = (value: string) => ({
   defaultValue: {language: 'de', value},
 });
-
-const textModule = (id: string) => `object.textModulesData['${id}']` as const;
-
-export function crewCardGoogleWalletClass() {
-  return {
-    id: googleWalletId(CLASS_ID),
-    // Smart Tap: the issuer redeems its own passes (Collector ID 68098904,
-    // terraform/production.tf).
-    enableSmartTap: true,
-    redemptionIssuers: [googleWalletIssuerId()],
-    // Like Apple's `sharingProhibited`: a forwarded add link can't put the
-    // card into someone else's account.
-    multipleDevicesAndHoldersAllowedStatus: 'ONE_USER_ALL_DEVICES',
-    classTemplateInfo: {
-      cardTemplateOverride: {
-        // The row under the name, like the Apple pass's secondary fields.
-        cardRowTemplateInfos: [
-          {
-            threeItems: {
-              startItem: {
-                firstValue: {fields: [{fieldPath: textModule('bookings')}]},
-              },
-              middleItem: {
-                firstValue: {fields: [{fieldPath: textModule('badges')}]},
-              },
-              endItem: {
-                firstValue: {fields: [{fieldPath: textModule('validUntil')}]},
-              },
-            },
-          },
-        ],
-      },
-    },
-  };
-}
 
 export type GoogleCrewCard = {
   id: string;
@@ -116,7 +64,7 @@ export function crewCardGoogleWalletObject(
   const status = fields.privileged ? 'BONBUDE' : 'CREW';
   return {
     id: crewCardGoogleWalletObjectId(card.id),
-    classId: googleWalletId(CLASS_ID),
+    classId: crewCardGoogleWalletClassId(),
     // Suspended (lost, replaced): Wallet shows it as no longer valid.
     state: card.suspendedAt ? 'INACTIVE' : 'ACTIVE',
     validTimeInterval: {end: {date: card.validUntil.toISOString()}},
