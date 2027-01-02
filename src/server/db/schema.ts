@@ -602,8 +602,8 @@ export const crewCard = pgTable(
       .notNull(),
     suspendedAt: timestamp({withTimezone: true, mode: 'date'}),
     suspendedReason: crewCardSuspendedReason(),
-    // Wallet cards: the pass's `authenticationToken` for the PassKit web
-    // service (random, set when the card is created). Null for physical cards.
+    // Apple Wallet cards: the pass's `authenticationToken` for the PassKit web
+    // service (random, set when the card is created). Null for other cards.
     walletAuthToken: text(),
     // Wallet cards: when the pass content last changed, set by whoever pushes
     // the update. Null until the first one; the pass then dates from
@@ -639,7 +639,7 @@ export const crewCard = pgTable(
     check('CrewCard_serial_check', sql`octet_length(${table.serial}) = 7`),
     check(
       'CrewCard_walletAuthToken_check',
-      sql`${table.cardType} = 'PHYSICAL' OR ${table.walletAuthToken} IS NOT NULL`,
+      sql`${table.cardType} <> 'APPLE_WALLET' OR ${table.walletAuthToken} IS NOT NULL`,
     ),
     foreignKey({
       columns: [table.holderId],

@@ -20,7 +20,7 @@ import {createFileRoute} from '@tanstack/react-router';
 import {createServerFn} from '@tanstack/react-start';
 import {Suspense, useMemo, useState, type ReactNode} from 'react';
 import type {IconType} from 'react-icons';
-import {FaApple} from 'react-icons/fa6';
+import {FaApple, FaGoogle} from 'react-icons/fa6';
 import {LuIdCard} from 'react-icons/lu';
 import {z} from 'zod';
 import {crewAuth, crewViewerAuth} from '../server/crewAuth';
@@ -535,7 +535,8 @@ const STATUSES: Record<
 /** The card types in the order they're listed, chip first. */
 const CARD_TYPES: {type: CrewCardType; label: string; Icon: IconType}[] = [
   {type: 'PHYSICAL', label: 'Chip', Icon: LuIdCard},
-  {type: 'APPLE_WALLET', label: 'Wallet', Icon: FaApple},
+  {type: 'APPLE_WALLET', label: 'Apple Wallet', Icon: FaApple},
+  {type: 'GOOGLE_WALLET', label: 'Google Wallet', Icon: FaGoogle},
 ];
 
 /** A person's card types in `CARD_TYPES` order, each with its status. */
@@ -563,7 +564,7 @@ const personStatus = (p: PersonUsage) =>
 
 /**
  * A person's card types as text, for sorting and the export, the ones not
- * active with their status: "Chip gesperrt, Wallet".
+ * active with their status: "Chip gesperrt, Apple Wallet".
  */
 const cardTypes = (p: PersonUsage) =>
   cardsOf(p)
@@ -822,7 +823,7 @@ function SuspendDialog({
           <Text>
             {what} von <b>{person.name}</b> deaktivieren? Deaktivierte CrewCards
             funktionieren an den Kassen nicht mehr, ein Wallet-Pass wird auf dem
-            iPhone ungültig. Das lässt sich nicht rückgängig machen.
+            Handy ungültig. Das lässt sich nicht rückgängig machen.
           </Text>
         </DialogBody>
         <DialogFooter>

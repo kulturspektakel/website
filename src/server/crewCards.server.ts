@@ -28,10 +28,17 @@ import {
   grantBonbudePrivilege,
   isBonbudeMember,
 } from './crewCardPrivileges.server';
-import {CrewCardSuspendedReason, CrewCardType, EventType} from '../utils/enums';
+import {
+  CrewCardSuspendedReason,
+  CrewCardType,
+  EventType,
+  isWalletCard,
+  type WalletCardType,
+} from '../utils/enums';
 import {dateToKultEpoch, kultEpochToDate} from '../utils/cardUtils';
 import {capToDevice, DEVICE_LIMITS} from '../utils/deviceLimits';
 import {pushToCrewCardDevices} from './appleWallet/push.server';
+import {voidCrewCardGoogleWallet} from './googleWallet/crewCard.server';
 
 /**
  * Every chip id that is or was a CrewCard or an unassigned crew enrollment, in
@@ -96,7 +103,7 @@ async function findOrCreateHolder(
  * on the same serial (`reassigned`), the new card is inserted and the serial's
  * enrollment, if any, is used up. The other card type is left alone: a holder
  * can have a physical card and a wallet pass at once. Returns the suspended
- * wallet cards for `pushVoidedPasses` after the commit.
+ * wallet cards for `voidWalletPasses` after the commit.
  */
 async function issue(
   tx: DbTransaction,
@@ -145,22 +152,29 @@ async function issue(
   return {
     card,
     replaced: replaced.length > 0,
-    voided: [...replaced, ...reassigned]
-      .filter(({cardType}) => cardType === CrewCardType.APPLE_WALLET)
-      .map(({id}) => id),
+    voided: [...replaced, ...reassigned].filter(({cardType}) =>
+      isWalletCard(cardType),
+    ),
   };
 }
 
 /**
- * After suspending wallet cards (once committed): pushes to their devices, so
- * they fetch the pass, now voided (appleWalletWebService.ts). Never throws: the
- * suspension stands either way, and the terminals reject the card through the
- * suspended list. Failures go to Sentry.
+ * After suspending wallet cards (once committed): Apple passes get a push to
+ * their devices, so they fetch the pass, now voided (appleWalletWebService.ts);
+ * Google objects are set inactive (if they were ever created). Never throws:
+ * the suspension stands either way, and the terminals reject the card through
+ * the suspended list. Failures go to Sentry.
  */
-async function pushVoidedPasses(cardIds: string[]) {
-  for (const id of cardIds) {
-    await pushToCrewCardDevices(id).catch((e: unknown) => {
-      console.error('[wallet] voided pass push failed', e);
+async function voidWalletPasses(cards: Array<{id: string; cardType: string}>) {
+  for (const {id, cardType} of cards) {
+    const voided =
+      cardType === CrewCardType.APPLE_WALLET
+        ? pushToCrewCardDevices(id)
+        : cardType === CrewCardType.GOOGLE_WALLET
+          ? voidCrewCardGoogleWallet(id)
+          : undefined;
+    await voided?.catch((e: unknown) => {
+      console.error('[wallet] voiding pass failed', e);
       Sentry.captureException(e);
     });
   }
@@ -236,11 +250,7 @@ export async function suspendLostCards(
     }
     return suspended;
   });
-  await pushVoidedPasses(
-    cards
-      .filter(({cardType}) => cardType === CrewCardType.APPLE_WALLET)
-      .map(({id}) => id),
-  );
+  await voidWalletPasses(cards);
   return cards;
 }
 
@@ -319,7 +329,7 @@ export async function assignPhysicalCard(
     });
     return {cardId: card.id, validUntil: source.validUntil, replaced, voided};
   });
-  await pushVoidedPasses(result.voided);
+  await voidWalletPasses(result.voided);
   if ('viewerId' in identity) {
     await applyBonbudeMembership(identity.viewerId, membership);
   }
@@ -331,18 +341,23 @@ export async function assignPhysicalCard(
 }
 
 /**
- * The Slack user's wallet card for `/crewcard`: their live, unexpired one if
- * they have it (handed out again, nothing changes), otherwise a new one, valid
- * until the day after the next Kulturspektakel, replacing an expired one.
+ * The Slack user's wallet card of the type they picked in `/crewcard`: their
+ * live, unexpired one if they have it (handed out again, nothing changes),
+ * otherwise a new one, valid until the day after the next Kulturspektakel,
+ * replacing an expired one. Their cards of other types are left alone.
  */
-export async function walletCardFor(viewerId: string, now: Date) {
+export async function walletCardFor(
+  viewerId: string,
+  cardType: WalletCardType,
+  now: Date,
+) {
   const existing = await db.query.crewCardHolder.findFirst({
     where: eq(crewCardHolder.viewerId, viewerId),
     columns: {pageToken: true},
     with: {
       crewCards: {
         where: and(
-          eq(crewCard.cardType, CrewCardType.APPLE_WALLET),
+          eq(crewCard.cardType, cardType),
           isNull(crewCard.suspendedAt),
           gt(crewCard.validUntil, now),
         ),
@@ -365,15 +380,19 @@ export async function walletCardFor(viewerId: string, now: Date) {
     const {card, replaced, voided} = await issue(tx, {
       holderId: holder.id,
       serial: newWalletCardId(),
-      cardType: CrewCardType.APPLE_WALLET,
+      cardType,
       validUntil: validity.validUntil,
       enrolledAt: now,
-      walletAuthToken: newWalletAuthToken(),
+      // Only the PassKit web service needs one.
+      walletAuthToken:
+        cardType === CrewCardType.APPLE_WALLET
+          ? newWalletAuthToken()
+          : undefined,
     });
     return {pageToken: holder.pageToken, card, issued: {replaced}, voided};
   });
   const {voided, ...issued} = result;
-  await pushVoidedPasses(voided);
+  await voidWalletPasses(voided);
   await applyBonbudeMembership(viewerId, membership);
   return {ok: true as const, ...issued};
 }
@@ -650,9 +669,10 @@ export async function deviceCardLists() {
 }
 
 /**
- * Wallet card ids start with this byte ("A1" for Apple), so they're
- * recognisable at a glance (`A1:…`) on a terminal or in #crewcards. No
- * physical card in use starts with it (they start with 0x53).
+ * Wallet card ids (Apple and Google) start with this byte, so they're
+ * recognisable at a glance (`A1:…`) on a terminal or in #crewcards, and the
+ * free-order stats count them. No physical card in use starts with it (they
+ * start with 0x53).
  */
 export const WALLET_CARD_ID_PREFIX = 0xa1;
 

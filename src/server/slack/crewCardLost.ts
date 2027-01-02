@@ -2,7 +2,7 @@ import {postResponseUrl, sendMessage, slackApiRequest} from '../slack.server';
 import {cardWithHolderCards, suspendLostCards} from '../crewCards.server';
 import {holderName} from '../cardUtils.server';
 import {byteArrayToString, formatSerial} from '../../utils/cardUtils';
-import {CrewCardType} from '../../utils/enums';
+import {isWalletCard} from '../../utils/enums';
 import {SlackChannel} from '../../utils/slackChannels';
 
 /** The button in #crewcards and the modal it opens. */
@@ -42,7 +42,7 @@ function cardLabel(
   card: {serial: Uint8Array; cardType: string; validUntil?: Date},
   {article = false} = {},
 ) {
-  const wallet = card.cardType === CrewCardType.APPLE_WALLET;
+  const wallet = isWalletCard(card.cardType);
   const kind = wallet ? 'Wallet-Pass' : 'physische CrewCard';
   const expired = card.validUntil && card.validUntil <= new Date();
   return `${article ? (wallet ? 'einen ' : 'eine ') : ''}${kind} \`${formatSerial(byteArrayToString(card.serial))}\`${expired ? ' (abgelaufen)' : ''}`;
@@ -149,8 +149,8 @@ export async function openLostCardModal({
 function scopeOption(scope: 'this' | 'all', self: {cardType: string}) {
   const text =
     scope === 'all'
-      ? 'Physische CrewCard und Wallet-Pass'
-      : self.cardType === CrewCardType.APPLE_WALLET
+      ? 'Alle CrewCards dieser Person'
+      : isWalletCard(self.cardType)
         ? 'Nur den Wallet-Pass'
         : 'Nur die physische CrewCard';
   return {text: {type: 'plain_text', text}, value: scope};

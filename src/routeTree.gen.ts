@@ -91,6 +91,7 @@ import { Route as CrewContactlessListsListIdRouteImport } from './routes/crew.co
 import { Route as CrewNoiseDeviceDeviceRouteImport } from './routes/crew.noise.device.$device'
 import { Route as CrewNoiseProjectProjectIdRouteImport } from './routes/crew.noise.project.$projectId'
 import { Route as ApiCrewcardWalletAppleTokenRouteImport } from './routes/api.crewcard.wallet.apple.$token'
+import { Route as ApiCrewcardWalletGoogleTokenRouteImport } from './routes/api.crewcard.wallet.google.$token'
 import { Route as CrewBookingEventIdApplicationIdContactRouteImport } from './routes/crew.booking.$eventId.$applicationId.contact'
 import { Route as CrewContactlessListsListIdIndexRouteImport } from './routes/crew.contactless.lists.$listId.index'
 import { Route as CrewContactlessListsListIdStatistikRouteImport } from './routes/crew.contactless.lists.$listId.statistik'
@@ -517,6 +518,12 @@ const ApiCrewcardWalletAppleTokenRoute =
     path: '/api/crewcard/wallet/apple/$token',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiCrewcardWalletGoogleTokenRoute =
+  ApiCrewcardWalletGoogleTokenRouteImport.update({
+    id: '/api/crewcard/wallet/google/$token',
+    path: '/api/crewcard/wallet/google/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const CrewBookingEventIdApplicationIdContactRoute =
   CrewBookingEventIdApplicationIdContactRouteImport.update({
     id: '/contact',
@@ -648,6 +655,7 @@ export interface FileRoutesByFullPath {
   '/crew/noise/project/$projectId': typeof CrewNoiseProjectProjectIdRouteWithChildren
   '/crew/contactless/lists/': typeof CrewContactlessListsIndexRoute
   '/api/crewcard/wallet/apple/$token': typeof ApiCrewcardWalletAppleTokenRoute
+  '/api/crewcard/wallet/google/$token': typeof ApiCrewcardWalletGoogleTokenRoute
   '/crew/booking/$eventId/$applicationId/contact': typeof CrewBookingEventIdApplicationIdContactRoute
   '/crew/contactless/lists/$listId/statistik': typeof CrewContactlessListsListIdStatistikRoute
   '/crew/contactless/lists/$listId/stats': typeof CrewContactlessListsListIdStatsRoute
@@ -733,6 +741,7 @@ export interface FileRoutesByTo {
   '/crew/noise/device/$device': typeof CrewNoiseDeviceDeviceRoute
   '/crew/contactless/lists': typeof CrewContactlessListsIndexRoute
   '/api/crewcard/wallet/apple/$token': typeof ApiCrewcardWalletAppleTokenRoute
+  '/api/crewcard/wallet/google/$token': typeof ApiCrewcardWalletGoogleTokenRoute
   '/crew/booking/$eventId/$applicationId/contact': typeof CrewBookingEventIdApplicationIdContactRoute
   '/crew/contactless/lists/$listId/statistik': typeof CrewContactlessListsListIdStatistikRoute
   '/crew/contactless/lists/$listId/stats': typeof CrewContactlessListsListIdStatsRoute
@@ -826,6 +835,7 @@ export interface FileRoutesById {
   '/crew/noise/project/$projectId': typeof CrewNoiseProjectProjectIdRouteWithChildren
   '/crew/contactless/lists/': typeof CrewContactlessListsIndexRoute
   '/api/crewcard/wallet/apple/$token': typeof ApiCrewcardWalletAppleTokenRoute
+  '/api/crewcard/wallet/google/$token': typeof ApiCrewcardWalletGoogleTokenRoute
   '/crew/booking/$eventId/$applicationId/contact': typeof CrewBookingEventIdApplicationIdContactRoute
   '/crew/contactless/lists/$listId/statistik': typeof CrewContactlessListsListIdStatistikRoute
   '/crew/contactless/lists/$listId/stats': typeof CrewContactlessListsListIdStatsRoute
@@ -919,6 +929,7 @@ export interface FileRouteTypes {
     | '/crew/noise/project/$projectId'
     | '/crew/contactless/lists/'
     | '/api/crewcard/wallet/apple/$token'
+    | '/api/crewcard/wallet/google/$token'
     | '/crew/booking/$eventId/$applicationId/contact'
     | '/crew/contactless/lists/$listId/statistik'
     | '/crew/contactless/lists/$listId/stats'
@@ -1004,6 +1015,7 @@ export interface FileRouteTypes {
     | '/crew/noise/device/$device'
     | '/crew/contactless/lists'
     | '/api/crewcard/wallet/apple/$token'
+    | '/api/crewcard/wallet/google/$token'
     | '/crew/booking/$eventId/$applicationId/contact'
     | '/crew/contactless/lists/$listId/statistik'
     | '/crew/contactless/lists/$listId/stats'
@@ -1096,6 +1108,7 @@ export interface FileRouteTypes {
     | '/crew/noise/project/$projectId'
     | '/crew/contactless/lists/'
     | '/api/crewcard/wallet/apple/$token'
+    | '/api/crewcard/wallet/google/$token'
     | '/crew/booking/$eventId/$applicationId/contact'
     | '/crew/contactless/lists/$listId/statistik'
     | '/crew/contactless/lists/$listId/stats'
@@ -1126,6 +1139,7 @@ export interface RootRouteChildren {
   ApiEdekaWalletGoogleRoute: typeof ApiEdekaWalletGoogleRoute
   ApiSpendenQuittungIdRoute: typeof ApiSpendenQuittungIdRoute
   ApiCrewcardWalletAppleTokenRoute: typeof ApiCrewcardWalletAppleTokenRoute
+  ApiCrewcardWalletGoogleTokenRoute: typeof ApiCrewcardWalletGoogleTokenRoute
   ApiCrewcardWalletAppleV1SplatRoute: typeof ApiCrewcardWalletAppleV1SplatRoute
 }
 
@@ -1705,6 +1719,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiCrewcardWalletAppleTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/crewcard/wallet/google/$token': {
+      id: '/api/crewcard/wallet/google/$token'
+      path: '/api/crewcard/wallet/google/$token'
+      fullPath: '/api/crewcard/wallet/google/$token'
+      preLoaderRoute: typeof ApiCrewcardWalletGoogleTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/crew/booking/$eventId/$applicationId/contact': {
       id: '/crew/booking/$eventId/$applicationId/contact'
       path: '/contact'
@@ -2087,6 +2108,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiEdekaWalletGoogleRoute: ApiEdekaWalletGoogleRoute,
   ApiSpendenQuittungIdRoute: ApiSpendenQuittungIdRoute,
   ApiCrewcardWalletAppleTokenRoute: ApiCrewcardWalletAppleTokenRoute,
+  ApiCrewcardWalletGoogleTokenRoute: ApiCrewcardWalletGoogleTokenRoute,
   ApiCrewcardWalletAppleV1SplatRoute: ApiCrewcardWalletAppleV1SplatRoute,
 }
 export const routeTree = rootRouteImport

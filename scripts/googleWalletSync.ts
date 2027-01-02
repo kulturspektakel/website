@@ -18,6 +18,7 @@ import {
   edekaGoogleWalletObject,
   edekaSaveToGoogleWalletUrl,
 } from '../src/server/googleWallet/edekaCard.server';
+import {crewCardGoogleWalletClass} from '../src/server/googleWallet/crewCard.server';
 
 if (!isGoogleWalletConfigured()) {
   console.error(
@@ -36,3 +37,10 @@ console.log(
   `loyaltyObject ${edekaObject.id}: ${await upsertGoogleWallet('loyaltyObject', edekaObject)}`,
 );
 console.log(`\nSave link: ${edekaSaveToGoogleWalletUrl()}`);
+
+// CrewCards: only the class. Each card's object is created when its holder
+// adds it (src/server/googleWalletPass.ts).
+const crewCardClass = crewCardGoogleWalletClass();
+console.log(
+  `genericClass ${crewCardClass.id}: ${await upsertGoogleWallet('genericClass', crewCardClass)}`,
+);

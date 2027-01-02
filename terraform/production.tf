@@ -129,12 +129,20 @@ resource "google_cloud_tasks_queue" "scrapers" {
 # ---- Google Wallet ---------------------------------------------------------
 #
 # The app signs "Save to Google Wallet" links and calls the Wallet API as this
-# SA (src/server/googleWallet/). Two steps can't be terraformed, because Google
-# only offers them in the Google Pay & Wallet console
+# SA (src/server/googleWallet/). Three steps can't be terraformed, because
+# Google only offers them in the Google Pay & Wallet console
 # (https://pay.google.com/business/console):
 #   1. Sign up for the issuer account; put its issuer ID into the local below.
 #   2. Users → Invite a user → this SA's email, access level "Developer".
-# Until both are done the app hides its Google Wallet buttons.
+#   3. For Smart Tap (tapping Google Wallet CrewCards at the terminals):
+#      Google Wallet API → Additional features → Add an authentication key,
+#      upload the public half of the terminals' NFC key (pass-nfc.key, shared
+#      with Apple VAS: `openssl ec -in pass-nfc.key -pubout`) with key version
+#      1. The Collector ID it then shows goes into the terminal config. The
+#      public key isn't a secret and the private key stays on the terminals,
+#      so nothing here depends on it.
+# Until 1 and 2 are done the app hides its Google Wallet buttons. Without 3
+# passes still work, they just can't be tapped.
 locals {
   # Not a secret: it's part of every pass id.
   google_wallet_issuer_id = "3388000000023282269"

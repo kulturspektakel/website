@@ -25,13 +25,17 @@ export function isGoogleWalletConfigured(): boolean {
   return Boolean(process.env.GOOGLE_WALLET_ISSUER_ID && serviceAccountKey());
 }
 
-/** Class and object ids are `<issuer id>.<our id>`. */
-export function googleWalletId(id: string): string {
+export function googleWalletIssuerId(): string {
   const issuerId = process.env.GOOGLE_WALLET_ISSUER_ID;
   if (!issuerId) {
     throw new Error('GOOGLE_WALLET_ISSUER_ID is not set');
   }
-  return `${issuerId}.${id}`;
+  return issuerId;
+}
+
+/** Class and object ids are `<issuer id>.<our id>`. */
+export function googleWalletId(id: string): string {
+  return `${googleWalletIssuerId()}.${id}`;
 }
 
 const base64url = (value: unknown) =>
@@ -67,7 +71,7 @@ type WalletResource =
   'loyaltyClass' | 'loyaltyObject' | 'genericClass' | 'genericObject';
 
 async function walletApi(
-  method: 'GET' | 'POST' | 'PUT',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH',
   path: string,
   body?: unknown,
 ): Promise<Response> {
@@ -75,7 +79,7 @@ async function walletApi(
   if (!key) {
     throw new Error('Google Wallet is not configured');
   }
-  // Lazy: only the sync script and (later) pass updates call the API.
+  // Lazy: only the sync script, CrewCard saves and pass updates call it.
   const {JWT} = await import('google-auth-library');
   const {token} = await new JWT({
     email: key.client_email,
@@ -120,4 +124,61 @@ export async function upsertGoogleWallet(
     );
   }
   return existing.status === 404 ? 'created' : 'updated';
+}
+
+/**
+ * Updates the fields in `body` of an existing object. `'missing'` if there's
+ * none (e.g. a CrewCard whose pass was never saved), which callers may ignore.
+ */
+export async function patchGoogleWallet(
+  resource: WalletResource,
+  body: {id: string} & Record<string, unknown>,
+): Promise<'updated' | 'missing'> {
+  const res = await walletApi(
+    'PATCH',
+    `${resource}/${encodeURIComponent(body.id)}`,
+    body,
+  );
+  if (res.status === 404) {
+    return 'missing';
+  }
+  if (!res.ok) {
+    throw new Error(
+      `Patching ${resource} ${body.id}: ${res.status} ${await res.text()}`,
+    );
+  }
+  return 'updated';
+}
+
+/**
+ * Adds a message to an existing object. `TEXT_AND_NOTIFY` also notifies the
+ * holder; Google limits that to about 3 per object per 24 hours and adds the
+ * message without notifying beyond.
+ */
+export async function addGoogleWalletMessage(
+  resource: WalletResource,
+  objectId: string,
+  message: {id: string; header: string; body: string; notify: boolean},
+): Promise<'added' | 'missing'> {
+  const res = await walletApi(
+    'POST',
+    `${resource}/${encodeURIComponent(objectId)}/addMessage`,
+    {
+      message: {
+        id: message.id,
+        header: message.header,
+        body: message.body,
+        messageType: message.notify ? 'TEXT_AND_NOTIFY' : 'TEXT',
+      },
+    },
+  );
+  if (res.status === 404) {
+    return 'missing';
+  }
+  if (!res.ok) {
+    throw new Error(
+      `Adding a message to ${resource} ${objectId}: ${res.status} ${await res.text()}`,
+    );
+  }
+  return 'added';
 }

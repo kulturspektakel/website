@@ -36,8 +36,22 @@ export type CardTransactionType =
 export const CrewCardType = {
   PHYSICAL: 'PHYSICAL',
   APPLE_WALLET: 'APPLE_WALLET',
+  GOOGLE_WALLET: 'GOOGLE_WALLET',
 } as const;
 export type CrewCardType = (typeof CrewCardType)[keyof typeof CrewCardType];
+
+/** The card types that are a pass in a phone's wallet. */
+export type WalletCardType =
+  typeof CrewCardType.APPLE_WALLET | typeof CrewCardType.GOOGLE_WALLET;
+
+export const WALLET_CARD_TYPES: WalletCardType[] = [
+  CrewCardType.APPLE_WALLET,
+  CrewCardType.GOOGLE_WALLET,
+];
+
+export function isWalletCard(cardType: string): cardType is WalletCardType {
+  return (WALLET_CARD_TYPES as string[]).includes(cardType);
+}
 
 /**
  * Why a CrewCard was suspended: `lost` (set by hand), `replaced` (a new card of

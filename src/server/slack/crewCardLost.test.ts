@@ -99,7 +99,7 @@ describe('openLostCardModal', () => {
       ]),
     ).toEqual([
       ['this', 'Nur den Wallet-Pass'],
-      ['all', 'Physische CrewCard und Wallet-Pass'],
+      ['all', 'Alle CrewCards dieser Person'],
     ]);
   });
 
