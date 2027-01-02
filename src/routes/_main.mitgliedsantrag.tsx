@@ -7,6 +7,8 @@ import Steps from '../components/Steps';
 import {Field} from '../components/chakra-snippets/field';
 import {Slider} from '../components/chakra-snippets/slider';
 import {ConnectedField} from '../components/forms/ConnectedField';
+import {EmailField} from '../components/forms/EmailField';
+import {emailSchema} from '../utils/emailSuggestion';
 import {RadioCardItem} from '../components/chakra-snippets/radio-card';
 import React from 'react';
 import {ConnectedRadioCard} from '../components/forms/ConnectedRadioCard';
@@ -35,10 +37,10 @@ const membershipEnum = z.enum(['kult', 'foerderverein'], {
 
 const schemaStep1 = z.object({
   membership: membershipEnum,
-  name: z.string().min(1, 'Bitte Name eingeben'),
-  address: z.string().min(1, 'Bitte Anschrift eingeben'),
-  city: z.string().min(1, 'Bitte PLZ und Ort eingeben'),
-  email: z.email('Bitte gültige E-Mail-Adresse eingeben'),
+  name: z.string().trim().min(1, 'Bitte Name eingeben'),
+  address: z.string().trim().min(1, 'Bitte Anschrift eingeben'),
+  city: z.string().trim().min(1, 'Bitte PLZ und Ort eingeben'),
+  email: emailSchema,
 });
 
 const baseFieldsSchema = schemaStep1.extend({
@@ -50,9 +52,9 @@ const baseFieldsSchema = schemaStep1.extend({
 // Shared account holder fields
 const accountHolderDifferentFields = {
   accountHolder: z.literal('different' as const),
-  accountHolderName: z.string().min(1, 'Bitte Name eingeben'),
-  accountHolderAddress: z.string().min(1, 'Bitte Anschrift eingeben'),
-  accountHolderCity: z.string().min(1, 'Bitte PLZ und Ort eingeben'),
+  accountHolderName: z.string().trim().min(1, 'Bitte Name eingeben'),
+  accountHolderAddress: z.string().trim().min(1, 'Bitte Anschrift eingeben'),
+  accountHolderCity: z.string().trim().min(1, 'Bitte PLZ und Ort eingeben'),
 };
 
 const accountHolderSameFields = {
@@ -224,12 +226,7 @@ function Mitgliedsantrag() {
 
                   <ConnectedField name="city" label="PLZ, Ort" required />
 
-                  <ConnectedField
-                    name="email"
-                    label="E-Mail"
-                    required
-                    type="email"
-                  />
+                  <EmailField name="email" label="E-Mail" required />
 
                   <Text fontSize="small" color="offwhite.600">
                     Ich kann jederzeit wieder aus dem Verein austreten, wobei

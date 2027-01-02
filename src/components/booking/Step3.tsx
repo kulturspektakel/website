@@ -1,6 +1,8 @@
 import {Textarea} from '@chakra-ui/react';
 import useIsDJ from './useIsDJ';
 import {ConnectedField} from '../forms/ConnectedField';
+import {EmailField} from '../forms/EmailField';
+import {emailSchema} from '../../utils/emailSuggestion';
 import {z} from 'zod';
 import {useSearch} from '@tanstack/react-router';
 import {
@@ -18,12 +20,16 @@ const commonStep3 = z.object({
   contactRole: z.enum(Object.values(BookingContactRole), {
     message: 'Bitte auswählen',
   }),
-  contactName: z.string('Bitte Name eingeben').min(1, 'Bitte Name eingeben'),
-  email: z.email('Bitte gültige E-Mail-Adresse eingeben'),
+  contactName: z
+    .string('Bitte Name eingeben')
+    .trim()
+    .min(1, 'Bitte Name eingeben'),
+  email: emailSchema,
   contactPhone: z
     .string('Bitte Handynummer eingeben')
+    .trim()
     .min(1, 'Bitte Handynummer eingeben'),
-  knowsKultFrom: z.string().optional(),
+  knowsKultFrom: z.string().trim().optional(),
   hasPreviouslyPlayed: z
     .enum(Object.values(PreviouslyPlayed))
     .optional()
@@ -90,12 +96,7 @@ export default function Step3() {
         name="contactName"
       />
 
-      <ConnectedField
-        required
-        label="Email-Adresse"
-        name="email"
-        type="email"
-      />
+      <EmailField required label="Email-Adresse" name="email" />
 
       <ConnectedField
         required

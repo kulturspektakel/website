@@ -20,9 +20,10 @@ const baseSchema = z.object({
     .string('Bitte Name eingeben')
     .trim()
     .min(1, 'Bitte Name eingeben'),
-  genre: z.string().optional(),
+  genre: z.string().trim().optional(),
   description: z
     .string('Bitte Beschreibung eingeben')
+    .trim()
     .min(1, 'Bitte Beschreibung eingeben'),
   city: z.string('Bitte Ort eingeben').trim().min(1, 'Bitte Ort eingeben'),
   // Required by DistanceWarning, and only when it's shown: the distance is
