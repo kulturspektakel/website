@@ -11,8 +11,10 @@ import {
   inArray,
   isNull,
   lt,
+  lte,
   or,
   sql,
+  type SQLWrapper,
 } from 'drizzle-orm';
 import {db, type DbExecutor, type DbTransaction} from './db.server';
 import {
@@ -26,10 +28,17 @@ import {
   grantBonbudePrivilege,
   isBonbudeMember,
 } from './crewCardPrivileges.server';
-import {CrewCardSuspendedReason, CrewCardType, EventType} from '../utils/enums';
+import {
+  CrewCardSuspendedReason,
+  CrewCardType,
+  EventType,
+  isWalletCard,
+  type WalletCardType,
+} from '../utils/enums';
 import {dateToKultEpoch, kultEpochToDate} from '../utils/cardUtils';
 import {capToDevice, DEVICE_LIMITS} from '../utils/deviceLimits';
 import {pushToCrewCardDevices} from './appleWallet/push.server';
+import {voidCrewCardGoogleWallet} from './googleWallet/crewCard.server';
 
 /**
  * Every chip id that is or was a CrewCard or an unassigned crew enrollment, in
@@ -49,7 +58,7 @@ export const crewChipCardIds = sql`(
  * - A `CrewCardHolder` is a person, a Slack user or a nickname. `privileged`
  *   (Bonbude) is theirs and applies to all their cards.
  * - A `CrewCard` is one issuance of a serial (a chip's NFC UID or a wallet
- *   card's `A1…` id) to a holder. Rows are never deleted. A holder has at most
+ *   card's `A1…`/`A2…` id) to a holder. Rows are never deleted. A holder has at most
  *   one live (unsuspended) card per type, a serial at most one live card.
  * - A `CrewCardEnrollment` is a physical chip enrolled on a device that nobody
  *   has been assigned yet. It works anonymously until `validUntil`.
@@ -94,7 +103,7 @@ async function findOrCreateHolder(
  * on the same serial (`reassigned`), the new card is inserted and the serial's
  * enrollment, if any, is used up. The other card type is left alone: a holder
  * can have a physical card and a wallet pass at once. Returns the suspended
- * wallet cards for `pushVoidedPasses` after the commit.
+ * wallet cards for `voidWalletPasses` after the commit.
  */
 async function issue(
   tx: DbTransaction,
@@ -143,22 +152,29 @@ async function issue(
   return {
     card,
     replaced: replaced.length > 0,
-    voided: [...replaced, ...reassigned]
-      .filter(({cardType}) => cardType === CrewCardType.APPLE_WALLET)
-      .map(({id}) => id),
+    voided: [...replaced, ...reassigned].filter(({cardType}) =>
+      isWalletCard(cardType),
+    ),
   };
 }
 
 /**
- * After suspending wallet cards (once committed): pushes to their devices, so
- * they fetch the pass, now voided (appleWalletWebService.ts). Never throws: the
- * suspension stands either way, and the terminals reject the card through the
- * suspended list. Failures go to Sentry.
+ * After suspending wallet cards (once committed): Apple passes get a push to
+ * their devices, so they fetch the pass, now voided (appleWalletWebService.ts);
+ * Google objects are set inactive (if they were ever created). Never throws:
+ * the suspension stands either way, and the terminals reject the card through
+ * the suspended list. Failures go to Sentry.
  */
-async function pushVoidedPasses(cardIds: string[]) {
-  for (const id of cardIds) {
-    await pushToCrewCardDevices(id).catch((e: unknown) => {
-      console.error('[wallet] voided pass push failed', e);
+async function voidWalletPasses(cards: Array<{id: string; cardType: string}>) {
+  for (const {id, cardType} of cards) {
+    const voided =
+      cardType === CrewCardType.APPLE_WALLET
+        ? pushToCrewCardDevices(id)
+        : cardType === CrewCardType.GOOGLE_WALLET
+          ? voidCrewCardGoogleWallet(id)
+          : undefined;
+    await voided?.catch((e: unknown) => {
+      console.error('[wallet] voiding pass failed', e);
       Sentry.captureException(e);
     });
   }
@@ -234,11 +250,7 @@ export async function suspendLostCards(
     }
     return suspended;
   });
-  await pushVoidedPasses(
-    cards
-      .filter(({cardType}) => cardType === CrewCardType.APPLE_WALLET)
-      .map(({id}) => id),
-  );
+  await voidWalletPasses(cards);
   return cards;
 }
 
@@ -317,7 +329,7 @@ export async function assignPhysicalCard(
     });
     return {cardId: card.id, validUntil: source.validUntil, replaced, voided};
   });
-  await pushVoidedPasses(result.voided);
+  await voidWalletPasses(result.voided);
   if ('viewerId' in identity) {
     await applyBonbudeMembership(identity.viewerId, membership);
   }
@@ -329,18 +341,23 @@ export async function assignPhysicalCard(
 }
 
 /**
- * The Slack user's wallet card for `/crewcard`: their live, unexpired one if
- * they have it (handed out again, nothing changes), otherwise a new one, valid
- * until the day after the next Kulturspektakel, replacing an expired one.
+ * The Slack user's wallet card of the type they picked in `/crewcard`: their
+ * live, unexpired one if they have it (handed out again, nothing changes),
+ * otherwise a new one, valid until the day after the next Kulturspektakel,
+ * replacing an expired one. Their cards of other types are left alone.
  */
-export async function walletCardFor(viewerId: string, now: Date) {
+export async function walletCardFor(
+  viewerId: string,
+  cardType: WalletCardType,
+  now: Date,
+) {
   const existing = await db.query.crewCardHolder.findFirst({
     where: eq(crewCardHolder.viewerId, viewerId),
     columns: {pageToken: true},
     with: {
       crewCards: {
         where: and(
-          eq(crewCard.cardType, CrewCardType.APPLE_WALLET),
+          eq(crewCard.cardType, cardType),
           isNull(crewCard.suspendedAt),
           gt(crewCard.validUntil, now),
         ),
@@ -362,16 +379,20 @@ export async function walletCardFor(viewerId: string, now: Date) {
     const holder = await findOrCreateHolder(tx, {viewerId});
     const {card, replaced, voided} = await issue(tx, {
       holderId: holder.id,
-      serial: newWalletCardId(),
-      cardType: CrewCardType.APPLE_WALLET,
+      serial: newWalletCardId(cardType),
+      cardType,
       validUntil: validity.validUntil,
       enrolledAt: now,
-      walletAuthToken: newWalletAuthToken(),
+      // Only the PassKit web service needs one.
+      walletAuthToken:
+        cardType === CrewCardType.APPLE_WALLET
+          ? newWalletAuthToken()
+          : undefined,
     });
     return {pageToken: holder.pageToken, card, issued: {replaced}, voided};
   });
   const {voided, ...issued} = result;
-  await pushVoidedPasses(voided);
+  await voidWalletPasses(voided);
   await applyBonbudeMembership(viewerId, membership);
   return {ok: true as const, ...issued};
 }
@@ -437,9 +458,13 @@ export async function cardForPayload(serial: Buffer, validUntil: Date) {
  * Cards with their order window: `[windowStart, windowEnd)`, where the end is
  * the start of the serial's next card or of a newer enrollment (null: open).
  * The window runs per serial, so the cards can be narrowed to the serials a
- * holder ever had; filter on the holder outside the subquery.
+ * holder ever had; filter on the holder outside the subquery. `holderId` can
+ * be a scalar subquery (see `queryHolder`).
  */
-export function cardWindows(executor: DbExecutor, holderId?: string) {
+export function cardWindows(
+  executor: DbExecutor,
+  holderId?: string | SQLWrapper,
+) {
   const nextCard = sql<Date | null>`lead(${crewCard.enrolledAt}) over (partition by ${crewCard.serial} order by ${crewCard.enrolledAt}, ${crewCard.issuedAt})`;
   return executor
     .select({
@@ -478,7 +503,10 @@ export function cardWindows(executor: DbExecutor, holderId?: string) {
  * The ids of the orders paid with the holder's cards (all of them, old and
  * suspended ones too), as a subquery for `inArray(order.id, …)`.
  */
-export function holderOrderIds(holderId: string, executor: DbExecutor = db) {
+export function holderOrderIds(
+  holderId: string | SQLWrapper,
+  executor: DbExecutor = db,
+) {
   const w = cardWindows(executor, holderId);
   return executor
     .select({id: order.id})
@@ -512,25 +540,31 @@ export function enrollmentOrderIds(serial: Buffer, executor: DbExecutor = db) {
     .where(eq(crewCardEnrollment.serial, serial));
 }
 
-/** The holder of the card whose window an order paid with `serial` is in. */
-export async function holderForOrder(
-  serial: Buffer,
-  createdAt: Date,
-  executor: DbExecutor = db,
-): Promise<string | undefined> {
+/**
+ * The holder of the card whose window the order is in (none for an order not
+ * paid with a CrewCard, or of a chip nobody is assigned), as a scalar
+ * subquery, so the holder and their orders can be loaded in the same round
+ * trip as the lookup (see `queryHolder`). The windows are computed over all
+ * cards here, which is fine for a few hundred.
+ */
+export function orderHolderId(orderId: number, executor: DbExecutor = db) {
   const w = cardWindows(executor);
-  const [card] = await executor
-    .select({holderId: w.holderId})
-    .from(w)
-    .where(
-      and(
-        // The window's partition key, so Postgres narrows the cards first.
-        eq(w.serial, serial),
-        sql`${w.windowStart} <= ${createdAt}`,
-        or(isNull(w.windowEnd), sql`${w.windowEnd} > ${createdAt}`),
-      ),
-    );
-  return card?.holderId;
+  return (
+    executor
+      .select({holderId: w.holderId})
+      .from(order)
+      .innerJoin(
+        w,
+        and(
+          eq(w.serial, order.crewCardSerial),
+          lte(w.windowStart, order.createdAt),
+          or(isNull(w.windowEnd), gt(w.windowEnd, order.createdAt)),
+        ),
+      )
+      .where(eq(order.id, orderId))
+      // Windows of a serial don't overlap; this only keeps the subquery scalar.
+      .limit(1)
+  );
 }
 
 /**
@@ -635,15 +669,22 @@ export async function deviceCardLists() {
 }
 
 /**
- * Wallet card ids start with this byte ("A1" for Apple), so they're
- * recognisable at a glance (`A1:…`) on a terminal or in #crewcards. No
- * physical card in use starts with it (they start with 0x53).
+ * Wallet card ids start with a byte per wallet, `A1` for Apple and `A2` for
+ * Google, so they're recognisable at a glance (`A1:…`, `A2:…`) on a terminal
+ * or in #crewcards, and the free-order stats count them. No physical card in
+ * use starts with either (they start with 0x53).
  */
-export const WALLET_CARD_ID_PREFIX = 0xa1;
+export const WALLET_CARD_ID_PREFIXES = {
+  [CrewCardType.APPLE_WALLET]: 0xa1,
+  [CrewCardType.GOOGLE_WALLET]: 0xa2,
+} satisfies Record<WalletCardType, number>;
 
 /** A 7-byte id (a physical card's NFC UID length): the prefix + 6 random. */
-export function newWalletCardId(): Buffer {
-  return Buffer.concat([Buffer.from([WALLET_CARD_ID_PREFIX]), randomBytes(6)]);
+export function newWalletCardId(cardType: WalletCardType): Buffer {
+  return Buffer.concat([
+    Buffer.from([WALLET_CARD_ID_PREFIXES[cardType]]),
+    randomBytes(6),
+  ]);
 }
 
 /**

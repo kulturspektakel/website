@@ -8,8 +8,10 @@ import {createServerFn} from '@tanstack/react-start';
 import {multiPage} from '../server/markdownText.server';
 import {convertIcsCalendar, type IcsCalendar} from 'ts-ics';
 import {seo} from '../utils/seo';
+import {cachePublicly} from '../server/publicCache.server';
 
 const loader = createServerFn().handler(async () => {
+  cachePublicly();
   const calendarUrl =
     'https://calendar.google.com/calendar/ical/c_d5cfc52054d3dae0761245fee799a7c2c61691fb62554f30ea652adcca183304%40group.calendar.google.com/public/basic.ics';
 
@@ -60,7 +62,7 @@ export const Route = createFileRoute('/_main/infos')({
     }),
 });
 
-export default function Infos() {
+function Infos() {
   const {pages, calendarUrl, crewCalendar} = Route.useLoaderData();
 
   return (

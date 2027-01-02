@@ -12,6 +12,7 @@ import {seo} from '../utils/seo';
 const loader = createServerFn()
   .validator((data: {year: string}) => data)
   .handler(async ({data}) => {
+    cachePublicly();
     const [bands, areas] = await Promise.all([
       db
         .select({
@@ -44,6 +45,7 @@ const loader = createServerFn()
 import {StageInfo} from '../components/lineup/StageInfo';
 import {Center, Spinner} from '@chakra-ui/react';
 import {useSpotifyPlayer} from '../components/lineup/SpotifyPlayer';
+import {cachePublicly} from '../server/publicCache.server';
 
 export const Route = createFileRoute('/_main/lineup/$year')({
   component: LineupYear,

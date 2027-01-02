@@ -8,7 +8,7 @@ const handleCrewCardCommand = lazyFn(
 export const Route = createFileRoute('/api/slack/crewcard')({
   server: {
     handlers: {
-      POST: ({request}) => handleCrewCardCommand(request),
+      POST: () => handleCrewCardCommand(),
     },
   },
 });

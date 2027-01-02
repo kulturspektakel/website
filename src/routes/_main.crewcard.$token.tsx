@@ -1,12 +1,12 @@
 import {Box, Button, HStack, Text, VStack} from '@chakra-ui/react';
-import {FaApple, FaCreditCard} from 'react-icons/fa6';
+import {FaApple, FaCreditCard, FaGoogle} from 'react-icons/fa6';
 import {Tooltip} from '../components/chakra-snippets/tooltip';
 import {createFileRoute, notFound} from '@tanstack/react-router';
 import {createServerFn} from '@tanstack/react-start';
 import {useEffect, useState} from 'react';
 import {seo} from '../utils/seo';
 import {useBadges} from '../utils/useBadges';
-import {validateBadgeSearch} from '../utils/badgeConfig';
+import {validateBadgeSearch} from '../utils/badgeKeys';
 import {byteArrayToString, formatSerial} from '../utils/cardUtils';
 import {CrewCardType} from '../utils/enums';
 import {CardDetails} from '../components/kultcard/CardDetails';
@@ -172,7 +172,7 @@ function HolderPage() {
 }
 
 /**
- * A live card as an icon (physical card or Apple Wallet), struck through once
+ * A live card as an icon (physical card, Apple or Google Wallet), struck through once
  * it has expired; hovering shows its id.
  */
 function CardIcon({
@@ -185,7 +185,11 @@ function CardIcon({
   const expired = card.validUntil <= now;
   const label = `${expired ? 'abgelaufen · ' : ''}${formatSerial(card.serial)}`;
   const Icon =
-    card.cardType === CrewCardType.APPLE_WALLET ? FaApple : FaCreditCard;
+    card.cardType === CrewCardType.APPLE_WALLET
+      ? FaApple
+      : card.cardType === CrewCardType.GOOGLE_WALLET
+        ? FaGoogle
+        : FaCreditCard;
   return (
     <Tooltip content={label} showArrow openDelay={100}>
       <Box

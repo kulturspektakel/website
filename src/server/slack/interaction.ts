@@ -24,6 +24,9 @@ import {
   LOST_CARD_VIEW,
   openLostCardModal,
 } from './crewCardLost';
+import {handleCrewCardWalletChoice} from './crewCard';
+import {CREW_CARD_WALLET_ACTIONS} from './crewCardWalletActions';
+import {CrewCardType} from '../../utils/enums';
 
 /**
  * Migrated from `~/api.kulturspektakel.de/src/routes/slack/interaction.ts`.
@@ -46,6 +49,7 @@ type SlackButtonAction = {
     | 'two-factor-code'
     | 'assign-crew-card-modal'
     | typeof LOST_CARD_ACTION
+    | (typeof CREW_CARD_WALLET_ACTIONS)[keyof typeof CREW_CARD_WALLET_ACTIONS]
     | 'nuclino-login-generation'
     | 'nuclino-login-open'
     | 'show-gmail'
@@ -192,6 +196,18 @@ export async function handleSlackInteraction(
             triggerId: payload.trigger_id,
             responseUrl: payload.response_url,
             blocks: payload.message?.blocks,
+          });
+          return ok();
+        }
+        case CREW_CARD_WALLET_ACTIONS.APPLE_WALLET:
+        case CREW_CARD_WALLET_ACTIONS.GOOGLE_WALLET: {
+          await handleCrewCardWalletChoice({
+            userId: payload.user.id,
+            cardType:
+              action.action_id === CREW_CARD_WALLET_ACTIONS.APPLE_WALLET
+                ? CrewCardType.APPLE_WALLET
+                : CrewCardType.GOOGLE_WALLET,
+            responseUrl: payload.response_url,
           });
           return ok();
         }

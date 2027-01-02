@@ -5,10 +5,12 @@ import {page as pageTable} from './db/schema';
 import {imageIDsFromMarkdown} from '../utils/markdownText';
 import {directusImages} from './directusImage.server';
 import {markdownText, pageColumns} from './markdownText.server';
+import {cachePublicly} from './publicCache.server';
 
 export const pageLoader = createServerFn()
   .validator((slug: string) => slug)
   .handler(async ({data: slug}) => {
+    cachePublicly();
     const data = await db.query.page.findFirst({
       where: eq(pageTable.slug, slug),
       columns: pageColumns,

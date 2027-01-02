@@ -12,6 +12,7 @@ import {
   productAdditiveLink,
 } from '../server/db/schema';
 import {seo} from '../utils/seo';
+import {cachePublicly} from '../server/publicCache.server';
 
 export type DietFilter = 'vegan' | 'glutenfrei';
 
@@ -46,6 +47,7 @@ function productFilter(
 const loader = createServerFn()
   .validator((data: {filter?: DietFilter}) => data)
   .handler(async ({data}) => {
+    cachePublicly();
     const [additives, rows] = await Promise.all([
       db
         .select({
@@ -120,7 +122,7 @@ export const Route = createFileRoute('/_main/speisekarte')({
     }),
 });
 
-export default function Speisekarte() {
+function Speisekarte() {
   const {lists, additives} = Route.useLoaderData();
   const {filter} = Route.useSearch();
 

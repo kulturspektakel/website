@@ -22,6 +22,9 @@ import candy from '@twemoji/svg/1f36c.svg';
 import battery from '@twemoji/svg/1f50b.svg';
 
 import {tz} from '@date-fns/tz';
+import type {BadgeKey} from './badgeKeys';
+
+export type {BadgeKey};
 
 import {
   addDays,
@@ -65,9 +68,9 @@ export type BadgeDefinition = {
   ) => BadgeStatus;
 };
 
-function createBadgeDefinitions<K extends string>(obj: {
-  [P in K]: BadgeDefinition;
-}): {[P in K]: BadgeDefinition} {
+function createBadgeDefinitions(obj: {
+  [P in BadgeKey]: BadgeDefinition;
+}): {[P in BadgeKey]: BadgeDefinition} {
   return obj;
 }
 
@@ -98,8 +101,6 @@ const sugarList = new Set<string>([
   'Schoko-Banane',
   'Waffel',
 ]);
-
-export type BadgeKey = keyof typeof badgeConfig;
 
 export const badgeConfig = createBadgeDefinitions({
   earlyBird: {
@@ -954,15 +955,3 @@ export const badgeConfig = createBadgeDefinitions({
     },
   },
 });
-
-/**
- * The `?badge=` search param of the card and holder pages (a link from the
- * badge DM): a known badge key, or nothing.
- */
-export function validateBadgeSearch(search: {badge?: unknown}): {
-  badge?: BadgeKey;
-} {
-  return typeof search.badge === 'string' && search.badge in badgeConfig
-    ? {badge: search.badge as BadgeKey}
-    : {};
-}

@@ -8,8 +8,10 @@ import {desc} from 'drizzle-orm';
 import {db} from '../server/db.server';
 import {news} from '../server/db/schema';
 import {markdownPages} from '../server/markdownText.server';
+import {cachePublicly} from '../server/publicCache.server';
 
 const newsLoader = createServerFn().handler(async () => {
+  cachePublicly();
   const latest = await db.query.news.findMany({
     limit: 10,
     orderBy: desc(news.createdAt),
@@ -26,7 +28,7 @@ export const Route = createFileRoute('/_main/')({
   loader: async () => await newsLoader(),
 });
 
-export function Index() {
+function Index() {
   const {news} = Route.useLoaderData();
 
   return (

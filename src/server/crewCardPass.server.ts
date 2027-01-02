@@ -11,14 +11,16 @@ import {
 } from './cardUtils.server';
 import {nextKulturspektakel} from './crewCards.server';
 import {pushToCrewCardDevices} from './appleWallet/push.server';
-import {CrewCardType} from '../utils/enums';
+import {updateCrewCardGoogleWallet} from './googleWallet/crewCard.server';
+import {CrewCardType, isWalletCard, WALLET_CARD_TYPES} from '../utils/enums';
 
 /**
  * A wallet CrewCard's pass content lives as a snapshot in `CrewCard.walletPass`
  * and passes are always built from it, so a pass changes only here: recompute
  * the fields from the database, and if they differ from the snapshot, store
- * them, bump `passUpdatedAt` and push to the card's devices. The fields are the
- * holder's, over all their cards. Anything that may change what a pass shows
+ * them, bump `passUpdatedAt` and update the pass (Apple: push to the card's
+ * devices; Google: patch the Wallet object). The fields are the holder's,
+ * over all their cards. Anything that may change what a pass shows
  * (an order, "nicht für mich", the Bonbude privilege) calls this; when nothing
  * changed it's a no-op, which also keeps Wallet from seeing an "update" that
  * returns the same pass.
@@ -26,10 +28,11 @@ import {CrewCardType} from '../utils/enums';
 
 /**
  * Brings the card's pass snapshot up to date and pushes if it changed.
- * `message` replaces the pass's message, the one field that notifies (the
- * template's `changeMessage`); without it the stored one is kept. Returns the
- * fields, or undefined for anything that isn't a wallet card. Throws on
- * failure; see `refreshWalletPasses` for callers that mustn't fail.
+ * `message` replaces the pass's message, the one field that notifies (Apple:
+ * the template's `changeMessage`; Google: an added message); without it the
+ * stored one is kept. Returns the fields, or undefined for anything that
+ * isn't a wallet card. Throws on failure; see `refreshWalletPasses` for
+ * callers that mustn't fail.
  */
 export async function refreshCrewCardPass(
   cardId: string,
@@ -41,7 +44,11 @@ export async function refreshCrewCardPass(
   const result = await db.transaction(async (tx) => {
     const [card] = await tx
       .select({
+        id: crewCard.id,
         cardType: crewCard.cardType,
+        serial: crewCard.serial,
+        validUntil: crewCard.validUntil,
+        suspendedAt: crewCard.suspendedAt,
         holderId: crewCard.holderId,
         enrolledAt: crewCard.enrolledAt,
         walletPass: crewCard.walletPass,
@@ -49,7 +56,7 @@ export async function refreshCrewCardPass(
       .from(crewCard)
       .where(eq(crewCard.id, cardId))
       .for('update');
-    if (card?.cardType !== CrewCardType.APPLE_WALLET) {
+    if (!card || !isWalletCard(card.cardType)) {
       return undefined;
     }
 
@@ -77,18 +84,29 @@ export async function refreshCrewCardPass(
       message: message ?? card.walletPass?.message ?? null,
     };
     if (card.walletPass && isDeepStrictEqual(card.walletPass, fields)) {
-      return {fields, changed: false};
+      return {card, fields, changed: false, messageChanged: false};
     }
     await tx
       .update(crewCard)
       .set({walletPass: fields, passUpdatedAt: new Date()})
       .where(eq(crewCard.id, cardId));
-    return {fields, changed: true};
+    return {
+      card,
+      fields,
+      changed: true,
+      messageChanged: fields.message !== (card.walletPass?.message ?? null),
+    };
   });
 
-  // After the commit, so the devices fetch the new snapshot.
+  // After the commit, so Apple devices fetch the new snapshot.
   if (result?.changed) {
-    await pushToCrewCardDevices(cardId);
+    if (result.card.cardType === CrewCardType.APPLE_WALLET) {
+      await pushToCrewCardDevices(cardId);
+    } else {
+      await updateCrewCardGoogleWallet(result.card, result.fields, {
+        messageChanged: result.messageChanged,
+      });
+    }
   }
   return result?.fields;
 }
@@ -112,7 +130,7 @@ export async function refreshHolderWalletPasses(
     .where(
       and(
         inArray(crewCard.holderId, holderIds),
-        eq(crewCard.cardType, CrewCardType.APPLE_WALLET),
+        inArray(crewCard.cardType, WALLET_CARD_TYPES),
         isNull(crewCard.suspendedAt),
       ),
     )

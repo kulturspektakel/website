@@ -14,7 +14,7 @@ import {db} from './db.server';
 import {
   cardWindows,
   holderOrderIds,
-  WALLET_CARD_ID_PREFIX,
+  WALLET_CARD_ID_PREFIXES,
 } from './crewCards.server';
 import {
   crewCard,
@@ -120,7 +120,7 @@ export function crewCardsPerEvent(w: FestivalWindows) {
       people: sql<number>`count(distinct ${cw.holderId})`.mapWith(Number),
       cards: sql<number>`count(distinct ${serial})`.mapWith(Number),
       walletCards:
-        sql<number>`count(distinct ${serial}) filter (where get_byte(${serial}, 0) = ${WALLET_CARD_ID_PREFIX})`.mapWith(
+        sql<number>`count(distinct ${serial}) filter (where get_byte(${serial}, 0) in (${WALLET_CARD_ID_PREFIXES.APPLE_WALLET}, ${WALLET_CARD_ID_PREFIXES.GOOGLE_WALLET}))`.mapWith(
           Number,
         ),
     })

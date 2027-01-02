@@ -127,6 +127,20 @@
       "when": 1798581434580,
       "tag": "0017_band_application_distance_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798903184787,
+      "tag": "0018_crew_card_google_wallet",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798903741005,
+      "tag": "0019_perf_indexes",
+      "breakpoints": true
     }
   ]
 }

@@ -3,10 +3,15 @@ import {beforeEach, describe, expect, test, vi} from 'vitest';
 const {db, updates, inserts} = await vi.hoisted(async () =>
   (await import('../../../test/dbMock')).dbMock(),
 );
-const {fetchUser, sendMessage, conversationMembers} = vi.hoisted(() => ({
-  fetchUser: vi.fn(),
-  sendMessage: vi.fn(),
-  conversationMembers: vi.fn(),
+const {fetchUser, sendMessage, conversationMembers, postResponseUrl} =
+  vi.hoisted(() => ({
+    fetchUser: vi.fn(),
+    sendMessage: vi.fn(),
+    conversationMembers: vi.fn(),
+    postResponseUrl: vi.fn(),
+  }));
+const {voidCrewCardGoogleWallet} = vi.hoisted(() => ({
+  voidCrewCardGoogleWallet: vi.fn(),
 }));
 
 vi.mock('../db.server', () => ({db}));
@@ -14,6 +19,7 @@ vi.mock('../slack.server', () => ({
   fetchUser,
   sendMessage,
   conversationMembers,
+  postResponseUrl,
 }));
 vi.mock('../upsertViewer.server', () => ({
   upsertViewer: vi.fn().mockResolvedValue({id: 'U1'}),
@@ -21,13 +27,28 @@ vi.mock('../upsertViewer.server', () => ({
 vi.mock('../appleWallet/pass.server', () => ({
   isAppleWalletConfigured: () => true,
 }));
+vi.mock('../googleWallet/client.server', () => ({
+  isGoogleWalletConfigured: () => true,
+}));
+vi.mock('../googleWallet/crewCard.server', () => ({voidCrewCardGoogleWallet}));
 
-const {handleCrewCardCommand} = await import('./crewCard');
+const {handleCrewCardCommand, handleCrewCardWalletChoice} =
+  await import('./crewCard');
 
-const command = () => {
-  const body = new FormData();
-  body.set('user_id', 'U1');
-  return new Request('https://test/api/slack/crewcard', {method: 'POST', body});
+const choose = (cardType: 'APPLE_WALLET' | 'GOOGLE_WALLET') =>
+  handleCrewCardWalletChoice({
+    userId: 'U1',
+    cardType,
+    responseUrl: 'https://slack/response',
+  });
+
+/** The text the choice replaced the `/crewcard` reply with. */
+const replyText = () => {
+  expect(postResponseUrl).toHaveBeenCalledWith(
+    'https://slack/response',
+    expect.objectContaining({replace_original: 'true'}),
+  );
+  return postResponseUrl.mock.calls[0][1].text as string;
 };
 
 const holder = {id: 'h1', viewerId: 'U1', pageToken: 'page-token'};
@@ -38,17 +59,27 @@ beforeEach(() => {
   fetchUser.mockResolvedValue({id: 'U1'});
   sendMessage.mockResolvedValue(undefined);
   conversationMembers.mockResolvedValue([]);
+  postResponseUrl.mockResolvedValue(undefined);
   updates.mockResolvedValue([]);
 });
 
 describe('/crewcard', () => {
-  test('a live wallet card gets a new link, nothing is issued', async () => {
+  test('offers both wallets and issues nothing', async () => {
+    const {blocks} = await (await handleCrewCardCommand()).json();
+    expect(
+      blocks[1].elements.map((e: {action_id: string}) => e.action_id),
+    ).toEqual(['crewcard-wallet-apple', 'crewcard-wallet-google']);
+    expect(inserts).not.toHaveBeenCalled();
+  });
+
+  test('a live wallet card of the picked type gets a new link, nothing is issued', async () => {
     db.query.crewCardHolder.findFirst.mockResolvedValueOnce({
       ...holder,
       crewCards: [{id: 'card-1', validUntil: new Date('2030-01-01')}],
     });
 
-    const {text} = await (await handleCrewCardCommand(command())).json();
+    await choose('APPLE_WALLET');
+    const text = replyText();
     expect(text).toMatch(
       /<https:\/\/www\.kulturspektakel\.de\/crewcard\/page-token\?pass=[^|>]+\|Zu Apple Wallet hinzufügen>/,
     );
@@ -57,7 +88,7 @@ describe('/crewcard', () => {
     expect(updates).not.toHaveBeenCalled();
   });
 
-  test('without a live, unexpired wallet card a new one is issued', async () => {
+  test('picking Google issues a Google card, replacing only the Google one', async () => {
     // An expired card isn't returned (validUntil > now in the query).
     db.query.crewCardHolder.findFirst
       .mockResolvedValueOnce({...holder, crewCards: []})
@@ -68,31 +99,44 @@ describe('/crewcard', () => {
       start: new Date(Date.now() + 100 * 86_400_000),
       end: new Date(Date.now() + 102 * 86_400_000),
     });
-    // The expired live wallet card is replaced.
-    updates.mockResolvedValueOnce([{id: 'old', cardType: 'APPLE_WALLET'}]);
+    // The expired live Google card is replaced.
+    updates.mockResolvedValueOnce([{id: 'old', cardType: 'GOOGLE_WALLET'}]);
     inserts.mockResolvedValueOnce([
       {
         id: 'card-2',
-        serial: Buffer.from('A1000000000002', 'hex'),
+        serial: Buffer.from('A2000000000002', 'hex'),
         validUntil: new Date('2030-01-01'),
       },
     ]);
 
-    const {text} = await (await handleCrewCardCommand(command())).json();
+    await choose('GOOGLE_WALLET');
+    // No PassKit token: that's Apple's web service.
     expect(inserts).toHaveBeenCalledWith(
       'CrewCard',
-      expect.objectContaining({cardType: 'APPLE_WALLET', holderId: 'h1'}),
+      expect.objectContaining({
+        cardType: 'GOOGLE_WALLET',
+        holderId: 'h1',
+        walletAuthToken: undefined,
+      }),
     );
-    // Only the holder's wallet card is suspended: holder + type in the filter.
+    // Google card ids start with A2 (Apple's with A1).
+    const [, inserted] = inserts.mock.calls.find(([t]) => t === 'CrewCard')!;
+    expect(inserted.serial[0]).toBe(0xa2);
+    // Only the holder's Google card is suspended: holder + type in the filter.
     expect(updates).toHaveBeenCalledWith(
       'CrewCard',
       expect.objectContaining({suspendedReason: 'replaced'}),
-      ['h1', 'APPLE_WALLET'],
+      ['h1', 'GOOGLE_WALLET'],
     );
-    expect(text).toContain('/crewcard/page-token?pass=');
-    expect(text).toContain('Deine bisherige Wallet-CrewCard wurde deaktiviert');
+    expect(voidCrewCardGoogleWallet).toHaveBeenCalledWith('old');
+    const text = replyText();
+    expect(text).toMatch(
+      /<https:\/\/www\.kulturspektakel\.de\/api\/crewcard\/wallet\/google\/[^|>]+\|Zu Google Wallet hinzufügen>/,
+    );
+    expect(text).toContain(
+      'Deine bisherige Google-Wallet-CrewCard wurde deaktiviert',
+    );
     // The CrewCard info comes with a new pass, in Slack mrkdwn.
     expect(text).toContain('*Wichtige Info*\n');
-    expect(text).toContain('*muss*');
   });
 });

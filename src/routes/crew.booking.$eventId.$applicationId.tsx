@@ -47,7 +47,7 @@ import {
 } from 'react-icons/fa6';
 import {DemoEmbedType, GenreCategory} from '../utils/enums';
 import {
-  CONTACT_ROLE_LABELS,
+  contactRoleLabel,
   PREVIOUSLY_PLAYED_LABELS,
   REPERTOIRE_LABELS,
 } from '../utils/bookingLabels';
@@ -547,7 +547,13 @@ function LeftColumn({
             {data.contactRole && (
               <Text as="span" color="fg.muted">
                 {' '}
-                ({CONTACT_ROLE_LABELS[data.contactRole]})
+                (
+                {contactRoleLabel(
+                  data.contactRole,
+                  data.genreCategory === GenreCategory.DJ ||
+                    data.numberOfArtists === 1,
+                )}
+                )
               </Text>
             )}
           </Text>

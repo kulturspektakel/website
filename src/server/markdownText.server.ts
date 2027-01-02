@@ -31,9 +31,9 @@ export async function markdownText(
       if (id in imageMap) {
         images.push(imageMap[id]);
       } else {
+        // The map was built from these same ids, so a miss means the file is
+        // gone (or has no dimensions); querying it again can't find it.
         console.warn(`Image with ID ${id} not found in imageMap`);
-        const i = Object.values(await directusImages([id]));
-        images.push(...i);
       }
     }
   } else {

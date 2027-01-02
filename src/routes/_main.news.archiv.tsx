@@ -21,6 +21,7 @@ import {imageUrl} from '../utils/directusImage';
 const loader = createServerFn()
   .validator((cursor: string | undefined) => cursor)
   .handler(async ({data: cursor}) => {
+    cachePublicly();
     // `cursor` is the slug of the last article of the previous page; ties on
     // `createdAt` are broken by slug so none is skipped or repeated.
     const data = await db.query.news.findMany({
@@ -37,6 +38,7 @@ const loader = createServerFn()
   });
 import {useInfiniteQuery} from '@tanstack/react-query';
 import {seo} from '../utils/seo';
+import {cachePublicly} from '../server/publicCache.server';
 
 const PAGE_SIZE = 30;
 

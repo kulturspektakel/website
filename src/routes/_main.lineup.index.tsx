@@ -4,8 +4,10 @@ import {desc} from 'drizzle-orm';
 import {db} from '../server/db.server';
 import {event} from '../server/db/schema';
 import {lineupPublished} from '../server/eventQuery.server';
+import {cachePublicly} from '../server/publicCache.server';
 
 const firstEventWithBands = createServerFn().handler(async () => {
+  cachePublicly();
   const [firstEvent] = await db
     .select({id: event.id, start: event.start})
     .from(event)

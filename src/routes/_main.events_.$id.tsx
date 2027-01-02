@@ -9,10 +9,12 @@ import {seo} from '../utils/seo';
 import {markdownToTxt} from 'markdown-to-txt';
 import {createServerFn} from '@tanstack/react-start';
 import {findEvent, withEventMedia} from '../server/eventQuery.server';
+import {cachePublicly} from '../server/publicCache.server';
 
 const loader = createServerFn()
   .validator((eventId: string) => eventId)
   .handler(async ({data: eventId}) => {
+    cachePublicly();
     const data = await findEvent(eventId);
 
     if (!data) {
@@ -58,7 +60,7 @@ export const Route = createFileRoute('/_main/events_/$id')({
       : {},
 });
 
-export default function EventComponent() {
+function EventComponent() {
   const {event, apiKey} = Route.useLoaderData();
 
   return (

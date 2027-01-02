@@ -19,12 +19,14 @@ import {useInfiniteQuery} from '@tanstack/react-query';
 import {useState} from 'react';
 import {seo} from '../utils/seo';
 import {listEvents, withEventMedia} from '../server/eventQuery.server';
+import {cachePublicly} from '../server/publicCache.server';
 
 const loader = createServerFn()
   .validator(
     (cursor: {cursor?: string; eventType: EventType | 'ALL'}) => cursor,
   )
   .handler(async ({data}) => {
+    cachePublicly();
     const res = await listEvents({
       eventType: data && data.eventType !== 'ALL' ? data.eventType : undefined,
       cursor: data?.cursor,
@@ -53,7 +55,7 @@ export const Route = createFileRoute('/_main/events')({
     }),
 });
 
-export default function Events() {
+function Events() {
   const initialData = Route.useLoaderData();
   const [eventType, setEventType] = useState<EventType | 'ALL'>('ALL');
 

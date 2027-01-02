@@ -7,10 +7,12 @@ import {eq} from 'drizzle-orm';
 import {db} from '../server/db.server';
 import {news} from '../server/db/schema';
 import {markdownText} from '../server/markdownText.server';
+import {cachePublicly} from '../server/publicCache.server';
 
 const loader = createServerFn()
   .validator((slug: string) => slug)
   .handler(async ({data: slug}) => {
+    cachePublicly();
     const data = await db.query.news.findFirst({
       where: eq(news.slug, slug),
       columns: {title: true, content: true, slug: true, createdAt: true},
@@ -42,7 +44,7 @@ export const Route = createFileRoute('/_main/news/$slug')({
       : {},
 });
 
-export default function News() {
+function News() {
   const data = Route.useLoaderData();
   return <Article data={data} />;
 }

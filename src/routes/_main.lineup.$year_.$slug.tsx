@@ -25,10 +25,12 @@ import {bandPlaying} from '../server/db/schema';
 import {directusImage} from '../server/directusImage.server';
 import {isSameDay} from '../utils/dateUtils';
 import {seo} from '../utils/seo';
+import {cachePublicly} from '../server/publicCache.server';
 
 const loader = createServerFn()
   .validator((data: {year: string; slug: string}) => data)
   .handler(async ({data}) => {
+    cachePublicly();
     const eventId = `kult${data.year}`;
     const band = await db.query.bandPlaying.findFirst({
       where: and(

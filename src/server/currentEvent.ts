@@ -1,17 +1,11 @@
 import {createServerFn} from '@tanstack/react-start';
-import {setResponseHeader} from '@tanstack/react-start/server';
 import {queryOptions} from '@tanstack/react-query';
 import {getCurrentEvent} from './getCurrentEvent.server';
+import {cachePublicly} from './publicCache.server';
 
 export const loadEvent = createServerFn({method: 'GET'}).handler(async () => {
-  // `stale-while-revalidate` so expiry never makes a visitor wait on a cold SSR
-  // render: past the hour the edge serves the stale page immediately and
-  // refreshes behind it. Freshness is unchanged; it just removes the blocking
-  // re-render (and the origin burst) that plain `s-maxage` causes at expiry.
-  setResponseHeader(
-    'Cache-Control',
-    'public, max-age=3600, s-maxage=3600, stale-while-revalidate=86400',
-  );
+  // This header is what caches every public SSR document (see publicCache).
+  cachePublicly();
   return {
     event: await getCurrentEvent(),
   };

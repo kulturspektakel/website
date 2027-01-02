@@ -14,7 +14,7 @@ import type {WalletPassFields} from '../db/schema';
  * `/crewcard` sends the plain card link and the download route redirects to
  * the card page.
  */
-const APPLE_TEAM_ID = 'S279DHCCVB';
+export const APPLE_TEAM_ID = 'S279DHCCVB';
 
 /**
  * What a pass is built from, for `db.query.crewCard` queries. Lives here,

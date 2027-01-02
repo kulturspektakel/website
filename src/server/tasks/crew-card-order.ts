@@ -2,7 +2,6 @@ import {eq} from 'drizzle-orm';
 import {db} from '../../server/db.server';
 import {order as orderTable} from '../../server/db/schema';
 import {awardedBadges, queryHolder} from '../../server/cardUtils.server';
-import {holderForOrder} from '../../server/crewCards.server';
 import {badgeConfig, type BadgeKey} from '../../utils/badgeConfig';
 import {getCurrentEvent} from '../../server/getCurrentEvent.server';
 import {slackApiRequest} from '../../server/slack.server';
@@ -29,7 +28,7 @@ export async function handleCrewCardOrder({
   const [order, event] = await Promise.all([
     db.query.order.findFirst({
       where: eq(orderTable.id, orderId),
-      columns: {crewCardSerial: true, createdAt: true},
+      columns: {crewCardSerial: true},
       with: {
         orderItems: {
           columns: {amount: true, perUnitPrice: true},
@@ -42,15 +41,8 @@ export async function handleCrewCardOrder({
   if (!order?.crewCardSerial) {
     return;
   }
-  const holderId = await holderForOrder(
-    Buffer.from(order.crewCardSerial),
-    order.createdAt,
-  );
-  if (!holderId) {
-    return;
-  }
-
-  const holder = await queryHolder({id: holderId}, event);
+  // Finds the card's holder by the order itself, in the same round trip.
+  const holder = await queryHolder({orderId}, event);
   if (!holder) {
     return;
   }
@@ -65,28 +57,27 @@ export async function handleCrewCardOrder({
     oldBadges.every((ob) => ob.badgeKey !== nb.badgeKey),
   );
 
-  // Never throws, so the DMs below aren't retried over it; and if they are,
-  // the same message doesn't change the pass, so it isn't pushed again.
-  await refreshHolderWalletPasses([holder.id], {
-    message: orderMessage(
-      order,
-      newlyAwarded.map(({badgeKey}) => badgeKey),
-    ),
-  });
-
   // Viewer ids are Slack ids; nickname holders have no Slack to DM.
   const viewerSlackId = holder.viewerId;
-  if (!viewerSlackId) {
-    return;
-  }
-  await Promise.all(
-    newlyAwarded.map((badge) =>
-      slackApiRequest('chat.postMessage', {
-        channel: viewerSlackId,
-        text: `🎖️ Gratulation, du hast den ${badgeConfig[badge.badgeKey].name} Badge erhalten! Scanne deine CrewCard mit deinem Handy um deinen Badge zu sehen.`,
-      }),
-    ),
-  );
+  await Promise.all([
+    // Never throws, so a failed DM doesn't fail it; and if the DMs fail the
+    // task and it's retried, the same message doesn't change the pass, so it
+    // isn't pushed again.
+    refreshHolderWalletPasses([holder.id], {
+      message: orderMessage(
+        order,
+        newlyAwarded.map(({badgeKey}) => badgeKey),
+      ),
+    }),
+    ...(viewerSlackId
+      ? newlyAwarded.map((badge) =>
+          slackApiRequest('chat.postMessage', {
+            channel: viewerSlackId,
+            text: `🎖️ Gratulation, du hast den ${badgeConfig[badge.badgeKey].name} Badge erhalten! Scanne deine CrewCard mit deinem Handy um deinen Badge zu sehen.`,
+          }),
+        )
+      : []),
+  ]);
 }
 
 /**
