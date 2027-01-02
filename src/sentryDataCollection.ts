@@ -4,11 +4,12 @@ import type {init} from '@sentry/tanstackstart-react';
 // collects everything by default when `dataCollection` is unset (v10's unset
 // `sendDefaultPii` was restrictive), so this keeps the old, privacy-leaning
 // behaviour (GDPR): no user info, cookies, bodies or local variables. Headers
-// are limited to the ones that help debugging without identifying anyone.
+// are limited to `user-agent`: `referer` would leak card tokens from URLs
+// like `/card/<token>/…`.
 export const dataCollection = {
   userInfo: false,
   cookies: false,
-  httpHeaders: {allow: ['user-agent', 'referer']},
+  httpHeaders: {allow: ['user-agent']},
   httpBodies: [],
   stackFrameVariables: false,
   databaseQueryData: false,
