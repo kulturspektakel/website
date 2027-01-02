@@ -8,8 +8,10 @@ import {db} from '../server/db.server';
 import {productList} from '../server/db/schema';
 import {multiPage} from '../server/markdownText.server';
 import {seo} from '../utils/seo';
+import {cachePublicly} from '../server/publicCache.server';
 
 const loader = createServerFn().handler(async () => {
+  cachePublicly();
   const [pages, productLists] = await Promise.all([
     multiPage([
       'speisen-getraenke',
@@ -45,7 +47,7 @@ export const Route = createFileRoute('/_main/angebot')({
     }),
 });
 
-export default function Angebot() {
+function Angebot() {
   const data = Route.useLoaderData();
 
   return (

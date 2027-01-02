@@ -52,6 +52,17 @@ export const Route = createFileRoute('/_main')({
       links: [
         {rel: 'stylesheet', href: photoswipeCSS},
         {rel: 'stylesheet', href: '/styles/fonts.css'},
+        // The body font is otherwise only discovered once fonts.css has loaded,
+        // a second round trip before any text can render in it. `crossorigin`
+        // is required for font preloads even same-origin, or the browser
+        // fetches the file twice.
+        {
+          rel: 'preload',
+          href: '/styles/space-grotesk-latin-400-normal.woff2',
+          as: 'font',
+          type: 'font/woff2',
+          crossOrigin: 'anonymous',
+        },
       ],
     };
   },

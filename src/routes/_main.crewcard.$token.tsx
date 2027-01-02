@@ -6,7 +6,7 @@ import {createServerFn} from '@tanstack/react-start';
 import {useEffect, useState} from 'react';
 import {seo} from '../utils/seo';
 import {useBadges} from '../utils/useBadges';
-import {validateBadgeSearch} from '../utils/badgeConfig';
+import {validateBadgeSearch} from '../utils/badgeKeys';
 import {byteArrayToString, formatSerial} from '../utils/cardUtils';
 import {CrewCardType} from '../utils/enums';
 import {CardDetails} from '../components/kultcard/CardDetails';

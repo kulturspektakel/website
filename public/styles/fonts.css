@@ -5,12 +5,14 @@
     url('ẞHRIMP.woff') format('woff');
   font-weight: normal;
   font-style: normal;
+  font-display: swap;
   font-feature-settings: 'ss01' on;
 }
 
 @font-face {
   font-family: 'Space Grotesk';
   font-style: normal;
+  font-display: swap;
   font-weight: 400;
   src:
     url('space-grotesk-latin-400-normal.woff2') format('woff2'),
@@ -20,6 +22,7 @@
 @font-face {
   font-family: 'Space Grotesk';
   font-style: normal;
+  font-display: swap;
   font-weight: bold;
   src:
     url('space-grotesk-latin-600-normal.woff2') format('woff2'),

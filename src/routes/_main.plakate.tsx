@@ -10,8 +10,10 @@ import {db} from '../server/db.server';
 import {event} from '../server/db/schema';
 import {directusImages} from '../server/directusImage.server';
 import {seo} from '../utils/seo';
+import {cachePublicly} from '../server/publicCache.server';
 
 const loader = createServerFn().handler(async () => {
+  cachePublicly();
   const data = await db
     .select({
       id: event.id,
@@ -40,7 +42,7 @@ export const Route = createFileRoute('/_main/plakate')({
     }),
 });
 
-export default function Plakate() {
+function Plakate() {
   const data = Route.useLoaderData();
   return (
     <VStack gap="10">

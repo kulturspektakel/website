@@ -14,7 +14,7 @@ export const Route = createFileRoute('/_main/badges')({
     }),
 });
 
-export function Badges() {
+function Badges() {
   return (
     <SimpleGrid columns={[2, null, 3]} gap="10">
       {(Object.keys(badgeConfig) as BadgeKey[])

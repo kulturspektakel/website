@@ -27,8 +27,10 @@ import {desc} from 'drizzle-orm';
 import {db} from '../server/db.server';
 import {event} from '../server/db/schema';
 import {lineupPublished} from '../server/eventQuery.server';
+import {cachePublicly} from '../server/publicCache.server';
 
 const lineups = createServerFn().handler(async () => {
+  cachePublicly();
   const lineups = await db
     .select({id: event.id, name: event.name, start: event.start})
     .from(event)
