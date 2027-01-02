@@ -104,7 +104,7 @@ describe('/crewcard', () => {
     inserts.mockResolvedValueOnce([
       {
         id: 'card-2',
-        serial: Buffer.from('A1000000000002', 'hex'),
+        serial: Buffer.from('A2000000000002', 'hex'),
         validUntil: new Date('2030-01-01'),
       },
     ]);
@@ -119,6 +119,9 @@ describe('/crewcard', () => {
         walletAuthToken: undefined,
       }),
     );
+    // Google card ids start with A2 (Apple's with A1).
+    const [, inserted] = inserts.mock.calls.find(([t]) => t === 'CrewCard')!;
+    expect(inserted.serial[0]).toBe(0xa2);
     // Only the holder's Google card is suspended: holder + type in the filter.
     expect(updates).toHaveBeenCalledWith(
       'CrewCard',

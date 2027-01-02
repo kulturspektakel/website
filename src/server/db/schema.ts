@@ -602,7 +602,8 @@ export const crewCard = pgTable(
       .notNull()
       .default(sql`gen_random_uuid()`),
     // The 7-byte id the devices read: a physical chip's NFC UID or a wallet
-    // card's random `A1…` id (also its PassKit serial number).
+    // card's random `A1…` (Apple, also its PassKit serial number) or `A2…`
+    // (Google) id.
     serial: bytea().notNull(),
     cardType: crewCardType().notNull(),
     holderId: uuid().notNull(),

@@ -58,7 +58,7 @@ export const crewChipCardIds = sql`(
  * - A `CrewCardHolder` is a person, a Slack user or a nickname. `privileged`
  *   (Bonbude) is theirs and applies to all their cards.
  * - A `CrewCard` is one issuance of a serial (a chip's NFC UID or a wallet
- *   card's `A1…` id) to a holder. Rows are never deleted. A holder has at most
+ *   card's `A1…`/`A2…` id) to a holder. Rows are never deleted. A holder has at most
  *   one live (unsuspended) card per type, a serial at most one live card.
  * - A `CrewCardEnrollment` is a physical chip enrolled on a device that nobody
  *   has been assigned yet. It works anonymously until `validUntil`.
@@ -379,7 +379,7 @@ export async function walletCardFor(
     const holder = await findOrCreateHolder(tx, {viewerId});
     const {card, replaced, voided} = await issue(tx, {
       holderId: holder.id,
-      serial: newWalletCardId(),
+      serial: newWalletCardId(cardType),
       cardType,
       validUntil: validity.validUntil,
       enrolledAt: now,
@@ -669,16 +669,22 @@ export async function deviceCardLists() {
 }
 
 /**
- * Wallet card ids (Apple and Google) start with this byte, so they're
- * recognisable at a glance (`A1:…`) on a terminal or in #crewcards, and the
- * free-order stats count them. No physical card in use starts with it (they
- * start with 0x53).
+ * Wallet card ids start with a byte per wallet, `A1` for Apple and `A2` for
+ * Google, so they're recognisable at a glance (`A1:…`, `A2:…`) on a terminal
+ * or in #crewcards, and the free-order stats count them. No physical card in
+ * use starts with either (they start with 0x53).
  */
-export const WALLET_CARD_ID_PREFIX = 0xa1;
+export const WALLET_CARD_ID_PREFIXES = {
+  [CrewCardType.APPLE_WALLET]: 0xa1,
+  [CrewCardType.GOOGLE_WALLET]: 0xa2,
+} satisfies Record<WalletCardType, number>;
 
 /** A 7-byte id (a physical card's NFC UID length): the prefix + 6 random. */
-export function newWalletCardId(): Buffer {
-  return Buffer.concat([Buffer.from([WALLET_CARD_ID_PREFIX]), randomBytes(6)]);
+export function newWalletCardId(cardType: WalletCardType): Buffer {
+  return Buffer.concat([
+    Buffer.from([WALLET_CARD_ID_PREFIXES[cardType]]),
+    randomBytes(6),
+  ]);
 }
 
 /**
